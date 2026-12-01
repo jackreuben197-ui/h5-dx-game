@@ -1,3 +1,4 @@
+import './host/h5-table-host.css';
 export { mountGame, GameClient } from './index.js';
 export { mountMxGame } from './host/mx-host.js';
 export { MxGameClient } from './host/MxGameClient.js';

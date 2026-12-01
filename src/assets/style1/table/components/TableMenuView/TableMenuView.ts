@@ -32,10 +32,15 @@ export class TableMenuView {
     i18nLabel.bind(this.trigger, () => i18nMgr.Get('UIMine_btn_setting'), 'aria-label');
     this.trigger.setAttribute('aria-expanded', 'false');
     this.trigger.setAttribute('aria-haspopup', 'dialog');
-    SpriteAtlas.paint(this.trigger, config.paths.setting);
+    const artwork=(button:HTMLButtonElement,path:string)=>{
+      const image=element('span','mx-menu-art');image.setAttribute('aria-hidden','true');
+      SpriteAtlas.paint(image,path);button.append(image);
+    };
+    artwork(this.trigger, config.paths.menu);
     this.trigger.onclick = () => this.setOpen(!this.opened);
     const back=element('button','mx-menu-back');back.type='button';i18nLabel.bind(back,()=>i18nMgr.Get('UITexas_Leave'),'aria-label');back.onclick=leave;
-    this.root.append(back,this.trigger, element('span', 'mx-menu-label', () => i18nMgr.Get('UIMine_btn_setting')));
+    artwork(back,config.paths.back);
+    this.root.append(back,this.trigger,element('span','mx-menu-label',()=>i18nMgr.Get('UIMine_btn_setting')));
     this.panel.setAttribute('role', 'dialog');
     this.panel.setAttribute('aria-modal', 'true');
     i18nLabel.bind(this.panel, () => i18nMgr.Get('UIMine_btn_setting'), 'aria-label');

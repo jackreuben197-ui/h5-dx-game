@@ -106,7 +106,8 @@ export class LayoutProfile extends LayoutOriginal {
           const center=profile.boardY/profile.height*height;
           // Classic's second board overlaps half a card, matching content().
           const gap=profile.id==='classic'?88/120*cardWidth:cardHeight+10*unit;
-          const halfWidth=cardWidth*(profile.id==='classic'?5:revealedCards)/2;
+          // Reserve the five-card footprint even when only the leftmost flop is dealt.
+          const halfWidth=cardWidth*5/2;
           const top=center-cardHeight/2-(dual?gap/2:0),bottom=center+cardHeight/2+(dual?gap/2:0);
           const classicContent=profile.id==='classic'?this.content({dual,boardSize:publicCardScale,jackpotHeight:0}):null;
           const boardTop=classicContent?classicContent.board.y-88/120*cardWidth:top;

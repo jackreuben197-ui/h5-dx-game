@@ -105,9 +105,14 @@ export class H5EntryController {
       this.ready=true;this.restore();
       this.transport.send('ccAck', { ok: true, message: 'MX ready' });
       const safe = p.safeArea as Record<string, unknown> | undefined;
-      for (const side of ['top', 'right', 'bottom', 'left'])
-        if (safe && typeof safe[side] === 'number' && Number(safe[side]) >= 0)
-          this.game.element.style.setProperty(`--mx-safe-${side}`, `${safe[side]}px`);
+      for (const side of ['top', 'right', 'bottom', 'left']) {
+        const inset = safe?.[side];
+        if (typeof inset !== 'number' || !Number.isFinite(inset) || inset < 0) continue;
+        // Safari's handshake samples the current screen. CSS env() tracks subsequent folds.
+        const value = safe?.source === 'safari' || inset === 0
+          ? '' : `max(env(safe-area-inset-${side}, 0px), ${inset}px)`;
+        this.game.element.style.setProperty(`--mx-safe-${side}`, value);
+      }
     }
     if (message.action === 'exitTable' || (message.action === 'syncToken' && p.token === '')) {
       this.restoring=undefined;

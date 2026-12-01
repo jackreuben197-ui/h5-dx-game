@@ -72,7 +72,7 @@ try {
   const htmlPath = join(stage, 'index.html');
   let html = await readFile(htmlPath, 'utf8');
   if (!html.includes('<div id="app">') || !html.includes('/src/entry/cocos-h5-entry.ts')) throw new Error('H5 入口结构已改变，请更新发布适配。');
-  html = html.replace('./h5-cc-i18n.min.js', `./h5-cc-i18n.min.js?v=${version.buildId}`).replace('</head>', `<style>#mx-table-host{position:fixed;inset:0;height:100dvh;z-index:1;pointer-events:none}#mx-table-host>.mx-game{pointer-events:auto}</style></head>`)
+  html = html.replace('./h5-cc-i18n.min.js', `./h5-cc-i18n.min.js?v=${version.buildId}`)
     .replace(/<body[^>]*>[\s\S]*<\/body>/, '<body><div id="mx-table-host"></div><div id="app"></div><input id="OpenImageFile" type="file" accept=".png,.jpg,.jpeg" hidden><script type="module" src="/mx-release-entry.js"></script></body>');
   await writeFile(htmlPath, html);
   const virtual = '\0mx-release-entry';

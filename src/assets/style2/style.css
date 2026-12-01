@@ -210,7 +210,10 @@
 .mx-game[data-skin=style2] .mx-special-panel [data-sign=positive]{color:#28753c!important}
 .mx-game[data-skin=style2] .mx-special-panel [data-sign=negative]{color:#b42c45!important}
 
-.mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation=landscape] .mx-operation:not([data-mode=raise]){bottom:6px!important;top:auto!important;height:48px;left:8px;right:82px}
+.mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation=landscape] .mx-operation:not([data-mode=raise]){inset:auto 82px 6px 8px!important;height:48px!important;width:auto!important}
+.mx-game[data-skin=style2] .mx-table[data-orientation=landscape] > .mx-table-frame > .mx-navigation[data-layout]{inset:0 0 0 auto;width:74px!important;translate:none}
+.mx-game[data-skin=style2] .mx-table[data-orientation=landscape] .mx-operation:not([data-mode=raise]) .mx-operation-row{left:0;top:0}
+.mx-game[data-skin=style2] .mx-table[data-orientation=landscape] .mx-operation .mx-operation-quick{width:auto}
 
 /* Original has no separate back button: keep its settings icon and localized label together. */
 .mx-game[data-skin=style2] .mx-table[data-table-layout=original][data-orientation] .mx-table-menu{left:0;top:0}
@@ -284,3 +287,4 @@
   color: #fff;
   font: bold 90px/1 sans-serif;
 }
+.mx-game[data-skin=style2] .mx-table-menu .mx-menu-art{display:none}

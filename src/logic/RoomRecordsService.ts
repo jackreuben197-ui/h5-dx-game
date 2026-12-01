@@ -235,8 +235,7 @@ export class RoomRecordsService implements RoomRecords {
     }
     playerProfile(userRID: number): Promise<PlayerProfile | null> {
         if (!Number.isSafeInteger(userRID) || userRID <= 0) return Promise.reject(new Error('无效玩家'));
-        const cached = this.profiles.get(userRID);
-        if (cached) return Promise.resolve(cached);
+        // Only the first paint uses cached profile data. Hand counts change while the room is active.
         const pending = this.profileTasks.get(userRID);
         if (pending) return pending;
         const task = this.loadProfiles([userRID]).then(profiles => profiles.get(userRID) ?? null).finally(() => { this.profileTasks.delete(userRID); });
@@ -263,13 +262,14 @@ export class RoomRecordsService implements RoomRecords {
         const statsList = Array.isArray(responses) ? responses : responses ? [responses] : [];
         for (const userRID of userRIDs) {
             const basic = result?.user_info_by_rid_resp?.find(item => item?.random_num === userRID);
-            const raw = statsList.find(item => Number(item?.data?.user_random_id ?? item?.user_random_id) === userRID)
-                ?? (userRIDs.length === 1 ? statsList.find(item => !(item?.data?.user_random_id ?? item?.user_random_id)) : undefined);
+            const raw = statsList.find(item => Number(item?.data?.user_random_id ?? item?.user_random_id) === userRID);
             const stats = playerProfileStats(raw?.data ?? raw);
             if (basic || stats) {
                 const profile = {basic, stats};
                 this.profiles.set(userRID, profile);
                 profiles.set(userRID, profile);
+            } else {
+                this.profiles.delete(userRID);
             }
         }
         return profiles;

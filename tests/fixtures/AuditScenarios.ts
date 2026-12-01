@@ -28,6 +28,7 @@ export const auditScenarios:AuditScenario[]=[
  s('long','玩家','长昵称／大筹码／最大文字',['昵称省略','K/M金额','110%']),s('zero','玩家','零筹码／无头像',['零筹码','头像fallback']),
  ...['高牌','一对','两对','三条','顺子','同花','葫芦','四条','同花顺','皇家同花顺'].map((name,i)=>s(`handtype-${i}`,'结算',name,['牌型标签','WIN','高亮','获胜金额'])),
  s('settlement','结算','本人及他人赢家',['WIN','牌型','获胜金额','高亮','暗牌']),
+ s('settlement-observer','结算','旁观底部玩家获胜',['底部结算四角','菜单层级']),
  ...['preflop','flop','turn'].map(phase=>s(`early-win-${phase}`,'结算',`${phase}直接获胜／无手牌`,['公共牌未发完','结算清手牌','获胜金额位置'])),
  s('no-cards','玩家','本人无手牌／在桌筹码',['无手牌','头像下方余额']),
  s('split','结算','平分底池／边池赢家',['多人赢家','主池','边池']),s('watch','结算','偷偷看／发发看',['购买按钮','价格','补发公共牌'],'依次点偷偷看、发发看；本地回执更新牌面和按钮可用性。'),
@@ -98,7 +99,8 @@ export function makeAuditSnapshot(o:AuditOptions):TableSnapshot {
  if(scene==='allin'||scene==='insurance-buying')update(p=>({...p,action:'全下',chips:0,cards:[14,29],winPercent100:p.seat===hero?6789:undefined,insuranceDeadline:scene==='insurance-buying'&&p.seat===actor?Date.now()/1000+30:undefined}));
  if(scene==='sidepots-long'){state.pot=123456789;state.pots=Array.from({length:9},(_,i)=>123456789+i*1000);}
  if(scene==='zero')update(p=>({...p,chips:0,roundBet:0,action:''}));
- if(scene==='settlement-all'||scene==='settlement'||scene==='split'||scene==='settlement-bets'){state.handEnded=true;update(p=>({...p,action:'',roundBet:0,settlement:{cards:{highlight:[14],popup:[14]},win:scene==='settlement-all'||p.seat===hero||p.seat===actor||p.seat===count?{handValueType:7,collectedChips:12345}:undefined}}));}
+ if(scene==='settlement-all'||scene==='settlement'||scene==='settlement-observer'||scene==='split'||scene==='settlement-bets'){state.handEnded=true;update(p=>({...p,action:'',roundBet:0,settlement:{cards:{highlight:[14],popup:[14]},win:scene==='settlement-all'||p.seat===hero||p.seat===actor||p.seat===count?{handValueType:7,collectedChips:12345}:undefined}}));}
+ if(scene==='settlement-observer'){state.mySeat=0;state.actions=[];}
  if(scene==='settlement-bets')update(p=>({...p,roundBet:123456}));
  if(scene.startsWith('early-win-')){
   const count=scene.endsWith('preflop')?0:scene.endsWith('flop')?3:4;

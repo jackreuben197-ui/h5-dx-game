@@ -64,6 +64,7 @@ import { TableInfoData } from '../../../data/TableInfoData.js';
 import { TablePresenter } from '../../../logic/TablePresenter.js';
 import { BindingScope } from '../../../binding/BindingScope.js';
 import { bindEvent } from '../../../binding/bindEvent.js';
+import type { SeatPositionMode } from '../../../ui/Components.js';
 import type { TableLayout } from '../../../ui/TableLayout.js';
 import { selectedDeskId, type TableUiConfig } from '../../../ui/TableUiConfig.js';
 import { defaultTableUi } from './layouts/DefaultTableUi.js';
@@ -91,6 +92,7 @@ import './layouts/desktop.css';
 export { prepare } from './resources.js';
 export class TableView {
   readonly root = element('section', 'mx-table');
+  private frame = element('div', 'mx-table-frame');
   readonly below = element('div', 'mx-effects mx-effects-below');
   readonly above = element('div', 'mx-effects mx-effects-above');
   private effects: SpineEffects;
@@ -159,7 +161,7 @@ export class TableView {
   private entryFrame=0;
   private entryObserver=new ResizeObserver(()=>this.queueEntryButtons());
   private onVisible = () => {
-    if (!document.hidden) this.presenter.restore();
+    if (!document.hidden) this.relayout();
   };
   constructor(
     command: (action: Action, amount?: number) => Promise<void>,
@@ -262,7 +264,7 @@ export class TableView {
       else navigate?.(action);
     };
     this.navigation = components.navigation?.(onNavigate) ?? new NavigationView(onNavigate);
-    if(options.records?.media){this.media=new TableMediaView(options.records.media,this.root,error=>this.toast.show(error));this.root.append(this.media.root);}
+    if(options.records?.media){this.media=new TableMediaView(options.records.media,this.root,error=>this.toast.show(error));this.frame.append(this.media.root);}
     const catalog = options.ui?.staticDesks;
     const currentDeskId = () => selectedDeskId(this.settings.deskType, catalog);
     let skinDesk = catalog?.image(currentDeskId());
@@ -345,14 +347,15 @@ export class TableView {
       this.menu.root,
     );
     this.viewport.append(this.stage);
-    this.root.append(this.deskBackground.root, this.viewport, this.controls.root, this.actionBubbles, this.settlementWatch.root, this.navigation.root, this.soundControl.root, this.menu.overlay, this.toast.root, this.buyInView.root, this.personalSettings.root, this.bringOut.root, this.sound.root);
+    this.frame.append(this.viewport, this.controls.root, this.actionBubbles, this.settlementWatch.root, this.navigation.root, this.soundControl.root);
+    this.root.append(this.deskBackground.root, this.frame, this.menu.overlay, this.toast.root, this.buyInView.root, this.personalSettings.root, this.bringOut.root, this.sound.root);
     if (this.mttReport) this.root.append(this.mttReport.dialog.root);
     if (this.report && this.history) this.root.append(this.report.root, this.history.root);
     this.root.append(this.gameRules.root, this.insuranceRules.root);
     if (this.emoji && this.seatEmoji) this.root.append(this.emoji.root, this.seatEmoji.root);
     this.root.append(this.playerInfo.root);
     this.root.append(this.confirmDialog.root);
-    if(options.records){this.tableTools=new TableToolsView(options.records,()=>void this.buyIn.open(0));this.root.append(this.tableTools.root);}
+    if(options.records){this.tableTools=new TableToolsView(options.records,()=>void this.buyIn.open(0));this.frame.append(this.tableTools.root);}
     const specialOperations = options.specialOperations ?? options.records;
     if (specialOperations && options.seating) {
       this.secondPcs = new AgreeSecondPcsView(specialOperations, options.seating, error => this.toast.show(error));
@@ -361,7 +364,7 @@ export class TableView {
       this.stage.append(this.squid.root);
       this.jackpot=new JackpotView(specialOperations.data,()=>options.records?.openJackpot?.(),()=>queueMicrotask(()=>{if(this.root.isConnected)this.resizeTable();}));
       this.stage.append(this.jackpot.root);
-      if(options.records){this.chat=new TableChatView(options.records,e=>this.toast.show(e),options.ui?.effects);this.root.append(this.chat.button,this.chat.support,this.chat.dialog.root,this.chat.danmu.root);}
+      if(options.records){this.chat=new TableChatView(options.records,e=>this.toast.show(e),options.ui?.effects);this.frame.append(this.chat.button,this.chat.support,this.chat.danmu.root);this.root.append(this.chat.dialog.root);}
       if(options.records?.data.mtt){this.mtt=new MttTableStateView(options.records,e=>this.toast.show(e),()=>this.refreshRoomInfo());this.stage.append(this.mtt.root);}
       this.mushroomBoom=new MushroomBoomView(specialOperations.data,this.stage,this.opening,options.ui?.guideArt);
       this.root.append(this.mushroomBoom.guide.surface.root);
@@ -378,10 +381,10 @@ export class TableView {
       if (this.settings.tableAppearance.style !== 'solid' && catalog?.image(currentDeskId()) !== skinDesk) {
         void appearance();
       }
-      this.resizeTable();
-      this.presenter.restore();
+      this.relayout();
     });
     this.resize.observe(this.root);
+    this.resize.observe(this.frame);
     this.resize.observe(this.viewport);
     this.entryObserver.observe(this.info);
     document.addEventListener('visibilitychange', this.onVisible);
@@ -412,17 +415,7 @@ export class TableView {
         this.seatViews.set(id, view);
         this.seats.append(view.root);
       }
-    for (const [id, position] of this.layout.positions(state,this.tableAppearance.publicCardSize/100)){
-      const seat=this.seatViews.get(id);
-      seat?.setActionLayer?.(this.layout.elevatedActionBubbles?this.actionBubbles:null,this.layout.unit);
-      seat?.setBetLayer?.(this.layout.elevatedBets?this.bets:null);
-      seat?.place(position, positionMode);
-    }
-    this.refreshRoomInfo();
-    const controls=this.layout.controls(state,this.tableAppearance.betButtonSize/100);
-    if(controls.scale!==undefined)this.controls.setScale?.(controls.scale);
-    // Layout coordinates override the component's scaled default positions.
-    this.applyLayoutStyles(this.controls.root,controls.styles,this.controlStyles);
+    this.placePlayersAndControls(state, positionMode);
     this.sound.present(state);
     this.navigation.render?.(state);
     this.media?.render();
@@ -454,38 +447,64 @@ export class TableView {
       chip.remove();
     });
   }
-  private resizeTable(): void {
+  private relayout(): void {
+    if (!this.resizeTable()) return;
+    this.controls.cancelDrag?.();
+    const state = this.data.info.snapshot;
+    if (state) this.placePlayersAndControls(state, 'static');
+  }
+  private placePlayersAndControls(state: TableSnapshot, positionMode: SeatPositionMode): void {
+    for (const [id, position] of this.layout.positions(state,this.tableAppearance.publicCardSize/100)){
+      const seat=this.seatViews.get(id);
+      seat?.setActionLayer?.(this.layout.elevatedActionBubbles?this.actionBubbles:null,this.layout.unit);
+      seat?.setBetLayer?.(this.layout.elevatedBets?this.bets:null);
+      seat?.place(position, positionMode);
+    }
+    this.refreshRoomInfo();
+    const controls=this.layout.controls(state,this.tableAppearance.betButtonSize/100);
+    // Remove old orientation overrides before the component restores base sizes.
+    this.applyLayoutStyles(this.controls.root,{},this.controlStyles);
+    if(controls.scale!==undefined)this.controls.setScale?.(controls.scale);
+    // Layout coordinates override the component's scaled default positions.
+    this.applyLayoutStyles(this.controls.root,controls.styles,this.controlStyles);
+  }
+  private resizeTable(): boolean {
     const box = this.root.getBoundingClientRect();
-    if (box.width <= 0 || box.height <= 0) return;
     const landscape = this.options.layout === 'auto' && box.width > box.height;
     const orientation=landscape?'landscape':'portrait';
     const orientationChanged=this.root.dataset.orientation!==orientation;
     this.root.dataset.orientation=orientation;
-    this.root.style.setProperty('--mx-pc-scale',String(landscape?desktopScale(box.width,box.height):1));
+    // Orientation styles must apply before measuring the safe content frame.
+    const frameWidth = this.frame.clientWidth, frameHeight = this.frame.clientHeight;
+    if (frameWidth <= 0 || frameHeight <= 0) return false;
+    const surfaceWidth = this.root.clientWidth, surfaceHeight = this.root.clientHeight;
+    const pcScale = landscape ? desktopScale(frameWidth, frameHeight) : 1;
+    this.root.style.setProperty('--mx-pc-scale',String(pcScale));
     this.root.style.setProperty('--mx-table-text-scale',String(this.tableAppearance.tableTextSize/100));
     if(orientationChanged)void this.refreshAppearance();
-    this.chat?.resize(box.width,box.height);
-    this.root.style.setProperty('--mx-chat-unit',`${landscape?desktop.avatarSize/desktop.avatarDesignSize*desktopScale(box.width,box.height):1/3}px`);
-    this.personalSettings.onFrameResize(box.width,box.height);
-    this.roomSettingsDialog?.onFrameResize(box.width,box.height);
-    this.mttReport?.onFrameResize(box.width,box.height);
-    this.report?.onFrameResize(box.width,box.height);
-    this.history?.onFrameResize(box.width,box.height);
-    this.playerInfo.onFrameResize(box.width,box.height);
-    this.emoji?.onFrameResize(box.width,box.height);
-    this.bringOut.onFrameResize(box.width,box.height);
-    this.buyInView.onFrameResize(box.width,box.height);
+    this.chat?.resize(surfaceWidth,surfaceHeight);
+    this.root.style.setProperty('--mx-chat-unit',`${landscape?desktop.avatarSize/desktop.avatarDesignSize*pcScale:1/3}px`);
+    this.personalSettings.onFrameResize(surfaceWidth,surfaceHeight);
+    this.roomSettingsDialog?.onFrameResize(surfaceWidth,surfaceHeight);
+    this.mttReport?.onFrameResize(surfaceWidth,surfaceHeight);
+    this.report?.onFrameResize(surfaceWidth,surfaceHeight);
+    this.history?.onFrameResize(surfaceWidth,surfaceHeight);
+    this.playerInfo.onFrameResize(surfaceWidth,surfaceHeight);
+    this.emoji?.onFrameResize(surfaceWidth,surfaceHeight);
+    this.bringOut.onFrameResize(surfaceWidth,surfaceHeight);
+    this.buyInView.onFrameResize(surfaceWidth,surfaceHeight);
     const viewportBox=this.viewport.getBoundingClientRect();
     const { width, height } = viewportBox;
-    if (width <= 0 || height <= 0) return;
+    if (width <= 0 || height <= 0) return false;
     const navigationBox=this.navigation.root.getBoundingClientRect();
-    const portraitHeight=box.height-(viewportBox.top-box.top)-parseFloat(getComputedStyle(this.root).paddingBottom);
-    // Portrait controls stay anchored to the navigation even when the table viewport scrolls.
-    const contentBottom=!navigationBox.height?height:Math.min(landscape?height:portraitHeight,navigationBox.top-viewportBox.top);
-    const navigationInset=navigationBox.height ? box.bottom-navigationBox.top : 0;
+    // Read the visible menu edge; the design gap stays constant as the frame grows.
+    const navigationGap=landscape?0:parseFloat(getComputedStyle(this.navigation.root).getPropertyValue('--mx-navigation-content-gap'))||0;
+    const navigationTop=navigationBox.top-viewportBox.top-navigationGap;
+    const contentBottom=!navigationBox.height?height:Math.min(landscape?height:frameHeight,navigationTop);
+    const navigationInset=navigationBox.height ? frameHeight-navigationTop : 0;
     this.root.style.setProperty('--mx-navigation-inset',`${navigationInset}px`);
-    this.layout.resize(width, landscape ? height : portraitHeight, landscape, contentBottom);
-    this.root.style.setProperty('--mx-mic-reference-scale',String(Math.min(width/440,portraitHeight/782)/this.layout.unit));
+    this.layout.resize(width, landscape ? height : frameHeight, landscape, contentBottom);
+    this.root.style.setProperty('--mx-mic-reference-scale',String(Math.min(width/440,frameHeight/782)/this.layout.unit));
     const l = this.layout;
     this.root.style.setProperty('--mx-stage-local-width', `${l.width}px`);
     this.root.style.setProperty('--mx-pc-stage-unit',String(l.unit));
@@ -493,7 +512,7 @@ export class TableView {
     if (this.board instanceof PublicCardsView) this.board.setFixedSlots(fixedBoardSlots);
     // Only the first board has placeholder slots; the optional second run renders actual cards.
     this.secondBoard.setFixedSlots(false);
-    this.root.style.setProperty('--mx-side-bubble-unit', `${landscape?desktop.avatarSize/desktop.avatarDesignSize*desktopScale(box.width,box.height):l.id==='original'?1/3:1}px`);
+    this.root.style.setProperty('--mx-side-bubble-unit', `${landscape?desktop.avatarSize/desktop.avatarDesignSize*pcScale:l.id==='original'?1/3:1}px`);
     this.settlementWatch.resize(l.unit,landscape ? 0 : navigationInset);
     this.menu.resize(l.unit, l.height, l.suggest, landscape);
     this.menu.root.style.setProperty('--mx-menu-scale',String(l.menuScale));
@@ -518,6 +537,7 @@ export class TableView {
     }
     this.applyLayoutStyles(this.root,content.styles,this.layoutStyles);
     this.queueEntryButtons();
+    return true;
   }
   private queueEntryButtons():void {
     if(this.entryFrame)return;

@@ -106,12 +106,6 @@ try {
             throw new Error('H5 入口结构已改变，请核对 dev:h5 挂载位置。');
           }
           return html
-            .replace('</head>', `
-              <style>
-                #mx-table-host { position: fixed; inset: 0; height: 100dvh; z-index: 1; pointer-events: none; }
-                #mx-table-host > .mx-game { pointer-events: auto; }
-              </style>
-            </head>`)
             .replace(/<body[^>]*>[\s\S]*<\/body>/, `<body>
               <div id="mx-table-host"></div>
               <div id="app"></div>

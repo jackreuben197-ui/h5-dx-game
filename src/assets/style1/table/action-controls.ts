@@ -215,6 +215,7 @@ export class ActionControls {
       this.mode = 'actions';
     this.refresh();
   }
+  cancelDrag(): void { this.gesture.cancel(); }
   setScale(scale: number): void {
     if(scale!==this.opScale)this.gesture.cancel();
     this.opScale = scale;
@@ -254,7 +255,7 @@ export class ActionControls {
       4:[[-300,240],[-120,370],[120,370],[300,240]],
       5:[[-350,240],[-190,370],[0,395],[190,370],[350,240]],
     };
-    const signature=JSON.stringify([this.key,this.accountGeneration,items,this.opScale,this.state?.smallBlind,this.state?.showBB]);
+    const signature=JSON.stringify([this.key,this.accountGeneration,items,this.state?.smallBlind,this.state?.showBB]);
     if(signature!==this.quickSignature){
     this.quickSignature=signature;this.quick.replaceChildren();
     for(const [index,item] of items.entries()){
@@ -269,8 +270,8 @@ export class ActionControls {
       button.append(bg,title,ratio,valueBg,value);
       const point=layout[items.length]?.[index];
       if(point){
-        button.style.left=`calc(50% + var(--mx-quick-${items.length}-${index}-x, ${point[0]*this.opScale}px))`;
-        button.style.top=`calc(50% - var(--mx-quick-${items.length}-${index}-y, ${point[1]*this.opScale}px))`;
+        button.style.left=`calc(50% + var(--mx-quick-${items.length}-${index}-x, calc(${point[0]}px * var(--mx-op-scale,.2))))`;
+        button.style.top=`calc(50% - var(--mx-quick-${items.length}-${index}-y, calc(${point[1]}px * var(--mx-op-scale,.2))))`;
       }
       button.onclick=()=>{
         if(button.parentElement!==this.quick||this.quick.hidden||this.mode!=='actions')return;

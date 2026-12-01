@@ -90,10 +90,10 @@ export class TexasGamePersonalSettings extends EventSource {
     @observable(TexasGamePersonalSettings.APPEARANCE_CHANGE)
     appearance: Readonly<TableAppearance> = defaultAppearance();
     get supportsLayoutCustomization(): boolean { return this.appearance.layout !== 'original'; }
-    // 初代固定使用编号桌布与预设显示尺寸，其他布局保存的选择继续保留。
+    // 初代保留预设牌背与显示尺寸；桌布风格和颜色由四布局共用。
     get tableAppearance(): Readonly<TableAppearance> {
         if (this.supportsLayoutCustomization) return this.appearance;
-        return {...this.appearance, style:'legacy', cardBack:'original', publicCardSize:100, tableTextSize:100, betButtonSize:100};
+        return {...this.appearance, cardBack:'original', publicCardSize:100, tableTextSize:100, betButtonSize:100};
     }
     get tableCardType(): PokerCardType { return this.pokerCardType; }
     get tableSliderSubmit(): 'release' | 'confirm' { return this.supportsLayoutCustomization ? this.sliderSubmit : 'confirm'; }

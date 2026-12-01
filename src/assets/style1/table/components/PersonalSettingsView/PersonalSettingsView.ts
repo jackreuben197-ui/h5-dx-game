@@ -36,6 +36,7 @@ export class PersonalSettingsView {
   private ratio = element('output', 'mx-settings-ratio');
   private selectedShortcut = 0;
   private generation = 0;
+  private pendingChoice?: 'cards'|'desk';
   private off: (() => void)[] = [];
   private focus?: HTMLElement;
   constructor(private settings: Settings = defaultSettings, private readonly ui?: TableUiConfig) {
@@ -89,7 +90,7 @@ export class PersonalSettingsView {
     const layouts=element('div','mx-settings-layouts');
     for(const id of (['original','classic','balanced','oval'] as TableLayoutId[]).filter(id=>this.settings.availableLayouts.includes(id))){const b=element('button','');b.type='button';b.onclick=()=>this.settings.updateAppearance({layout:id});b.dataset.layout=id;b.append(new LayoutPreview(id,config.paths[`layout_${id}`]).root,element('span','',()=>i18nMgr.Get(`MX_Layout_${id}`)));this.appearanceRefresh.push(()=>b.setAttribute('aria-pressed',String(this.settings.appearance.layout===id)));layouts.append(b);}
     fixed.append(this.heading('MX_TableLayout'),layouts);
-    options.append(deckHeading,decks,backHeading,backs,sizeHeading,sizes,this.heading('MX_TableStyle'));
+    options.append(backHeading,backs,deckHeading,decks,sizeHeading,sizes,this.heading('MX_TableStyle'));
     appearance.append(fixed,options);
     // 这组控件只出现在经典、均衡环形和竞技椭圆，初代仍可切换布局与编号桌布。
     this.appearanceRefresh.push(()=>{
@@ -97,7 +98,7 @@ export class PersonalSettingsView {
     });
     // 桌布类型和图片共用同一选择序号，切换类型后忽略在途图片的旧选择。
     const colors=element('div','mx-settings-colors');
-    for(const color of TABLE_FELT_COLORS){const b=element('button','');b.type='button';b.style.backgroundColor=color;b.setAttribute('aria-label',color);b.onclick=()=>this.settings.updateAppearance({feltColor:color});this.appearanceRefresh.push(()=>b.setAttribute('aria-pressed',String(this.settings.appearance.feltColor===color)));colors.append(b);}
+    for(const color of TABLE_FELT_COLORS){const b=element('button','');b.type='button';b.style.backgroundColor=color;b.setAttribute('aria-label',color);b.onclick=()=>this.selectFelt(color);this.appearanceRefresh.push(()=>b.setAttribute('aria-pressed',String(this.settings.appearance.style==='solid'&&this.settings.appearance.feltColor===color)));colors.append(b);}
     const pictures=element('div','mx-settings-pictures');
     const desks=element('div','mx-settings-desks');
     const catalog = ui?.staticDesks;
@@ -114,7 +115,7 @@ export class PersonalSettingsView {
         void this.choose(async()=>{
           await AppearanceResources.desk(i, catalog?.image(i));
           return()=>{this.settings.setDeskTypeToStorage(i);this.settings.updateAppearance({style:'legacy'});};
-        });
+        },'desk');
       };
       this.desks.push(b);desks.append(b);
     }
@@ -124,17 +125,17 @@ export class PersonalSettingsView {
     expand.onclick=()=>{const open=expand.getAttribute('aria-expanded')!=='true';expand.setAttribute('aria-expanded',String(open));this.desks.forEach((b,i)=>b.hidden=i>=4&&!open);this.fitHeight();};
     this.desks.forEach((b,i)=>b.hidden=i>=4&&this.settings.deskType<=4);
     pictures.append(desks,expand);
-    const colorHeading=element('h3','',()=>i18nMgr.Get('MX_FeltColor',[],'颜色选择'));
+    const colorHeading=element('h3','mx-settings-color-heading',()=>i18nMgr.Get('MX_FeltColor',[],'颜色选择'));
     options.append(pictures,colorHeading,colors);
-    const solidChoice=this.button('MX_SolidFelt',()=>{void this.choose(async()=>()=>this.settings.updateAppearance({style:'solid'}));});
+    const solidChoice=this.button('MX_SolidFelt',()=>this.selectFelt());
     solidChoice.replaceChildren(element('span','mx-settings-desk-name',()=>i18nMgr.Get('MX_SolidFelt')));solidChoice.className='mx-settings-desk mx-settings-solid';this.desks[0]!.after(solidChoice);
     this.appearanceRefresh.push(()=>{
       const solid=renderedTableAppearance(this.root,this.settings).style==='solid';
       const modern=this.settings.supportsLayoutCustomization;
       appearance.dataset.modern=String(modern);
-      solidChoice.hidden=!modern;solidChoice.setAttribute('aria-pressed',String(solid));
+      solidChoice.setAttribute('aria-pressed',String(solid));
+      solidChoice.style.setProperty('--settings-felt-color',this.settings.appearance.feltColor);
       pictures.hidden=false;expand.hidden=true;this.desks.forEach(b=>b.hidden=false);
-      colors.hidden=colorHeading.hidden=!modern||!solid;
     });
     const quick=this.pages[1]!;
     const submitHeading=this.heading('MX_SliderSubmit');
@@ -188,7 +189,13 @@ export class PersonalSettingsView {
     this.tabs.forEach((b,i)=>{b.setAttribute('aria-selected',String(i===index));b.tabIndex=i===index?0:-1;});
     this.body.scrollTop=0;this.fitHeight();
   }
-  private async choose(load:()=>Promise<()=>void>):Promise<void>{const generation=++this.generation;this.status.textContent='';this.panel.setAttribute('aria-busy','true');try{const apply=await load();if(generation===this.generation)apply();}catch(e){if(generation===this.generation)this.status.textContent=e instanceof Error?e.message:String(e);}finally{if(generation===this.generation)this.panel.removeAttribute('aria-busy');}}
+  private async choose(load:()=>Promise<()=>void>,kind:'cards'|'desk'='cards'):Promise<void>{const generation=++this.generation;this.pendingChoice=kind;this.status.textContent='';this.panel.setAttribute('aria-busy','true');try{const apply=await load();if(generation===this.generation)apply();}catch(e){if(generation===this.generation)this.status.textContent=e instanceof Error?e.message:String(e);}finally{if(generation===this.generation){this.pendingChoice=undefined;this.panel.removeAttribute('aria-busy');}}}
+  private selectFelt(color=this.settings.appearance.feltColor):void{
+    // A direct color choice supersedes any numbered cloth still loading.
+    if(this.pendingChoice==='desk'){this.generation++;this.pendingChoice=undefined;this.panel.removeAttribute('aria-busy');}
+    this.status.textContent='';
+    this.settings.updateAppearance({style:'solid',feltColor:color});
+  }
   private refresh():void{
     this.appearanceRefresh.forEach(refresh=>refresh());
     // Legacy tables also retain the quick-bet mode and ratio controls.
@@ -222,9 +229,10 @@ export class PersonalSettingsView {
     this.fitHeight();
   }
   onFrameResize(width:number,height:number):void{
-    // 沿用 CC 的等比缩放规则，短屏让内容区滚动。
+    // 短横屏同时限制缩放，给固定区下方保留可操作的滚动空间。
     this.frameHeight=height;
-    const panelWidth=Math.min(width-config.layout.widthGap,config.layout.designWidth*Math.min(width/config.layout.screenWidth,config.layout.maxScale));
+    const scale=Math.min(width/config.layout.screenWidth,config.layout.maxScale,(height-config.layout.heightGap)/config.layout.minimumHeight);
+    const panelWidth=Math.min(width-config.layout.widthGap,config.layout.designWidth*scale);
     this.panelHeight=Math.min(height-config.layout.heightGap,panelWidth*config.layout.designHeight/config.layout.designWidth);
     this.root.style.setProperty('--dialog-width',`${panelWidth}px`);
     this.root.style.setProperty('--settings-unit',`${panelWidth/config.layout.unitWidth}px`);
@@ -240,6 +248,6 @@ export class PersonalSettingsView {
     this.root.dataset.short=String(fixed+this.body.scrollHeight>this.frameHeight-config.layout.heightGap);
   }
   open():void{this.focus=document.activeElement instanceof HTMLElement?document.activeElement:undefined;this.root.hidden=false;this.selectTab(0);this.tabs[0]?.focus({preventScroll:true});}
-  close():void{this.generation++;this.panel.removeAttribute('aria-busy');this.root.hidden=true;this.focus?.focus({preventScroll:true});}
+  close():void{this.generation++;this.pendingChoice=undefined;this.panel.removeAttribute('aria-busy');this.root.hidden=true;this.focus?.focus({preventScroll:true});}
   destroy():void{this.generation++;this.off.forEach(off=>off());this.root.remove();}
 }
