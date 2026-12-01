@@ -88,7 +88,7 @@ export class RecordDialogView {
     }
     onFrameResize(width: number, height: number): void {
         // CC UIViewUtil.alignTableDialog: visibleHeight * designTop / config.layout.designHeight.
-        // CSS max() combines it with the live H5/device top safe area.
+        // The dialog surface includes safe areas; CSS applies CC's safe-top limit.
         this.root.style.setProperty('--record-design-top', `${height * this.designTop / config.layout.designHeight}px`);
         const panelWidth = Math.min(width * config.layout.widthRatio, this.dock && width > height ? config.layout.desktopWidth : config.layout.maxWidth);
         const unit = this.dock ? panelWidth / config.layout.designWidth : Math.min(width / config.layout.screenWidth, height / config.layout.panelHeight, config.layout.maxWidth / config.layout.designWidth);

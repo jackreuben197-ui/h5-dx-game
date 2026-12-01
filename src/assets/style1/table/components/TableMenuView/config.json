@@ -6,7 +6,8 @@
     "y": 0
   },
   "paths": {
-    "setting": "raw/ui/setting.png",
+    "back": "raw/table-menu/back.png",
+    "menu": "raw/table-menu/menu.png",
     "switchTrack": "raw/ui/switchTrack.png",
     "switchKnob": "raw/ui/switchKnob.png",
     "menuShowBB": "raw/ui/menuShowBB.png",
@@ -17,6 +18,10 @@
     "menuBringIn": "raw/ui/menuBringIn.png",
     "menuKeepSeat": "raw/ui/menuKeepSeat.png"
   },
+  "images": {
+    "back": { "pack": false },
+    "menu": { "pack": false }
+  },
   "layout": {
     "css": {
       "mx-table-menu-top": "0",
@@ -25,14 +30,14 @@
       "mx-table-menu-transform-origin": "0",
       "mx-table-menu-transform-origin-2": "0",
       "mx-menu-padding": "0",
-      "mx-menu-border-radius": "31px",
-      "mx-menu-back-left": "50%",
-      "mx-menu-back-top": "50%",
-      "mx-menu-back-width": "29px",
-      "mx-menu-back-height": "29px",
-      "mx-menu-back-transform": "-35%",
-      "mx-menu-back-transform-2": "-50%",
-      "mx-menu-back-transform-3": "45deg",
+      "mx-menu-design-width": "34",
+      "mx-menu-design-height": "32",
+      "mx-menu-border-radius": "12",
+      "mx-menu-blur": "12.65",
+      "mx-menu-art-width": "37.6666666667",
+      "mx-menu-art-height": "35.6666666667",
+      "mx-menu-art-left": "-0.83",
+      "mx-menu-art-top": "-0.62",
       "mx-menu-item-label-left": "126.5",
       "mx-menu-item-label-right": "75",
       "mx-menu-item-label-top": "50%",

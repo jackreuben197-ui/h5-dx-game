@@ -33,6 +33,7 @@ export class TableChatView {
     const data=records.data;
     window.visualViewport?.addEventListener('resize',this.fitKeyboard);
     window.visualViewport?.addEventListener('scroll',this.fitKeyboard);
+    window.addEventListener('h5:viewport-stable',this.fitKeyboard);
     const assets = {send:resourceURL(config.paths.send),quick:resourceURL(config.paths.quick),panel:resourceURL(config.paths.panel)};
     this.dialog=new RecordDialogView(()=>`${data.record?.name??''}\n#${records.target.roomID}`,()=>this.close(),'left',config.layout.dockTop);
     this.dialog.root.classList.add('mx-chat-dialog');
@@ -119,9 +120,14 @@ export class TableChatView {
   }
   private fitKeyboard=():void=>{
     const viewport=window.visualViewport;if(!viewport||this.dialog.root.hidden)return;
+    const host=window as Window&{__H5_KEYBOARD_OPEN__?:boolean;__H5_KEYBOARD_CLOSING__?:boolean};
+    const keyboard=host.__H5_KEYBOARD_OPEN__||host.__H5_KEYBOARD_CLOSING__||window.innerHeight-viewport.height>config.layout.keyboardMinInset;
+    // Home Screen's visual viewport can be shorter than H5's full-screen surface.
+    // Restrict the panel to it only while a keyboard is actually covering content.
+    if(!keyboard){this.dialog.panel.style.removeProperty('max-height');return;}
     const top=this.dialog.panel.getBoundingClientRect().top;
     this.dialog.panel.style.maxHeight=`${Math.max(0,viewport.offsetTop+viewport.height-top)}px`;
   };
   resize(width:number,height:number):void{this.dialog.onFrameResize(width,height);const unit=Math.min(width/config.layout.screenWidth,width>height?config.layout.desktopWidth/config.layout.panelWidth:Infinity);this.dialog.root.style.setProperty('--record-unit',`${unit}px`);this.dialog.root.style.setProperty('--chat-width',`${config.layout.panelWidth*unit}px`);this.fitKeyboard();}
-  destroy():void{window.visualViewport?.removeEventListener('resize',this.fitKeyboard);window.visualViewport?.removeEventListener('scroll',this.fitKeyboard);this.dead=true;this.close();this.bindings.destroy();this.dialog.destroy();this.danmu.destroy();this.emoji.destroy();this.button.remove();this.support.remove();}
+  destroy():void{window.visualViewport?.removeEventListener('resize',this.fitKeyboard);window.visualViewport?.removeEventListener('scroll',this.fitKeyboard);window.removeEventListener('h5:viewport-stable',this.fitKeyboard);this.dead=true;this.close();this.bindings.destroy();this.dialog.destroy();this.danmu.destroy();this.emoji.destroy();this.button.remove();this.support.remove();}
 }

@@ -90,3 +90,22 @@ test('entry failure returns to its H5 source or home; obsolete failure cannot cl
   }
  }finally{if(previous===undefined)delete globalThis.location;else globalThis.location=previous;}
 });
+
+test('safe-area updates keep native insets live across Safari folds and release cleared host edges', () => {
+  const styles = new Map();
+  const transport = new FakeTransport();
+  const game = {
+    getState: () => ({ phase: 'hidden' }),
+    element: { style: { setProperty: (name, value) => value ? styles.set(name, value) : styles.delete(name) } },
+  };
+  const entry = new H5EntryController(transport, game);
+  const safeArea = (source, top, left) => transport.emit('h5Ready', {safeArea:{source,top,left}});
+  safeArea('telegram', 48, 0);
+  assert.match(styles.get('--mx-safe-top'), /48px/);
+  safeArea('telegram', 0, 20);
+  assert.equal(styles.has('--mx-safe-top'), false);
+  assert.match(styles.get('--mx-safe-left'), /20px/);
+  safeArea('safari', 32, 0);
+  assert.equal(styles.size, 0);
+  entry.destroy();
+});

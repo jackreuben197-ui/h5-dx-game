@@ -127,6 +127,7 @@
       "mx-support-label-line-height": "1.1"
     },
     "dockTop": 200,
+    "keyboardMinInset": 50,
     "screenWidth": 1440,
     "desktopWidth": 452.64,
     "panelWidth": 1296

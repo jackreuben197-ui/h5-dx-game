@@ -1,0 +1,10 @@
+{
+  "file": "https://www.figma.com/design/gm0uE5Zru7Y7AE3qM4ognA/Untitled?node-id=0-1",
+  "export": "Figma desktop, PNG at 3x, including original fill, stroke, icons and shadows",
+  "frame": { "width": 34, "height": 32, "cornerRadius": 12, "backgroundBlur": 12.65 },
+  "dropShadow": { "x": 0.84, "y": 1.05, "blur": 1.67, "color": "#000000", "opacity": 0.25 },
+  "images": {
+    "back.png": "顶部导航 / 返回",
+    "menu.png": "顶部导航 / 菜单"
+  }
+}

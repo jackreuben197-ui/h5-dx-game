@@ -1,6 +1,10 @@
 // MX-only UI strings missing from the shared CC language package.
 export const supplement: Record<string, Record<string, string>> = {
   MX_TotalDuration:{cn:'总时长',zh:'總時長',en:'Total duration',pt:'Duração total'},
+  // Compatibility fallbacks until older H5 hosts update their shared UIPlayerInfo_* runtime.
+  MX_LongVpipRate:{cn:'长牌入池率',zh:'長牌入池率',en:'Full-deck VPIP',pt:'VPIP do baralho completo'},
+  MX_ShortVpipRate:{cn:'短牌入池率',zh:'短牌入池率',en:'Short-deck VPIP',pt:'VPIP de baralho curto'},
+  MX_FoldRate:{cn:'弃牌率',zh:'棄牌率',en:'Fold rate',pt:'Taxa de fold'},
   MX_BBAmount:{cn:'BB',zh:'BB',en:'BB',pt:'BB'},
   MX_SquidRoundEnded:{cn:'本轮鱼游戏结束',zh:'本輪魚遊戲結束',en:'Squid round finished',pt:'Rodada de lula encerrada'},
   MX_SquidStand:{cn:'站起',zh:'站起',en:'Stand up',pt:'Levantar'},

@@ -17,13 +17,15 @@ try{
   await page.locator('#audit-stage').screenshot({path:`${out}/settings-${layout}-${width}.png`});
   await page.locator('.mx-settings-appearance-options').evaluate(e=>e.scrollTop=e.scrollHeight);
   assert.deepEqual(await page.locator('.mx-settings-fixed').boundingBox(),fixed);
-  if(layout!=='original'){
-   assert.equal(await page.locator('.mx-settings-colors').isVisible(),true);
-   await page.locator('.mx-settings-desk[aria-label="1"]').click();await page.waitForFunction(()=>document.querySelector('.mx-settings-colors').hidden);
-   await page.locator('.mx-settings-solid').click();await page.waitForFunction(()=>!document.querySelector('.mx-settings-colors').hidden);
-   await page.locator('.mx-settings-colors').scrollIntoViewIfNeeded();
-   await page.locator('#audit-stage').screenshot({path:`${out}/colors-${layout}-${width}.png`});
-  }
+  assert.equal(await page.locator('.mx-settings-colors').isVisible(),true);
+  await page.locator('.mx-settings-desk[aria-label="3"]').click();
+  await page.waitForFunction(()=>document.querySelector('.mx-settings-desk[aria-label="3"]').getAttribute('aria-pressed')==='true');
+  assert.equal(await page.locator('.mx-settings-colors').isVisible(),true);
+  await page.locator('.mx-settings-colors button[aria-label="#3296d2"]').click();
+  await page.waitForFunction(()=>document.querySelector('.mx-table').dataset.felt==='solid'&&getComputedStyle(document.querySelector('.mx-table')).backgroundColor==='rgb(50, 150, 210)');
+  assert.equal(await page.locator('.mx-settings-solid').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('.mx-settings-desk[aria-label="3"]').getAttribute('aria-pressed'),'false');
+  await page.locator('#audit-stage').screenshot({path:`${out}/colors-${layout}-${width}.png`});
   for(const next of ['original','classic','balanced','oval']){await page.locator(`.mx-settings-layouts button[data-layout=${next}]`).click();assert.deepEqual(await page.locator('.mx-settings-fixed').boundingBox(),fixed);}
   results.push({layout,width,height,check:'settings order/assets/fixed header/visibility/desk grid/colors',result:'pass'});
   for(const scene of ['squid-result-figma','squid-result']){

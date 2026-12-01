@@ -1,0 +1,85 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import { TexasGamePersonalSettings, TABLE_FELT_COLORS } from '../.test-build/data/TexasGamePersonalSettings.js';
+
+// Exercise the real event-driven view and settings with deferred asset loading.
+const mocks={
+  dom:`export class Node {
+    constructor(tag,cls='',text=''){this.tagName=tag;this.className=cls;this.textContent=typeof text==='function'?text():text;this.children=[];this.attributes={};this.dataset={};this.hidden=false;this.style={setProperty(k,v){this[k]=v}};}
+    append(...nodes){for(const node of nodes){node.parentElement=this;this.children.push(node)}}
+    replaceChildren(...nodes){this.children=[];this.append(...nodes)}
+    after(node){const parent=this.parentElement;node.parentElement=parent;parent.children.splice(parent.children.indexOf(this)+1,0,node)}
+    setAttribute(k,v){this.attributes[k]=v} getAttribute(k){return this.attributes[k]??null} removeAttribute(k){delete this.attributes[k]}
+    querySelector(selector){for(const child of this.children){if(child.className.split(' ').includes(selector.slice(1)))return child;const found=child.querySelector(selector);if(found)return found}return null}
+    closest(){return null} remove(){} focus(){}
+  }
+  export function element(...args){return new Node(...args)}`,
+  box:'export const componentBox=node=>node;',
+  previews:`import {element} from 'qa:dom'; export class LayoutPreview{root=element('img','mx-layout-preview')} export class DeskPreview{root=element('img','mx-settings-desk-thumb')}`,
+  skin:'export const cardBacks={red:"red.svg",green:"green.svg",blue:"blue.svg",indigo:"indigo.svg",black:"black.svg",gold:"gold.svg"};',
+  sprites:'export const SpriteAtlas={paint(){}};',
+  cards:'export const CardView={paint(){}};',
+  resources:'export const AppearanceResources={desk:async()=>{},cards:async()=>{}};',
+  i18n:'export const i18nMgr={language:"zh_CN",Get:key=>key};',
+  labels:'export const i18nLabel={bind(){}};',
+};
+const aliases={ComponentBox:'box',dom:'dom',LayoutPreview:'previews',DeskPreview:'previews',TableSkin:'skin',SpriteAtlas:'sprites',CardView:'cards',AppearanceResources:'resources',i18nMgr:'i18n',i18nLabel:'labels'};
+const built=await build({stdin:{contents:`export {PersonalSettingsView} from './src/assets/style1/table/components/PersonalSettingsView/PersonalSettingsView.ts';export {AppearanceResources} from 'qa:resources';`,resolveDir:process.cwd()},bundle:true,write:false,format:'esm',plugins:[{name:'settings-assets',setup(b){
+  b.onResolve({filter:/TexasGamePersonalSettings\.js$/},()=>({path:new URL('../.test-build/data/TexasGamePersonalSettings.js',import.meta.url).href,external:true}));
+  b.onResolve({filter:/^qa:|(?:ComponentBox|dom|LayoutPreview|DeskPreview|TableSkin|SpriteAtlas|CardView|AppearanceResources|i18nMgr|i18nLabel)\.js$/},args=>({path:args.path.startsWith('qa:')?args.path.slice(3):aliases[args.path.split('/').at(-1).replace('.js','')],namespace:'settings-test'}));
+  b.onLoad({filter:/.*/,namespace:'settings-test'},args=>({contents:mocks[args.path]}));
+}}]});
+const {PersonalSettingsView,AppearanceResources}=await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64'));
+const next=()=>new Promise(resolve=>setImmediate(resolve));
+const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no});return{promise,resolve,reject}};
+const find=(view,cls)=>view.root.querySelector('.'+cls);
+
+test('table settings show colors with numbered cloths and apply every color in every layout',async()=>{
+  AppearanceResources.desk=async()=>{};
+  const settings=new TexasGamePersonalSettings('settings-view'),view=new PersonalSettingsView(settings);
+  const desks=find(view,'mx-settings-desks'),solid=find(view,'mx-settings-solid'),colors=find(view,'mx-settings-colors');
+  const options=find(view,'mx-settings-appearance-options');
+  assert.ok(options.children.indexOf(find(view,'mx-settings-backs'))<options.children.indexOf(find(view,'mx-settings-decks')));
+  for(const layout of ['original','classic','balanced','oval']){
+    settings.updateAppearance({layout});
+    for(const color of TABLE_FELT_COLORS){
+      desks.children.find(n=>n.getAttribute('aria-label')==='3').onclick();await next();
+      assert.equal(settings.tableAppearance.style,'legacy');assert.equal(colors.hidden,false);assert.equal(solid.hidden,false);
+      assert.equal(find(view,'mx-settings-color-heading').hidden,false);
+      colors.children.find(n=>n.getAttribute('aria-label')===color).onclick();
+      assert.equal(settings.tableAppearance.style,'solid');assert.equal(settings.tableAppearance.feltColor,color);
+      assert.equal(solid.getAttribute('aria-pressed'),'true');
+      assert.equal(desks.children.filter(n=>n.getAttribute('aria-pressed')==='true').length,1);
+      assert.equal(colors.children.filter(n=>n.getAttribute('aria-pressed')==='true').length,1);
+    }
+  }
+  view.destroy();
+});
+
+test('color selection supersedes pending numbered cloth success or failure',async()=>{
+  for(const fail of [false,true]){
+    const load=deferred();AppearanceResources.desk=()=>load.promise;
+    const settings=new TexasGamePersonalSettings('settings-race'),view=new PersonalSettingsView(settings);
+    settings.updateAppearance({style:'legacy'});
+    find(view,'mx-settings-desks').children.find(n=>n.getAttribute('aria-label')==='3').onclick();
+    assert.equal(find(view,'mx-personal-settings').getAttribute('aria-busy'),'true');
+    find(view,'mx-settings-colors').children.find(n=>n.getAttribute('aria-label')==='#3296d2').onclick();
+    if(fail)load.reject(new Error('Old numbered cloth failed'));else load.resolve();
+    await next();
+    assert.equal(settings.tableAppearance.style,'solid');assert.equal(settings.tableAppearance.feltColor,'#3296d2');
+    assert.equal(find(view,'mx-settings-status').textContent,'');
+    assert.equal(find(view,'mx-personal-settings').getAttribute('aria-busy'),null);
+    view.destroy();
+  }
+});
+
+test('choosing a felt color retains a pending card face selection',async()=>{
+  const load=deferred();AppearanceResources.cards=()=>load.promise;
+  const settings=new TexasGamePersonalSettings('settings-cards'),view=new PersonalSettingsView(settings);
+  find(view,'mx-settings-decks').children[1].onclick();
+  find(view,'mx-settings-colors').children[2].onclick();
+  load.resolve();await next();
+  assert.equal(settings.pokerCardType,2);assert.equal(settings.tableAppearance.style,'solid');
+  view.destroy();
+});

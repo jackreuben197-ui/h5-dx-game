@@ -37,7 +37,7 @@ try{
   if(actor===2)await panel.locator('.mx-player-profile-prop').first().waitFor();
   assert.equal(await panel.locator('.mx-player-profile-prop').count(),actor===1?0:12);
   assert.equal(await panel.locator('.mx-player-profile-balance').count(),1);
-  const stats=await panel.locator('.mx-player-profile-stat').allTextContents();assert.equal(stats.length,6);assert.match(stats[3],/VPIP/);assert.match(stats[4],/PFR/);
+  const stats=await panel.locator('.mx-player-profile-stat span').allTextContents();assert.equal(stats.length,12);assert.equal(stats[3],'长牌入池率');assert.equal(stats[4],'短牌入池率');assert.equal(stats[5],'翻前加注率');
   await save('classic',scene+'-'+actor+'-data',375);
   await panel.locator('.mx-record-footer button').nth(1).click();assert.equal(await panel.locator('.mx-player-profile-radar').count(),1);await save('classic',scene+'-'+actor+'-allin',375);
   if(actor===2){await panel.locator('.mx-record-footer button').nth(2).click();assert.equal(await panel.locator('.mx-player-profile-gift-choice').count(),6);assert.equal(await panel.locator('.mx-player-profile-balance').count(),1);await save('classic',scene+'-'+actor+'-gift',375);}

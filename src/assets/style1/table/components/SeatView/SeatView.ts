@@ -91,6 +91,11 @@ export class SeatView implements SeatComponent {
     this.root.style.setProperty('--mx-hero-avatar-drop',`${(p.y-(p.controlsY??p.y))/p.scale}px`);
     place(this.cards.root, config.identity.x+p.cardsX, config.identity.y+p.cardsY);
     this.cards.setSpread(p.handSpread,p.backHandSpread);
+    // A deal or fold in flight has a translation measured in the old frame.
+    if (mode === 'static' && this.previous && this.cards.root.getAnimations().length) {
+      this.cards.render({ ...this.previous, presentation: 'sync' });
+      this.cards.emphasize(this.previous);
+    }
     this.cards.root.style.setProperty('--card-scale', String(p.cardScale));
     place(this.dealer, config.identity.x+p.dealerX, config.identity.y+p.dealerY);
     this.bet.place(config.identity.x+p.betX, config.identity.y+p.betY, p.betIconX, p.betAnchor);

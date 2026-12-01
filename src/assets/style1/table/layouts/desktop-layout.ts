@@ -21,6 +21,8 @@ export function desktopPositions(layout:Viewport,state:TableSnapshot):Map<number
   const count=Math.max(2,player?.cards.length??2);
   const backWidth=(65+(count-1)*desktop.backHandSpread/count)*desktop.backCardWidth/65;
   const betAnchor=mine||point.edge==='top'||point.edge==='bottom'?'center':left?'left':'right';
+  const [dealerX,dealerY]=point.edge==='bottom'?desktop.bottomDealer:
+   point.edge==='top'?desktop.topDealer:[0,desktop.otherDealerY];
   result.set(id,{
    x:point.x/layout.unit,y:point.y/layout.unit,scale:1,edge:point.edge,
    microphoneSide:point.x<width/2?'left':'right',
@@ -32,8 +34,8 @@ export function desktopPositions(layout:Viewport,state:TableSnapshot):Map<number
    betAnchor,betIconX:left||betAnchor==='center'?-25:133,
    betX:mine?175:betAnchor==='center'?0:(left?1:-1)*sideBetAnchor(1,layout.unit),
    betY:mine?-360:(point.edge==='top'?desktop.topBetY:point.edge==='bottom'?-80:desktop.sideBetY)/baseUnit,
-   dealerX:mine?desktop.heroDealer[0]!/baseUnit:0,
-   dealerY:(mine?desktop.heroDealer[1]!:desktop.otherDealerY)/baseUnit,
+   dealerX:dealerX!/baseUnit,
+   dealerY:dealerY!/baseUnit,
   });
  }
  return result;

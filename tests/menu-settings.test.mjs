@@ -38,17 +38,18 @@ test('original keeps fixed sizes but shares card faces and the chosen quick-bet 
     assert.deepEqual([settings.tableAppearance.cardBack,settings.tableAppearance.publicCardSize,settings.tableAppearance.tableTextSize,settings.tableAppearance.betButtonSize],['gold',110,90,105]);
   }
 });
-test('numbered desks work in every layout and original preserves the modern felt choice',()=>{
+test('all layouts apply numbered and solid cloth choices without losing the selected color',()=>{
   const settings=new TexasGamePersonalSettings('desk-style-test');
   settings.setDeskTypeToStorage(10);
-  for(const layout of ['classic','balanced','oval']){
+  for(const layout of ['original','classic','balanced','oval']){
     settings.updateAppearance({layout,style:'legacy'});
     assert.equal(settings.tableAppearance.style,'legacy');
     assert.equal(settings.deskType,10);
     settings.updateAppearance({style:'solid',feltColor:'#3296d2'});
     assert.equal(settings.tableAppearance.style,'solid');
     settings.updateAppearance({layout:'original'});
-    assert.equal(settings.tableAppearance.style,'legacy');
+    assert.equal(settings.tableAppearance.style,'solid');
+    assert.equal(settings.tableAppearance.feltColor,'#3296d2');
     settings.updateAppearance({layout});
     assert.equal(settings.tableAppearance.style,'solid');
     assert.equal(settings.tableAppearance.feltColor,'#3296d2');
