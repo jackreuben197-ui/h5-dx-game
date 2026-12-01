@@ -1,6 +1,3 @@
-.mx-game[data-skin-family="fishbase"] [data-sprite="raw/ui/setting.png"] {
-  --fish-image: url('./table/table_icon_setting.png');
-}
 .mx-game[data-skin-family="fishbase"] [data-sprite="raw/ui/dealer.png"] {
   --fish-image: url('./table/table_icon_dealer.png');
 }
@@ -36,7 +33,6 @@
 }
 
 .mx-game[data-skin-family="fishbase"] :is(
-  [data-sprite="raw/ui/setting.png"],
   [data-sprite="raw/ui/dealer.png"],
   /* Table chips use their style1 atlas frames; dialogs keep the fishbase artwork. */
   [data-sprite="raw/ui/chip.png"]:not(:where(.mx-seat-bet-chip-image, .mx-pot-chip, .mx-raise-chip, .mx-collecting-chip)),
