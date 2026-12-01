@@ -307,7 +307,7 @@ export class TableView {
       try {
         const appearance=this.tableAppearance;
         const solid=appearance.style==='solid';
-        const felt=classicFelt;
+        const felt = catalog?.solidFeltUrl ?? classicFelt;
         const deskId = currentDeskId();
         skinDesk = solid ? undefined : catalog?.image(deskId);
         const [url]=await Promise.all([solid?imageReady(felt).then(()=>felt):AppearanceResources.desk(deskId, skinDesk),AppearanceResources.cards(this.settings.tableCardType),appearance.cardBack==='original'?Promise.resolve():imageReady(cardBacks[appearance.cardBack]!)]);

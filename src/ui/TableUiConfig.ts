@@ -9,6 +9,7 @@ export interface StaticDeskArtwork {
 export interface StaticDeskCatalog {
   readonly ids: readonly number[];
   readonly solidAfterDeskId?: number;
+  readonly solidFeltUrl?: string;
   nameKey?(id: number): string | undefined;
   image(id: number): string | undefined;
   thumbnail(id: number): string | undefined;

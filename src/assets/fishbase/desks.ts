@@ -59,6 +59,7 @@ export function resolveFishbaseDesks(container: HTMLElement, overrides: Fishbase
   return {
     ids,
     solidAfterDeskId: 31,
+    solidFeltUrl: new URL('./table/solid-felt-soft.webp', import.meta.url).href,
     nameKey: (id: number) => entries.has(id) ? nameKeys[id as FishbaseDeskId] : undefined,
     image(id: number) {
       const desk = entries.get(id);

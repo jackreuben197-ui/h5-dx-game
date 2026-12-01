@@ -50,7 +50,8 @@ export async function prepare(report: (progress: number) => void, preferences = 
   const alternate=new Set(Object.values(cardConfig.paths.facesAlt));
   const paths=resources.preloadPaths.filter(path=>preferences.tableCardType===2||!alternate.has(path));
   const deskType = selectedDeskId(preferences.deskType, catalog);
-  const selectedDesk = catalog?.image(deskType) ?? resources.desks[String(deskType)] ?? resources.desk;
+  const solidFelt = preferences.tableAppearance.style === 'solid' ? catalog?.solidFeltUrl : undefined;
+  const selectedDesk = solidFelt ?? catalog?.image(deskType) ?? resources.desks[String(deskType)] ?? resources.desk;
   const urls=[...new Set([...loadingImages,...imageURLs(paths),selectedDesk])];
   let done = 0;
   const effects = SpineEffects.preload(effectsArt?.seats).catch(error => console.warn('[MX Spine] Preload failed; retry when playing.', error));
