@@ -24,6 +24,31 @@ function configure(settings) {
   [23,47,61,79,100].forEach((value,index)=>settings.setCustomPotRatio(index,value));
 }
 
+test('fishbase default desk respects legacy choices, solid colors and account switches', t => {
+  const saved = storage(t);
+  const key = id => 'moyu_TABLE_PREFERENCES:v1:desk-test:' + id;
+  saved.set(key(2), JSON.stringify({TABLE_APPEARANCE:{style:'legacy'}}));
+  saved.set(key(3), JSON.stringify({TEXAS_DESKTYPE:12}));
+  saved.set(key(4), JSON.stringify({TABLE_APPEARANCE:{style:'solid',feltColor:'#3296d2'}}));
+  const settings = new TexasGamePersonalSettings('desk-test');
+  settings.setDefaultDesk(30);
+  settings.setAccount(1);
+  assert.equal(settings.appearance.style, 'legacy');
+  assert.equal(settings.deskType, 30);
+  settings.updateAppearance({cardBack:'gold'});
+  settings.setAccount(2);
+  assert.equal(settings.deskType, 1);
+  settings.setAccount(3);
+  assert.equal(settings.deskType, 12);
+  assert.equal(settings.appearance.style, 'legacy');
+  settings.setAccount(4);
+  assert.equal(settings.appearance.style, 'solid');
+  assert.equal(settings.appearance.feltColor, '#3296d2');
+  settings.setAccount(1);
+  assert.equal(settings.deskType, 30);
+  assert.equal(settings.appearance.cardBack, 'gold');
+});
+
 function snapshot(settings) {
   return {
     appearance:settings.appearance,showBB:settings.showBB,deskType:settings.deskType,

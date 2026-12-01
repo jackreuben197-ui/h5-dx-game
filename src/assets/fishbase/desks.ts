@@ -1,8 +1,8 @@
 import type { StaticDeskArtwork } from '../../ui/TableUiConfig.js';
 
 const ids = [
+  30, 31, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 17, 18, 29,
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
-  17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
 ] as const;
 export type FishbaseDeskId = (typeof ids)[number];
 const nameKeys: Record<FishbaseDeskId, string> = {
@@ -44,7 +44,7 @@ function asset(id: FishbaseDeskId, variant: 'portrait' | 'wide' | 'thumb'): stri
   return new URL(`./desks/${id}-${variant}.webp`, import.meta.url).href;
 }
 
-// Choices 1–16 keep the Cocos IDs. Append new designs to preserve saved preferences.
+// Display order can change; artwork and saved preferences use stable IDs.
 export const fishbaseDesks = ids.map(id => ({
   id,
   portrait: asset(id, 'portrait'),
@@ -58,6 +58,7 @@ export function resolveFishbaseDesks(container: HTMLElement, overrides: Fishbase
   );
   return {
     ids,
+    solidAfterDeskId: 31,
     nameKey: (id: number) => entries.has(id) ? nameKeys[id as FishbaseDeskId] : undefined,
     image(id: number) {
       const desk = entries.get(id);

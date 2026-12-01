@@ -27,8 +27,10 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
   return {
     getBrand: style1.getBrand,
     createClient(container, options) {
+      const catalog = resolveFishbaseDesks(container, overrides);
       const preferences = options.preferences ?? new TexasGamePersonalSettings();
       preferences.setFeltPalette(fishbaseFeltPalette);
+      preferences.setDefaultDesk(catalog.ids[0]);
       const client = style1.createClient(container, {
         ...options,
         preferences,
@@ -69,7 +71,7 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
             track: new URL('./loading/barbg.png', import.meta.url).href,
             fill: new URL('./loading/progressbar.png', import.meta.url).href,
           },
-          staticDesks: resolveFishbaseDesks(container, overrides),
+          staticDesks: catalog,
           ...options.ui,
         },
       });

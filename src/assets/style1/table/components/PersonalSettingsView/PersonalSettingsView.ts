@@ -134,7 +134,9 @@ export class PersonalSettingsView {
     const colorHeading=element('h3','mx-settings-color-heading',()=>i18nMgr.Get('MX_FeltColor',[],'颜色选择'));
     options.append(pictures,colorHeading,colors);
     const solidChoice=this.button('MX_SolidFelt',()=>this.selectFelt());
-    solidChoice.replaceChildren(element('span','mx-settings-desk-name',()=>i18nMgr.Get('MX_SolidFelt')));solidChoice.className='mx-settings-desk mx-settings-solid';this.desks[0]!.after(solidChoice);
+    solidChoice.replaceChildren(element('span','mx-settings-desk-name',()=>i18nMgr.Get('MX_SolidFelt')));solidChoice.className='mx-settings-desk mx-settings-solid';
+    const solidAnchor=this.desks.find(button=>Number(button.dataset.deskId)===catalog?.solidAfterDeskId) ?? this.desks[0];
+    solidAnchor?.after(solidChoice);
     this.appearanceRefresh.push(()=>{
       const solid=renderedTableAppearance(this.root,this.settings).style==='solid';
       const modern=this.settings.supportsLayoutCustomization;

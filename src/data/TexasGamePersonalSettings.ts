@@ -104,6 +104,7 @@ export class TexasGamePersonalSettings extends EventSource {
     get tableSliderSubmit(): 'release' | 'confirm' { return this.supportsLayoutCustomization ? this.sliderSubmit : 'confirm'; }
     get tableShortcuts(): readonly ShortCut[] { return this.shortCuts; }
     private accountID = 0;
+    private defaultDeskId?: number;
     private palette?: readonly FeltColorFamily[];
     get feltPalette(): readonly FeltColorFamily[] | undefined { return this.palette; }
     setFeltPalette(palette: readonly FeltColorFamily[]): void {
@@ -111,6 +112,10 @@ export class TexasGamePersonalSettings extends EventSource {
         this.restoreDeskAppearance();
     }
     private get initialFelt(): string { return this.palette?.[0]?.shades[2] ?? this.defaultFelt; }
+    setDefaultDesk(id: number): void {
+        this.defaultDeskId = id;
+        this.restoreDeskAppearance();
+    }
     private saved: Record<string, unknown> = {};
     get revision(): number { return this.accountRevision; }
     private accountRevision = 0;
@@ -142,6 +147,9 @@ export class TexasGamePersonalSettings extends EventSource {
     updateAppearance(patch: Partial<TableAppearance>): void {
         const next=this.validateAppearance({...this.appearance,...patch});
         if(JSON.stringify(next)===JSON.stringify(this.appearance))return;
+        if (this.defaultDeskId !== undefined && next.style === 'legacy' && this.read(StorageKey.TEXAS_DESKTYPE, undefined) === undefined) {
+            this.write(StorageKey.TEXAS_DESKTYPE, this.deskType);
+        }
         this.write(StorageKey.TABLE_APPEARANCE,next);this.appearance=next;
     }
     private validateAppearance(value: unknown): TableAppearance {
@@ -186,7 +194,7 @@ export class TexasGamePersonalSettings extends EventSource {
     public showBB: boolean = false;
 
     public setDeskTypeToStorage(b: number) {
-        if (this.deskType == b) return;
+        if (this.deskType == b && (this.defaultDeskId === undefined || this.read(StorageKey.TEXAS_DESKTYPE, undefined) !== undefined)) return;
         this.write(StorageKey.TEXAS_DESKTYPE, b);
         this.deskType = b;
     }
@@ -286,8 +294,14 @@ export class TexasGamePersonalSettings extends EventSource {
         return Array.isArray(value) && value.length === fallback.length && value.every(v => Number.isInteger(v) && v >= 0 && v < TexasGameDfaultShortCutsList.length) ? value : fallback;
     }
     private restoreDeskAppearance(): void {
+        const saved = this.read<TableAppearance | undefined>(StorageKey.TABLE_APPEARANCE, undefined);
         const defaults = {...defaultAppearance(), layout:this.defaultLayout, feltColor:this.initialFelt};
-        this.appearance = this.validateAppearance(this.read(StorageKey.TABLE_APPEARANCE, defaults));
+        if (this.defaultDeskId !== undefined) defaults.style = 'legacy';
+        this.appearance = this.validateAppearance(saved ?? defaults);
+        // Older clients could save numbered mode for desk 1 without writing a desk ID.
+        const fallback = saved?.style === 'legacy' ? 1 : (this.defaultDeskId ?? 1);
+        const desk = Number(this.read(StorageKey.TEXAS_DESKTYPE, fallback));
+        this.deskType = Number.isSafeInteger(desk) && desk >= 1 ? desk : fallback;
     }
     private init() {
         this.restoreDeskAppearance();
@@ -299,10 +313,6 @@ export class TexasGamePersonalSettings extends EventSource {
         // 按保存的配置恢复按钮数量，首次未配置时默认三按钮。
         this.shortCutMode = this.read<number>(StorageKey.TEXAS_SHORTCUTS_MODE, shortCutMode.Button3) === shortCutMode.Button5 ? shortCutMode.Button5 : shortCutMode.Button3;
         this.showBB = this.read<unknown>(StorageKey.SHOW_BB, false) === true;
-        //初始化DeskType
-        const desk = +this.read(StorageKey.TEXAS_DESKTYPE, 1);
-        // Each skin resolves the saved ID against its own desk catalog.
-        this.deskType = Number.isSafeInteger(desk) && desk >= 1 ? desk : 1;
         //初始化pokerCardType
         this.pokerCardType = this.read<number>(StorageKey.TEXAS_POKERCARDTYPE, 1) === 2 ? 2 : 1;
         //初始化声音
