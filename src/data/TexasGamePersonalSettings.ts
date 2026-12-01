@@ -84,6 +84,11 @@ const TexasGameDfaultShortCutsList: ShortCut[] = [
 
 const defaultShortcuts3 = [3, 6, 7];
 
+export interface FeltColorFamily {
+    readonly shades: readonly [string, string, string, string, string];
+    readonly legacyColors?: readonly string[];
+}
+
 export class TexasGamePersonalSettings extends EventSource {
     static readonly APPEARANCE_CHANGE = 'APPEARANCE_CHANGE';
     static readonly ACCOUNT_CHANGE = 'ACCOUNT_CHANGE';
@@ -99,6 +104,13 @@ export class TexasGamePersonalSettings extends EventSource {
     get tableSliderSubmit(): 'release' | 'confirm' { return this.supportsLayoutCustomization ? this.sliderSubmit : 'confirm'; }
     get tableShortcuts(): readonly ShortCut[] { return this.shortCuts; }
     private accountID = 0;
+    private palette?: readonly FeltColorFamily[];
+    get feltPalette(): readonly FeltColorFamily[] | undefined { return this.palette; }
+    setFeltPalette(palette: readonly FeltColorFamily[]): void {
+        this.palette = palette;
+        this.restoreDeskAppearance();
+    }
+    private get initialFelt(): string { return this.palette?.[0]?.shades[2] ?? this.defaultFelt; }
     private saved: Record<string, unknown> = {};
     get revision(): number { return this.accountRevision; }
     private accountRevision = 0;
@@ -137,7 +149,9 @@ export class TexasGamePersonalSettings extends EventSource {
         const layout=this.availableLayouts.includes(p.layout as TableLayoutId)?p.layout!:(this.availableLayouts.includes(this.defaultLayout)?this.defaultLayout:this.availableLayouts[0]??'original');
         const size=(v:unknown)=>TABLE_SIZE_STEPS.includes(v as 100)?v as number:100;
         if(p.feltColor==='#8b72b5')p={...p,feltColor:'#57427f'};
-        return {layout,style:p.style==='solid'?'solid':'legacy',feltColor:TABLE_FELT_COLORS.includes(p.feltColor as typeof TABLE_FELT_COLORS[number])?p.feltColor!:this.defaultFelt,cardBack:p.cardBack==='original'||TABLE_CARD_BACKS.includes(p.cardBack as 'red')?p.cardBack!:'original',publicCardSize:size(p.publicCardSize),tableTextSize:size(p.tableTextSize),betButtonSize:size(p.betButtonSize)};
+        const color = p.feltColor;
+        const known = typeof color === 'string' && (TABLE_FELT_COLORS.some(old => old === color) || this.palette?.some(family => family.shades.includes(color)));
+        return {layout,style:p.style==='solid'?'solid':'legacy',feltColor:known ? color : this.initialFelt,cardBack:p.cardBack==='original'||TABLE_CARD_BACKS.includes(p.cardBack as 'red')?p.cardBack!:'original',publicCardSize:size(p.publicCardSize),tableTextSize:size(p.tableTextSize),betButtonSize:size(p.betButtonSize)};
     }
     public static readonly SLIDER_SUBMIT_CHANGE = 'SLIDER_SUBMIT_CHANGE';
     @observable(TexasGamePersonalSettings.SLIDER_SUBMIT_CHANGE)
@@ -271,8 +285,12 @@ export class TexasGamePersonalSettings extends EventSource {
     private validIndices(value: number[], fallback: number[]): number[] {
         return Array.isArray(value) && value.length === fallback.length && value.every(v => Number.isInteger(v) && v >= 0 && v < TexasGameDfaultShortCutsList.length) ? value : fallback;
     }
+    private restoreDeskAppearance(): void {
+        const defaults = {...defaultAppearance(), layout:this.defaultLayout, feltColor:this.initialFelt};
+        this.appearance = this.validateAppearance(this.read(StorageKey.TABLE_APPEARANCE, defaults));
+    }
     private init() {
-        this.appearance=this.validateAppearance(this.read(StorageKey.TABLE_APPEARANCE,{...defaultAppearance(),layout:this.defaultLayout,feltColor:this.defaultFelt}));
+        this.restoreDeskAppearance();
         this.sliderSubmit = this.read<string>(StorageKey.TEXAS_SLIDER_SUBMIT, 'confirm') === 'release' ? 'release' : 'confirm';
         const custom = this.read<unknown>(StorageKey.TEXAS_CUSTOM_POT_RATIOS, {});
         this.customRatios = custom && typeof custom === 'object' && !Array.isArray(custom) ? custom as Record<string, (number | null)[]> : {};

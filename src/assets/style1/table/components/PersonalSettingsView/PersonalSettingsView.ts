@@ -12,6 +12,7 @@ import { SpriteAtlas } from '../../SpriteAtlas.js';
 import { DeskPreview } from '../DeskPreview/DeskPreview.js';
 import { legacyDeskIds, selectedDeskId, type TableUiConfig } from '../../../../../ui/TableUiConfig.js';
 import { AppearanceResources } from '../../AppearanceResources.js';
+import type { FeltColorFamily } from '../../../../../data/TexasGamePersonalSettings.js';
 /** 牌桌个性设置。标题和标签页固定，选项在各自的内容区滚动。 */
 export class PersonalSettingsView {
   readonly root = componentBox(element('div', 'mx-settings-overlay mx-dialog-overlay'),config);
@@ -98,7 +99,12 @@ export class PersonalSettingsView {
     });
     // 桌布类型和图片共用同一选择序号，切换类型后忽略在途图片的旧选择。
     const colors=element('div','mx-settings-colors');
-    for(const color of TABLE_FELT_COLORS){const b=element('button','');b.type='button';b.style.backgroundColor=color;b.setAttribute('aria-label',color);b.onclick=()=>this.selectFelt(color);this.appearanceRefresh.push(()=>b.setAttribute('aria-pressed',String(this.settings.appearance.style==='solid'&&this.settings.appearance.feltColor===color)));colors.append(b);}
+    const palette = this.settings.feltPalette;
+    if (palette?.length) {
+      this.buildFeltPalette(colors, palette);
+    } else {
+      for(const color of TABLE_FELT_COLORS){const b=element('button','');b.type='button';b.style.backgroundColor=color;b.setAttribute('aria-label',color);b.onclick=()=>this.selectFelt(color);this.appearanceRefresh.push(()=>b.setAttribute('aria-pressed',String(this.settings.appearance.style==='solid'&&this.settings.appearance.feltColor===color)));colors.append(b);}
+    }
     const pictures=element('div','mx-settings-pictures');
     const desks=element('div','mx-settings-desks');
     const catalog = ui?.staticDesks;
@@ -183,6 +189,44 @@ export class PersonalSettingsView {
   }
   private button(key:string,click:()=>void):HTMLButtonElement{const b=element('button','',()=>i18nMgr.Get(key));b.type='button';b.onclick=click;return b;}
   private heading(key:string):HTMLElement{return element('h3','',()=>i18nMgr.Get(key));}
+  private buildFeltPalette(container: HTMLElement, palette: readonly FeltColorFamily[]): void {
+    const families = element('div', 'mx-felt-families');
+    const brightness = element('div', 'mx-felt-shades');
+    let family = palette[0]!;
+    let shade = 2;
+    const familyButtons = palette.map(option => {
+      const button = element('button', 'mx-felt-family');
+      button.type = 'button';
+      button.style.setProperty('--felt-swatch', option.shades[2]);
+      button.setAttribute('aria-label', option.shades[2]);
+      button.onclick = () => this.selectFelt(option.shades[shade]);
+      families.append(button);
+      return button;
+    });
+    const shadeButtons = family.shades.map((_, index) => {
+      const button = element('button', 'mx-felt-shade');
+      button.type = 'button';
+      button.onclick = () => this.selectFelt(family.shades[index]);
+      brightness.append(button);
+      return button;
+    });
+    container.append(families, brightness);
+    this.appearanceRefresh.push(() => {
+      const { feltColor, style } = this.settings.appearance;
+      const solid = style === 'solid';
+      family = palette.find(option => option.shades.includes(feltColor) || option.legacyColors?.includes(feltColor)) ?? palette[0]!;
+      const index = family.shades.indexOf(feltColor);
+      shade = index < 0 ? 2 : index;
+      familyButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(solid && palette[i] === family)));
+      shadeButtons.forEach((button, i) => {
+        // Show the saved legacy tint until the player explicitly picks a new one.
+        const color = i === shade ? feltColor : family.shades[i]!;
+        button.style.setProperty('--felt-swatch', color);
+        button.setAttribute('aria-label', `${i + 1}/5 · ${color}`);
+        button.setAttribute('aria-pressed', String(solid && i === shade));
+      });
+    });
+  }
   private selectTab(index:number):void{
     if(this.tabs[index]?.hidden)index=0;
     this.pages.forEach((p,i)=>p.hidden=i!==index);

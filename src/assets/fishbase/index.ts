@@ -1,8 +1,10 @@
 import { style1 } from '../style1/index.js';
 import { defaultTableUi } from '../style1/table/layouts/DefaultTableUi.js';
 import type { UiSkin } from '../../ui/UiSkin.js';
+import { TexasGamePersonalSettings } from '../../data/TexasGamePersonalSettings.js';
 import { resolveFishbaseDesks, type FishbaseDeskOverrides } from './desks.js';
 import { fishEffects } from './effects.js';
+import { fishbaseFeltPalette } from './feltPalette.js';
 import './table.css';
 import './table-icons.css';
 import './seats.css';
@@ -25,8 +27,11 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
   return {
     getBrand: style1.getBrand,
     createClient(container, options) {
+      const preferences = options.preferences ?? new TexasGamePersonalSettings();
+      preferences.setFeltPalette(fishbaseFeltPalette);
       const client = style1.createClient(container, {
         ...options,
+        preferences,
         ui: {
           ...defaultTableUi,
           effects: fishEffects,
