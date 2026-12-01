@@ -65,11 +65,20 @@
   background-color: #3e373b !important;
   border-radius: 999px;
 }
-.mx-game[data-skin-family="fishbase"] .mx-chat-send {
+.mx-game[data-skin-family="fishbase"] .mx-chat-dialog .mx-chat-send {
   --chat-send: url('./dialogs/send.png');
+  /* The red disc occupies 130px of the 150px PNG canvas. */
+  background-size: calc(100% * 150 / 130) auto;
 }
-.mx-game[data-skin-family="fishbase"] .mx-chat-quick-button {
-  --chat-quick: url('./dialogs/chat.png');
+.mx-game[data-skin-family="fishbase"] .mx-chat-dialog .mx-chat-quick-button {
+  box-sizing: border-box;
+  border: 1px solid rgb(255 255 255 / 60%);
+  border-radius: 50%;
+  background: rgb(22 26 31 / 90%) url('./dialogs/quick-chat-bubble.svg') center / 56% no-repeat;
+}
+.mx-game[data-skin-family="fishbase"] .mx-chat-dialog .mx-chat-quick-button[aria-expanded="true"] {
+  background-color: var(--fish-red);
+  border-color: var(--fish-red);
 }
 .mx-game[data-skin-family="fishbase"] :is(.mx-bringout-confirm, .mx-emoji-retry) {
   background: var(--fish-red);
