@@ -102,7 +102,8 @@
 
 .mx-game[data-skin-family="fishbase"] .mx-table[data-orientation="portrait"]
   .mx-settings-panel.mx-personal-settings:has(.mx-settings-appearance:not([hidden]) .mx-settings-colors:not([hidden])) {
-  padding-bottom: calc(var(--mx-PersonalSettingsView-figma-12) * var(--settings-unit) + 16px);
+  /* Keep a panel-owned touch buffer when the color palette is visible. */
+  padding-bottom: calc(16px + 38 * var(--settings-unit, .27px));
 }
 .mx-game[data-skin-family="fishbase"] .mx-buyin-auto:checked + .mx-buyin-switch { --mx-switch-color: var(--fish-red); }
 .mx-game[data-skin-family="fishbase"] .mx-settings-panel .mx-settings-range,
