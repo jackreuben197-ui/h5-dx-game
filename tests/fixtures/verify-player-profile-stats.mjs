@@ -15,11 +15,12 @@ try{
   await page.locator('#audit-stage[data-ready=true]').waitFor();
   await page.locator('.mx-player-profile-stat').first().waitFor();
  };
- const expected=['12','98','01:01:01','45%','—','20%','3.0','31%','4.5%','60%','33.3%','0%'];
+ const expected=['12','98','1 小时','45%','—','20%','3.0','31%','4.5%','60%','33.3%','0%'];
  for(const [width,height,locale]of [[320,500,'zh_CN'],[375,812,'zh_CN'],[440,782,'zh_CN'],[1440,1024,'zh_CN'],[375,812,'zh_TW'],[320,500,'en'],[375,812,'en'],[320,500,'pt']]){
   await load(width,height,locale);
   const panel=page.locator('.mx-player-profile-overlay');
-  assert.deepEqual(await panel.locator('.mx-player-profile-stat strong').allTextContents(),expected);
+  const duration=locale==='zh_CN'?'1 小时':locale==='zh_TW'?'1 小時':locale==='en'?'1 Hours':'1 Horas';
+  assert.deepEqual(await panel.locator('.mx-player-profile-stat strong').allTextContents(),expected.map((value,index)=>index===2?duration:value));
   if(locale==='zh_CN')assert.deepEqual(await panel.locator('.mx-player-profile-stat span').allTextContents(),['总局数','总手数','总时长','长牌入池率','短牌入池率','翻前加注率','AF','入池胜率','本桌入池率','弃牌率','摊牌率','摊牌胜率']);
   if(process.env.MX_I18N_RUNTIME)assert.equal(await page.evaluate(()=>window.__H5_CC_I18N__?.get('UIPlayerInfo_LongVpipRate')),await panel.locator('.mx-player-profile-stat span').nth(3).textContent());
   const geometry=await panel.evaluate(root=>{
@@ -54,14 +55,19 @@ try{
   window.profileStatsHarness={view,state};await view.open({userRid:2,seat:2,name:'统计测试'});
  });
  const harness=page.locator('#profile-stats-harness');
- assert.deepEqual(await harness.locator('.mx-player-profile-stat strong').allTextContents(),['0','0','00:00:00','0%','0%','0%','0.0','0%','0%','0%','0%','0%']);
+ assert.deepEqual(await harness.locator('.mx-player-profile-stat strong').allTextContents(),['0','0','0 分钟','0%','0%','0%','0.0','0%','0%','0%','0%','0%']);
+ for(const [seconds,expected]of [[1,'1 分钟'],[720,'12 分钟'],[7680,'2 小时']]){
+  await page.evaluate(async seconds=>{const {view,state}=window.profileStatsHarness;state.profile.stats.room_data.user_play_duration_total=seconds;await view.open({userRid:2,seat:2,name:'统计测试'});},seconds);
+  assert.equal(await harness.locator('.mx-player-profile-stat strong').nth(2).textContent(),expected);
+ }
+ const callsBeforeRefresh=await page.evaluate(()=>window.profileStatsHarness.state.calls);
  await page.evaluate(()=>window.profileStatsHarness.state.profile=null);
  await page.clock.fastForward(10000);
  await page.waitForFunction(()=>[...document.querySelectorAll('#profile-stats-harness .mx-player-profile-stat strong')].every(node=>node.textContent==='—'));
- assert.equal(await page.evaluate(()=>window.profileStatsHarness.state.calls),2);
+ assert.equal(await page.evaluate(()=>window.profileStatsHarness.state.calls),callsBeforeRefresh+1);
  await page.evaluate(()=>window.profileStatsHarness.view.close());
  await page.clock.fastForward(30000);
- assert.equal(await page.evaluate(()=>window.profileStatsHarness.state.calls),2,'closing cancels polling');
+ assert.equal(await page.evaluate(()=>window.profileStatsHarness.state.calls),callsBeforeRefresh+1,'closing cancels polling');
  await page.evaluate(()=>window.profileStatsHarness.view.destroy());
  checks++;
  assert.deepEqual(errors,[]);
