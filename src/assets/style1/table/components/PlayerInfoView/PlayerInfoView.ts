@@ -213,7 +213,10 @@ export class PlayerInfoView {
       gift.append(choices); body.append(gift); return;
     }
     if (this.tab === 'data') {
-      const metrics = playerProfileMetrics(stats);
+      const metrics = playerProfileMetrics(stats, {
+        minutes: `{0} ${t('UIClubData_Text_time', '分钟')}`,
+        hours: `{0} ${t('UITimeHourTip', '小时')}`,
+      });
       const podium = stats?.mtt_room_data;
       const isMtt = this.root.dataset.game === 'mtt';
       const values: Array<[string, string]> = isMtt ? [

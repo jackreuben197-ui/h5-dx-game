@@ -14,15 +14,17 @@ export function playerProfileStats(value?: PlayerProfileStatsResponse): PlayerPr
 }
 
 /** API rates are percentages except the table's per-mille pool_rate. */
-export function playerProfileMetrics(stats?: PlayerProfile['stats']) {
+export function playerProfileMetrics(stats?: PlayerProfile['stats'], durationLabels = {minutes: '{0} min', hours: '{0} h'}) {
     const room = stats?.room_data;
     const valid = (value: number | null | undefined): value is number => typeof value === 'number' && Number.isFinite(value);
     const count = (value: number | null | undefined) => valid(value) ? String(value) : '—';
     const percent = (value: number | null | undefined, divisor = 1) => valid(value) ? `${Number((value / divisor).toFixed(1))}%` : '—';
     const duration = room?.user_play_duration_total;
-    const seconds = valid(duration) ? Math.max(0, Math.floor(duration)) : undefined;
-    // Keep the table's HH:mm:ss format; total hours do not wrap at 24.
-    const totalDuration = seconds === undefined ? '—' : [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(value => String(value).padStart(2, '0')).join(':');
+    const seconds = valid(duration) ? Math.max(0, duration) : undefined;
+    // Positive sub-minute play counts as one minute; full minutes/hours round down.
+    const totalDuration = seconds === undefined ? '—' : seconds >= 3600
+        ? durationLabels.hours.replace('{0}', String(Math.floor(seconds / 3600)))
+        : durationLabels.minutes.replace('{0}', String(seconds > 0 ? Math.max(1, Math.floor(seconds / 60)) : 0));
     return {
         totalGames: count(room?.total_game_cnt),
         totalHands: count(room?.total_hand),
