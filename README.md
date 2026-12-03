@@ -187,6 +187,8 @@ MX_H5_ROOT=/absolute/path/to/h5-game npm run release:web-mobile
 
 旧内置外壳使用构建环境中的 `VITE_API_BASE_URL`，牌桌可通过 `VITE_MX_API_BASE_URL` 覆盖。若使用 `/api` 等相对地址或 WS 代理，服务器必须已有相应反向代理。部署域名需被后端允许，语音/视频需要 HTTPS。
 
+完整打包优先使用独立 H5 同级 `h5-cc-i18n/dist/h5-cc-i18n.min.js`，找不到时使用 H5 已安装的共享包。复制到临时构建目录前会检查 H5 源码引用的 `UIOfficialB_*` 词条。简中、繁中、英语或葡语缺少文案时停止打包，并列出缺失项。
+
 `version.json` 记录包版本、MX Git 提交、H5 来源、未提交状态、构建时间和 buildId。`h5Source.kind` 区分独立仓库 repository、MX 内副本 vendored 和无 Git 目录 directory。独立仓库才填写 `h5Commit`；副本在 `h5Source` 记录所属 MX 提交及相对路径，dirty 只检查 H5 子目录；无 Git 目录的 commit/dirty 为 null，不伪造版本信息。MX 位于 `mx-client/<buildId>/`，H5 JS/CSS 带 hash；入口和 `version.json` 建议设置 `Cache-Control: no-cache`，版本资源可长期缓存。发布时优先切换完整目录并保留上一版本供回滚，不要边覆盖边删除正在使用的旧资源。已有 Service Worker 的站点需在部署流程中处理旧缓存。
 
 构建成功只生成本地产物，不自动提交、推送发布仓库或操作服务器。直接通过普通静态服务器访问输出目录即可验证，无需 4179/5174 服务。

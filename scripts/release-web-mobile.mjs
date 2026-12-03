@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { releaseSource } from './release-source.mjs';
 import { runtimeHttpSetup } from './h5-http-options.mjs';
+import { prepareReleaseI18n } from './release-i18n.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const run = (file, args, cwd = root) => execFileSync(file, args, { cwd, stdio: 'inherit', env: process.env });
@@ -47,7 +48,7 @@ try {
     process.env.VITE_MX_API_BASE_URL = process.env.VITE_MX_API_BASE_URL || api;
   }
   run(process.execPath, ['scripts/check-protocol.mjs'], stage);
-  run(process.execPath, ['scripts/sync-i18n.mjs'], stage);
+  await prepareReleaseI18n(shell, stage);
   const h5Package = JSON.parse(await readFile(join(stage, 'package.json'), 'utf8'));
   if (h5Package.scripts?.check) {
     run('npm', ['run', 'check'], stage);
