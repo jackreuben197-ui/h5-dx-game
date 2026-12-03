@@ -45,6 +45,26 @@ test('staged release uses the original H5 sibling runtime instead of the older i
   }
 });
 
+test('split bundles load translations for validation and ship every referenced locale', async t => {
+  const { shell, stage, local } = fixture(t);
+  const all = { ...labels, de: 'Deutsch' };
+  write(local, `const data = {}; let current;
+    globalThis.__H5_CC_I18N__ = {
+      getAllLocales: () => ${JSON.stringify(Object.keys(all))},
+      getLocaleUrl: l => 'i18n/' + l + '.js', registerLocale: (l, d) => data[l] = d,
+      hasLocale: l => l in data, setLocale: l => current = l, get: k => data[current]?.[k]
+    };`);
+  for (const [locale, label] of Object.entries(all)) {
+    write(join(dirname(local), 'i18n', locale + '.js'),
+      `this.__H5_CC_I18N__.registerLocale(${JSON.stringify(locale)}, ${JSON.stringify({ [key]: label })});`);
+  }
+  await prepareReleaseI18n(shell, stage);
+  for (const locale of Object.keys(all)) {
+    const path = join('i18n', locale + '.js');
+    assert.equal(readFileSync(join(stage, 'public', path), 'utf8'), readFileSync(join(dirname(local), path), 'utf8'));
+  }
+});
+
 test('a checkout without a sibling runtime uses its installed shared package', async t => {
   const { shell, stage, installed, target } = fixture(t);
   write(installed, runtime(labels));

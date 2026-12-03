@@ -27,6 +27,17 @@ export async function prepareReleaseI18n(shell, stage) {
   const runtime = context.__H5_CC_I18N__;
   if (!runtime?.getAllLocales || !runtime?.setLocale || !runtime?.get) throw new Error(`共享语言包运行时无效：${source}`);
   const keys = await officialKeys(join(shell, 'src'));
+  const chunks = new Map();
+  for (const locale of runtime.getAllLocales()) {
+    const path = runtime.getLocaleUrl?.(locale);
+    if (!path) continue;
+    if (!/^i18n\/[\w.-]+\.js$/.test(path)) throw new Error(`无效的语言分包路径：${path}`);
+    const file = join(dirname(source), path);
+    const code = await readFile(file, 'utf8');
+    runInNewContext(code, context, { filename: file, timeout: 2000 });
+    if (!runtime.hasLocale(locale)) throw new Error(`语言分包未注册：${locale} (${file})`);
+    chunks.set(path, code);
+  }
   const missing = [];
   for (const locale of ['zh-CN', 'zh-TW', 'en', 'pt']) {
     if (!runtime.getAllLocales().includes(locale)) {
@@ -42,6 +53,10 @@ export async function prepareReleaseI18n(shell, stage) {
   if (missing.length) throw new Error(`共享语言包缺少官方 B 文案：${missing.join(', ')}。请重新构建同级 h5-cc-i18n 或更新 H5 依赖。来源：${source}`);
   const target = join(stage, 'public/h5-cc-i18n.min.js');
   await mkdir(dirname(target), { recursive: true });
+  if (chunks.size) {
+    await mkdir(join(dirname(target), 'i18n'), { recursive: true });
+    for (const [path, code] of chunks) await writeFile(join(dirname(target), path), code);
+  }
   await writeFile(target, content);
   console.log(`[sync:i18n] copied h5-cc-i18n.min.js (${Buffer.byteLength(content)} bytes) from ${source} -> ${target}`);
   return source;
