@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { releaseSource } from './release-source.mjs';
+import { prepareReleaseI18n } from './release-i18n.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const run = (file, args, cwd = root) => execFileSync(file, args, { cwd, stdio: 'inherit', env: process.env });
@@ -35,7 +36,7 @@ try {
   if (!api) throw new Error('H5 未配置 VITE_API_BASE_URL。');
   process.env.VITE_MX_API_BASE_URL = process.env.VITE_MX_API_BASE_URL || api;
   run(process.execPath, ['scripts/check-protocol.mjs'], stage);
-  run(process.execPath, ['scripts/sync-i18n.mjs'], stage);
+  await prepareReleaseI18n(shell, stage);
   run('npm', ['run', 'check']);
   run(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--config', 'vite.host.config.ts', '--mode', mode]);
   const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
