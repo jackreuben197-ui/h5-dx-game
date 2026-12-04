@@ -10,6 +10,7 @@ export interface StaticDeskCatalog {
   readonly ids: readonly number[];
   readonly solidAfterDeskId?: number;
   readonly solidFeltUrl?: string;
+  feltSurface?(appearance: Readonly<TableAppearance>): string;
   readonly forcedFeltByLayout?: Readonly<Partial<Record<TableLayoutId, string>>>;
   nameKey?(id: number): string | undefined;
   image(id: number): string | undefined;

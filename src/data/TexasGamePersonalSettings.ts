@@ -86,6 +86,8 @@ const defaultShortcuts3 = [3, 6, 7];
 
 export interface FeltColorFamily {
     readonly shades: readonly [string, string, string, string, string];
+    readonly swatchIndex?: number;
+    readonly previousShades?: FeltColorFamily['shades'];
     readonly legacyColors?: readonly string[];
 }
 
@@ -157,7 +159,18 @@ export class TexasGamePersonalSettings extends EventSource {
         const layout=this.availableLayouts.includes(p.layout as TableLayoutId)?p.layout!:(this.availableLayouts.includes(this.defaultLayout)?this.defaultLayout:this.availableLayouts[0]??'original');
         const size=(v:unknown)=>TABLE_SIZE_STEPS.includes(v as 100)?v as number:100;
         if(p.feltColor==='#8b72b5')p={...p,feltColor:'#57427f'};
-        const color = p.feltColor;
+        let migrated = p.feltColor;
+        if (typeof migrated === 'string' && this.palette) {
+            const saved = migrated.toLowerCase();
+            for (const family of this.palette) {
+                const index = family.previousShades?.indexOf(saved) ?? -1;
+                if (index >= 0 || family.legacyColors?.includes(saved)) {
+                    migrated = family.shades[index >= 0 ? index : 2];
+                    break;
+                }
+            }
+        }
+        const color = migrated;
         const known = typeof color === 'string' && (TABLE_FELT_COLORS.some(old => old === color) || this.palette?.some(family => family.shades.includes(color)));
         return {layout,style:p.style==='solid'?'solid':'legacy',feltColor:known ? color : this.initialFelt,cardBack:p.cardBack==='original'||TABLE_CARD_BACKS.includes(p.cardBack as 'red')?p.cardBack!:'original',publicCardSize:size(p.publicCardSize),tableTextSize:size(p.tableTextSize),betButtonSize:size(p.betButtonSize)};
     }

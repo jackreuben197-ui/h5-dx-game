@@ -201,8 +201,9 @@ export class PersonalSettingsView {
     const familyButtons = palette.map(option => {
       const button = element('button', 'mx-felt-family');
       button.type = 'button';
-      button.style.setProperty('--felt-swatch', option.shades[2]);
-      button.setAttribute('aria-label', option.shades[2]);
+      const swatch = option.shades[option.swatchIndex ?? 2]!;
+      button.style.setProperty('--felt-swatch', swatch);
+      button.setAttribute('aria-label', swatch);
       button.onclick = () => this.selectFelt(option.shades[shade]);
       families.append(button);
       return button;

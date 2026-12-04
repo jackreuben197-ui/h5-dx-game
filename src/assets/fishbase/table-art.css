@@ -1,3 +1,14 @@
+.mx-game[data-skin-family=fishbase] .mx-table[data-felt=solid]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-image-source: var(--mx-felt-surface);
+  border-image-slice: 0 0 416 0 fill;
+  border-image-width: 0 0 var(--mx-felt-bottom, 208px) 0;
+  border-image-repeat: stretch;
+}
+
 /* The Cocos atlases contain four suits in rows, with A to K across each row. */
 .mx-game[data-skin-family="fishbase"] .mx-card[data-sprite^="raw/cards/"] {
   --fish-faces: url('./cards/deck-0.png');

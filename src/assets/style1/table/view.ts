@@ -272,6 +272,7 @@ export class TableView {
     if (initialFelt) {
       this.root.dataset.felt = 'solid';
       this.root.style.backgroundColor = this.tableAppearance.feltColor;
+      if (catalog?.feltSurface) this.root.style.setProperty('--mx-felt-surface', catalog.feltSurface(this.tableAppearance));
       this.root.style.setProperty('--mx-felt-image', `url("${initialFelt}")`);
     }
     this.root.style.backgroundImage = initialFelt ? 'none' : `url("${skinDesk ?? resources.desk}")`;
@@ -322,6 +323,8 @@ export class TableView {
         this.root.toggleAttribute('data-skin-desk', !!skinDesk);
         this.root.dataset.felt=solid?'solid':'legacy';
         this.root.style.backgroundColor=solid?appearance.feltColor:'';
+        if (solid && catalog?.feltSurface) this.root.style.setProperty('--mx-felt-surface', catalog.feltSurface(appearance));
+        else this.root.style.removeProperty('--mx-felt-surface');
         this.root.style.backgroundImage=solid?'none':`url("${url}")`;
         this.root.style.setProperty('--mx-felt-image',`url("${url}")`);
         if (!catalog) void this.deskBackground.show(solid ? 0 : deskId, url);
