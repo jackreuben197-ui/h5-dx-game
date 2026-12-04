@@ -1,5 +1,5 @@
 import { style1 } from '../style1/index.js';
-import { defaultTableUi } from '../style1/table/layouts/DefaultTableUi.js';
+import { createFishbaseLayout } from './layout.js';
 import type { UiSkin } from '../../ui/UiSkin.js';
 import { TexasGamePersonalSettings } from '../../data/TexasGamePersonalSettings.js';
 import { resolveFishbaseDesks, type FishbaseDeskOverrides } from './desks.js';
@@ -35,7 +35,7 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
         ...options,
         preferences,
         ui: {
-          ...defaultTableUi,
+          createLayout: createFishbaseLayout,
           effects: fishEffects,
           animatePotCollection: true,
           tableSounds: {

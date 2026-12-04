@@ -8,6 +8,7 @@ export interface TableLayoutProfile {
   heroInfoY: number; heroDealer: Point; heroOperationY: number; heroRaiseLift: number;
   otherDealerX: number; otherDealerY: number;
   opponentAvatar?: number;
+  emptyAvatar?: number;
   landscapeAvatar: number;
 }
 // CC 0eb440c TableLayoutProfile: classic 440 × 782, ordered from the local bottom seat.

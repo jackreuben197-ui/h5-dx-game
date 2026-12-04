@@ -37,7 +37,8 @@ export class LayoutProfile extends LayoutOriginal {
         const mine=id===state.mySeat;
         const player=state.players.find(player=>player.seat===id);
         const face=mine||player?.cards.some(card=>card>0);
-        const avatar=mine ? profile.avatar : profile.opponentAvatar ?? profile.avatar;
+        const opponentSize = profile.opponentAvatar ?? profile.avatar;
+        const avatar = mine ? profile.avatar : player ? opponentSize : profile.emptyAvatar ?? opponentSize;
         const local=199/avatar;
         p.x=Math.max(34*seatUnit,Math.min(this.width-34*seatUnit,x/profile.width*this.width));
         p.y=y/profile.height*height;
@@ -95,7 +96,8 @@ export class LayoutProfile extends LayoutOriginal {
         if(profile.id==='oval'&&!mine)p.betY-=4*local;
         if(topSeat){
           const clearance=betGap(p.scale,this.unit)*(profile.id==='classic'?1/3:1);
-          p.betY=Math.max(p.betY,profileBalanceBottom(profile.id,local)+betHalfHeight+clearance);
+          const extraRadius = player && profile.emptyAvatar ? (avatar - profile.emptyAvatar) / 2 : 0;
+          p.betY=Math.max(p.betY,profileBalanceBottom(profile.id,local)+extraRadius*local+betHalfHeight+clearance);
         }
         // Keep bets in the avatar coordinate system, outside either board's occupied band.
         const revealedCards=Math.max(state.community?.length??0,state.secondCommunity?.length??0);

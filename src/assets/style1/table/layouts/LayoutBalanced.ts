@@ -3,7 +3,7 @@ import { tableLayouts } from './TableLayoutProfile.js';
 import type { TableSnapshot } from '../../../../core/types.js';
 import type { LayoutContentOptions } from '../../../../ui/TableLayout.js';
 export class LayoutBalanced extends LayoutProfile {
-  constructor() { super(tableLayouts.balanced,{boardWidth:50.59,separateDualPot:false}); }
+  constructor(profile = tableLayouts.balanced) { super(profile,{boardWidth:50.59,separateDualPot:false}); }
 
   override positions(state:TableSnapshot,publicCardScale=1) {
     const result=super.positions(state,publicCardScale);

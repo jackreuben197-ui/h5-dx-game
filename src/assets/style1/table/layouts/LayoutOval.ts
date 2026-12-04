@@ -3,7 +3,7 @@ import { tableLayouts } from './TableLayoutProfile.js';
 import type { TableSnapshot } from '../../../../core/types.js';
 import type { LayoutContentOptions } from '../../../../ui/TableLayout.js';
 export class LayoutOval extends LayoutProfile {
-  constructor() { super(tableLayouts.oval,{boardWidth:50.59,separateDualPot:false}); }
+  constructor(profile = tableLayouts.oval) { super(profile,{boardWidth:50.59,separateDualPot:false}); }
   get elevatedActionBubbles():boolean { return !this.landscape; }
 
   private heroUpperArea() {

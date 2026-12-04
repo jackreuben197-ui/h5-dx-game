@@ -18,6 +18,24 @@
 .mx-game[data-skin-family="fishbase"] .mx-avatar-fallback:is([data-sprite="raw/ui/avatar.png"], [data-sprite="raw/ui/avatarAlt.png"]) {
   background: url('./seats/avatar-placeholder.png') center / contain no-repeat !important;
 }
+.mx-game[data-skin-family=fishbase] .mx-table[data-table-layout=balanced][data-orientation=portrait] .mx-empty-seat {
+  --fish-empty-target-size: 66;
+}
+.mx-game[data-skin-family=fishbase] .mx-table[data-table-layout=balanced][data-orientation=portrait] .mx-empty-seat[data-edge=bottom] {
+  --fish-empty-target-size: var(--mx-profile-avatar);
+}
+.mx-game[data-skin-family=fishbase] .mx-table[data-table-layout=balanced][data-orientation=portrait] .mx-seat.mx-empty-seat:not(.mx-seat-mine) .mx-avatar-fallback {
+  scale: calc(var(--fish-empty-target-size) / 60.13);
+}
+.mx-game[data-skin-family=fishbase] .mx-table[data-table-layout=balanced][data-orientation=portrait] .mx-seat:not(.mx-empty-seat):not(.mx-seat-mine) {
+  --mx-SeatIdentityView-balanced-opponent-avatar-height: 66;
+  --mx-SeatIdentityView-qa-chip-top: 38;
+  --mx-SeatIdentityView-qa-name-clearance: 37;
+}
+.mx-game[data-skin-family=fishbase] .mx-table[data-table-layout=oval][data-orientation=portrait] .mx-seat:not(.mx-empty-seat):not(.mx-seat-mine) {
+  --mx-SeatIdentityView-oval-chip-top: 37.5;
+  --mx-SeatIdentityView-oval-name-clearance: 38.5;
+}
 .mx-game[data-skin-family=fishbase] .mx-table[data-table-layout=balanced] .mx-seat:not(.mx-empty-seat) :is(.mx-avatar, .mx-avatar-fallback) {
   background-color: #000 !important;
 }
