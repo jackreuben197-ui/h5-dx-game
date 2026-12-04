@@ -119,7 +119,9 @@ export class PersonalSettingsView {
       b.append(selected,new DeskPreview(i, catalog?.thumbnail(i)).root,element('span','mx-settings-desk-name',name));
       b.onclick=()=>{
         void this.choose(async()=>{
-          await AppearanceResources.desk(i, catalog?.image(i));
+          if (!catalog?.forcedFeltByLayout?.[this.settings.appearance.layout]) {
+            await AppearanceResources.desk(i, catalog?.image(i));
+          }
           return()=>{this.settings.setDeskTypeToStorage(i);this.settings.updateAppearance({style:'legacy'});};
         },'desk');
       };
@@ -214,8 +216,8 @@ export class PersonalSettingsView {
     });
     container.append(families, brightness);
     this.appearanceRefresh.push(() => {
-      const { feltColor, style } = this.settings.appearance;
-      const solid = style === 'solid';
+      const { feltColor, style, layout } = this.settings.appearance;
+      const solid = style === 'solid' || !!this.ui?.staticDesks?.forcedFeltByLayout?.[layout];
       family = palette.find(option => option.shades.includes(feltColor) || option.legacyColors?.includes(feltColor)) ?? palette[0]!;
       const index = family.shades.indexOf(feltColor);
       shade = index < 0 ? 2 : index;
@@ -236,11 +238,15 @@ export class PersonalSettingsView {
     this.body.scrollTop=0;this.fitHeight();
   }
   private async choose(load:()=>Promise<()=>void>,kind:'cards'|'desk'='cards'):Promise<void>{const generation=++this.generation;this.pendingChoice=kind;this.status.textContent='';this.panel.setAttribute('aria-busy','true');try{const apply=await load();if(generation===this.generation)apply();}catch(e){if(generation===this.generation)this.status.textContent=e instanceof Error?e.message:String(e);}finally{if(generation===this.generation){this.pendingChoice=undefined;this.panel.removeAttribute('aria-busy');}}}
-  private selectFelt(color=this.settings.appearance.feltColor):void{
+  private selectFelt(color?: string):void{
+    if (color !== undefined && this.ui?.staticDesks?.forcedFeltByLayout?.[this.settings.appearance.layout]) {
+      this.settings.updateAppearance({feltColor: color});
+      return;
+    }
     // A direct color choice supersedes any numbered cloth still loading.
     if(this.pendingChoice==='desk'){this.generation++;this.pendingChoice=undefined;this.panel.removeAttribute('aria-busy');}
     this.status.textContent='';
-    this.settings.updateAppearance({style:'solid',feltColor:color});
+    this.settings.updateAppearance({style:'solid',feltColor:color ?? this.settings.appearance.feltColor});
   }
   private refresh():void{
     this.appearanceRefresh.forEach(refresh=>refresh());

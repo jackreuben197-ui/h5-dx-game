@@ -5,7 +5,7 @@ import settings from '../../../data/TexasGamePersonalSettings.js';
 import { LoadingAssets } from '../LoadingAssets.js';
 import { i18nMgr } from '../../../i18n/i18nMgr.js';
 import { resources } from 'virtual:mx-images';
-import { selectedDeskId, type StaticDeskCatalog } from '../../../ui/TableUiConfig.js';
+import { selectedDeskId, selectedSolidFelt, type StaticDeskCatalog } from '../../../ui/TableUiConfig.js';
 export { resources };
 // Retain decoded source images for the lifetime of this client module.
 const images = new Map<string, HTMLImageElement>();
@@ -50,7 +50,7 @@ export async function prepare(report: (progress: number) => void, preferences = 
   const alternate=new Set(Object.values(cardConfig.paths.facesAlt));
   const paths=resources.preloadPaths.filter(path=>preferences.tableCardType===2||!alternate.has(path));
   const deskType = selectedDeskId(preferences.deskType, catalog);
-  const solidFelt = preferences.tableAppearance.style === 'solid' ? catalog?.solidFeltUrl : undefined;
+  const solidFelt = selectedSolidFelt(preferences.tableAppearance, catalog);
   const selectedDesk = solidFelt ?? catalog?.image(deskType) ?? resources.desks[String(deskType)] ?? resources.desk;
   const urls=[...new Set([...loadingImages,...imageURLs(paths),selectedDesk])];
   let done = 0;

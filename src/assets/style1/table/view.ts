@@ -66,7 +66,7 @@ import { BindingScope } from '../../../binding/BindingScope.js';
 import { bindEvent } from '../../../binding/bindEvent.js';
 import type { SeatPositionMode } from '../../../ui/Components.js';
 import type { TableLayout } from '../../../ui/TableLayout.js';
-import { selectedDeskId, type TableUiConfig } from '../../../ui/TableUiConfig.js';
+import { selectedDeskId, selectedSolidFelt, type TableUiConfig } from '../../../ui/TableUiConfig.js';
 import { defaultTableUi } from './layouts/DefaultTableUi.js';
 import { SeatView, type SeatComponent } from './components/SeatView/SeatView.js';
 import { PublicCardsView } from './components/PublicCardsView/PublicCardsView.js';
@@ -267,8 +267,14 @@ export class TableView {
     if(options.records?.media){this.media=new TableMediaView(options.records.media,this.root,error=>this.toast.show(error));this.frame.append(this.media.root);}
     const catalog = options.ui?.staticDesks;
     const currentDeskId = () => selectedDeskId(this.settings.deskType, catalog);
-    let skinDesk = catalog?.image(currentDeskId());
-    this.root.style.backgroundImage = `url("${skinDesk ?? resources.desk}")`;
+    const initialFelt = selectedSolidFelt(this.tableAppearance, catalog);
+    let skinDesk = initialFelt ? undefined : catalog?.image(currentDeskId());
+    if (initialFelt) {
+      this.root.dataset.felt = 'solid';
+      this.root.style.backgroundColor = this.tableAppearance.feltColor;
+      this.root.style.setProperty('--mx-felt-image', `url("${initialFelt}")`);
+    }
+    this.root.style.backgroundImage = initialFelt ? 'none' : `url("${skinDesk ?? resources.desk}")`;
     const exit=()=>{try{options.records?.leaveTable?.();leave();}catch(error){this.toast.show(error);}};
     const requestLeave=()=>{
       const d=(options.specialOperations??options.records)?.data,r=d?.record;
@@ -306,8 +312,9 @@ export class TableView {
       const generation=++this.appearanceGeneration;
       try {
         const appearance=this.tableAppearance;
-        const solid=appearance.style==='solid';
-        const felt = catalog?.solidFeltUrl ?? classicFelt;
+        const selectedFelt = selectedSolidFelt(appearance, catalog);
+        const solid = !!selectedFelt || appearance.style === 'solid';
+        const felt = selectedFelt ?? classicFelt;
         const deskId = currentDeskId();
         skinDesk = solid ? undefined : catalog?.image(deskId);
         const [url]=await Promise.all([solid?imageReady(felt).then(()=>felt):AppearanceResources.desk(deskId, skinDesk),AppearanceResources.cards(this.settings.tableCardType),appearance.cardBack==='original'?Promise.resolve():imageReady(cardBacks[appearance.cardBack]!)]);
@@ -378,7 +385,7 @@ export class TableView {
     }
     this.bindings.bind({ table: this.data.info });
     this.resize = new ResizeObserver(() => {
-      if (this.settings.tableAppearance.style !== 'solid' && catalog?.image(currentDeskId()) !== skinDesk) {
+      if (this.tableAppearance.style !== 'solid' && !selectedSolidFelt(this.tableAppearance, catalog) && catalog?.image(currentDeskId()) !== skinDesk) {
         void appearance();
       }
       this.relayout();

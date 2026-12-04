@@ -1,5 +1,5 @@
 import type { TableLayout } from './TableLayout.js';
-import type { TableLayoutId } from '../data/TexasGamePersonalSettings.js';
+import type { TableAppearance, TableLayoutId } from '../data/TexasGamePersonalSettings.js';
 export interface StaticDeskArtwork {
   readonly portrait: string;
   readonly wide: string;
@@ -10,9 +10,14 @@ export interface StaticDeskCatalog {
   readonly ids: readonly number[];
   readonly solidAfterDeskId?: number;
   readonly solidFeltUrl?: string;
+  readonly forcedFeltByLayout?: Readonly<Partial<Record<TableLayoutId, string>>>;
   nameKey?(id: number): string | undefined;
   image(id: number): string | undefined;
   thumbnail(id: number): string | undefined;
+}
+
+export function selectedSolidFelt(appearance: Readonly<TableAppearance>, catalog?: StaticDeskCatalog): string | undefined {
+  return catalog?.forcedFeltByLayout?.[appearance.layout] ?? (appearance.style === 'solid' ? catalog?.solidFeltUrl : undefined);
 }
 
 export const legacyDeskIds = Array.from({ length: 14 }, (_, index) => index + 1);

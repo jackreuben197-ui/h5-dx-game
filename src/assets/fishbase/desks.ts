@@ -53,13 +53,18 @@ export const fishbaseDesks = ids.map(id => ({
 }));
 
 export function resolveFishbaseDesks(container: HTMLElement, overrides: FishbaseDeskOverrides) {
+  const ovalFelt = new URL('./table/competitive-oval.webp', import.meta.url).href;
   const entries = new Map<number, StaticDeskArtwork>(
     fishbaseDesks.map(desk => [desk.id, overrides[desk.id] ?? desk]),
   );
   return {
     ids,
     solidAfterDeskId: 31,
-    solidFeltUrl: new URL('./table/solid-felt-soft.webp', import.meta.url).href,
+    solidFeltUrl: ovalFelt,
+    forcedFeltByLayout: {
+      oval: ovalFelt,
+      balanced: new URL('./table/balanced-ring.webp', import.meta.url).href,
+    },
     nameKey: (id: number) => entries.has(id) ? nameKeys[id as FishbaseDeskId] : undefined,
     image(id: number) {
       const desk = entries.get(id);

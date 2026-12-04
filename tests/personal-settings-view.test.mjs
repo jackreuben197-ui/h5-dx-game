@@ -57,6 +57,56 @@ test('table settings show colors with numbered cloths and apply every color in e
   view.destroy();
 });
 
+test('forced layout cloth keeps the picture preference through tint, brightness and re-entry', async () => {
+  const { selectedSolidFelt } = await import('../.test-build/ui/TableUiConfig.js');
+  const { localStorage } = globalThis;
+  const store = new Map();
+  if (!localStorage) Object.defineProperty(globalThis, 'localStorage', {configurable: true, value: {
+    getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value),
+  }});
+  const catalog = {ids:[30,31], image: id => String(id), thumbnail: id => String(id),
+    solidFeltUrl:'oval.webp', forcedFeltByLayout:{oval:'oval.webp', balanced:'balanced.webp'}};
+  const palette = [{shades:['#123456','#234567','#345678','#456789','#56789a']}];
+  const create = () => {
+    const settings = new TexasGamePersonalSettings('forced-layout-test');
+    settings.setDefaultDesk(30);
+    settings.setFeltPalette(palette);
+    settings.setAccount(401);
+    return settings;
+  };
+  const settings = create();
+  const view = new PersonalSettingsView(settings, {staticDesks: catalog});
+  try {
+    for (const layout of ['oval','balanced']) {
+      settings.updateAppearance({layout});
+      find(view,'mx-settings-desks').children.find(n=>n.dataset.deskId==='31').onclick();
+      find(view,'mx-felt-families').children[0].onclick();
+      find(view,'mx-felt-shades').children[4].onclick();
+      await next();
+      const saved = create();
+      assert.equal(saved.deskType,31);
+      assert.equal(saved.appearance.style,'legacy');
+      assert.equal(saved.appearance.feltColor,'#56789a');
+      assert.equal(selectedSolidFelt(saved.appearance,catalog),catalog.forcedFeltByLayout[layout]);
+      assert.equal(find(view,'mx-felt-shades').children[4].getAttribute('aria-pressed'),'true');
+      assert.equal(find(view,'mx-settings-solid').getAttribute('aria-pressed'),'false');
+    }
+    for (const layout of ['original','classic']) {
+      settings.updateAppearance({layout});
+      assert.equal(selectedSolidFelt(settings.appearance,catalog),undefined);
+    }
+    settings.updateAppearance({layout:'balanced'});
+    find(view,'mx-settings-solid').onclick();
+    for (const layout of ['original','classic','oval','balanced']) {
+      settings.updateAppearance({layout});
+      assert.equal(selectedSolidFelt(settings.appearance,catalog),layout==='balanced'?'balanced.webp':'oval.webp');
+    }
+  } finally {
+    view.destroy();
+    if (!localStorage) delete globalThis.localStorage;
+  }
+});
+
 test('color selection supersedes pending numbered cloth success or failure',async()=>{
   for(const fail of [false,true]){
     const load=deferred();AppearanceResources.desk=()=>load.promise;
