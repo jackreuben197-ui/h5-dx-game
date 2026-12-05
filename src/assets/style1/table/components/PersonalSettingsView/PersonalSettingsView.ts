@@ -118,10 +118,9 @@ export class PersonalSettingsView {
       b.dataset.deskId = String(i);
       b.append(selected,new DeskPreview(i, catalog?.thumbnail(i)).root,element('span','mx-settings-desk-name',name));
       b.onclick=()=>{
+        if (catalog?.forcedFeltByLayout?.[this.settings.appearance.layout]) return;
         void this.choose(async()=>{
-          if (!catalog?.forcedFeltByLayout?.[this.settings.appearance.layout]) {
-            await AppearanceResources.desk(i, catalog?.image(i));
-          }
+          await AppearanceResources.desk(i, catalog?.image(i));
           return()=>{this.settings.setDeskTypeToStorage(i);this.settings.updateAppearance({style:'legacy'});};
         },'desk');
       };
@@ -140,12 +139,14 @@ export class PersonalSettingsView {
     const solidAnchor=this.desks.find(button=>Number(button.dataset.deskId)===catalog?.solidAfterDeskId) ?? this.desks[0];
     solidAnchor?.after(solidChoice);
     this.appearanceRefresh.push(()=>{
-      const solid=renderedTableAppearance(this.root,this.settings).style==='solid';
+      const forcedSolid = !!catalog?.forcedFeltByLayout?.[this.settings.appearance.layout];
+      const solid = forcedSolid || renderedTableAppearance(this.root,this.settings).style==='solid';
       const modern=this.settings.supportsLayoutCustomization;
       appearance.dataset.modern=String(modern);
       solidChoice.setAttribute('aria-pressed',String(solid));
       solidChoice.style.setProperty('--settings-felt-color',this.settings.appearance.feltColor);
-      pictures.hidden=false;expand.hidden=true;this.desks.forEach(b=>b.hidden=false);
+      pictures.hidden=false;expand.hidden=true;
+      this.desks.forEach(button => { button.hidden = forcedSolid; });
     });
     const quick=this.pages[1]!;
     const submitHeading=this.heading('MX_SliderSubmit');
@@ -240,8 +241,8 @@ export class PersonalSettingsView {
   }
   private async choose(load:()=>Promise<()=>void>,kind:'cards'|'desk'='cards'):Promise<void>{const generation=++this.generation;this.pendingChoice=kind;this.status.textContent='';this.panel.setAttribute('aria-busy','true');try{const apply=await load();if(generation===this.generation)apply();}catch(e){if(generation===this.generation)this.status.textContent=e instanceof Error?e.message:String(e);}finally{if(generation===this.generation){this.pendingChoice=undefined;this.panel.removeAttribute('aria-busy');}}}
   private selectFelt(color?: string):void{
-    if (color !== undefined && this.ui?.staticDesks?.forcedFeltByLayout?.[this.settings.appearance.layout]) {
-      this.settings.updateAppearance({feltColor: color});
+    if (this.ui?.staticDesks?.forcedFeltByLayout?.[this.settings.appearance.layout]) {
+      if (color !== undefined) this.settings.updateAppearance({feltColor: color});
       return;
     }
     // A direct color choice supersedes any numbered cloth still loading.
@@ -256,7 +257,7 @@ export class PersonalSettingsView {
     this.submitModes.forEach((b,i)=>b.setAttribute('aria-pressed',String(this.settings.tableSliderSubmit===(i===0?'release':'confirm'))));
     const numbered=renderedTableAppearance(this.root,this.settings).style==='legacy';
     const selected = selectedDeskId(this.settings.deskType, this.ui?.staticDesks);
-    this.desks.forEach(b=>b.setAttribute('aria-pressed',String(numbered && Number(b.dataset.deskId) === selected)));
+    this.desks.forEach(b=>b.setAttribute('aria-pressed',String(!b.hidden && numbered && Number(b.dataset.deskId) === selected)));
     this.cards.forEach((b,i)=>b.setAttribute('aria-pressed',String(i+1===this.settings.pokerCardType)));
     this.modes.forEach((b,i)=>b.setAttribute('aria-pressed',String(i+1===this.settings.shortCutMode)));
     this.switches[0]!.setAttribute('aria-checked',String(this.settings.soundOn));

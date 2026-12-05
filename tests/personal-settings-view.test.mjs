@@ -77,9 +77,14 @@ test('forced layout cloth keeps the picture preference through tint, brightness 
   const settings = create();
   const view = new PersonalSettingsView(settings, {staticDesks: catalog});
   try {
+    settings.updateAppearance({layout:'classic'});
+    find(view,'mx-settings-desks').children.find(n=>n.dataset.deskId==='31').onclick();
+    await next();
     for (const layout of ['oval','balanced']) {
       settings.updateAppearance({layout});
-      find(view,'mx-settings-desks').children.find(n=>n.dataset.deskId==='31').onclick();
+      const visible = find(view,'mx-settings-desks').children.filter(n=>!n.hidden);
+      assert.deepEqual(visible,[find(view,'mx-settings-solid')]);
+      visible[0].onclick();
       find(view,'mx-felt-families').children[0].onclick();
       find(view,'mx-felt-shades').children[4].onclick();
       await next();
@@ -89,13 +94,16 @@ test('forced layout cloth keeps the picture preference through tint, brightness 
       assert.equal(saved.appearance.feltColor,'#56789a');
       assert.equal(selectedSolidFelt(saved.appearance,catalog),catalog.forcedFeltByLayout[layout]);
       assert.equal(find(view,'mx-felt-shades').children[4].getAttribute('aria-pressed'),'true');
-      assert.equal(find(view,'mx-settings-solid').getAttribute('aria-pressed'),'false');
+      assert.equal(find(view,'mx-settings-solid').getAttribute('aria-pressed'),'true');
     }
     for (const layout of ['original','classic']) {
       settings.updateAppearance({layout});
       assert.equal(selectedSolidFelt(settings.appearance,catalog),undefined);
+      const desks = find(view,'mx-settings-desks').children;
+      assert.ok(desks.every(n=>!n.hidden));
+      assert.equal(desks.find(n=>n.dataset.deskId==='31').getAttribute('aria-pressed'),'true');
     }
-    settings.updateAppearance({layout:'balanced'});
+    settings.updateAppearance({layout:'classic'});
     find(view,'mx-settings-solid').onclick();
     for (const layout of ['original','classic','oval','balanced']) {
       settings.updateAppearance({layout});
