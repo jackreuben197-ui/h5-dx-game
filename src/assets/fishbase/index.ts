@@ -37,7 +37,7 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
         ...options,
         preferences,
         ui: {
-          createLayout: createFishbaseLayout,
+          createLayout: id => createFishbaseLayout(id, preferences.appearance.chipStyle),
           effects: fishEffects,
           animatePotCollection: true,
           chipArt: fishbaseChipArt,

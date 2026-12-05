@@ -21,6 +21,12 @@ export class SeatBetView {
     if (!chipArt) this.chip.append(this.chipImage);
     this.root.append(this.chip, this.label);
   }
+  setChipArt(art: TableUiConfig['chipArt']): void {
+    if (this.chipArt === art) return;
+    this.chipArt = art;
+    this.lastAmount = -1;
+    this.chip.replaceChildren(...(art ? [] : [this.chipImage]));
+  }
   render(state: SeatState): void {
     const player = state.player;
     const smallBlind = state.smallBlind ?? 0;

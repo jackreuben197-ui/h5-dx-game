@@ -175,6 +175,7 @@ export class TableView {
     this.effects = new SpineEffects(this.above, options.ui?.effects?.seats);
     if (options.ui?.effects) this.opening = new OpeningSpineEffect(this.above, options.ui.effects.opening);
     this.settings=options.preferences??defaultSettings;
+    if (options.ui?.chipArt) this.root.dataset.chipStyle = this.settings.appearance.chipStyle;
     this.layout=(options.ui??defaultTableUi).createLayout(this.tableAppearance.layout);
     this.showBB=this.settings.showBB;
     bindTableAppearance(this.root,this.settings);
@@ -241,6 +242,7 @@ export class TableView {
     this.board =
       components.publicCards?.(this.data.publicCards) ?? new PublicCardsView(this.data.publicCards);
     this.pot = components.pot?.(this.data.pot) ?? new PotView(this.data.pot, options.ui?.chipArt);
+    if (options.ui?.chipArt && this.pot instanceof PotView) this.pot.setClassicChips(this.settings.appearance.chipStyle === 'classic');
     this.controls = components.actions?.(command) ?? new ActionControls(command, SpriteAtlas.paint, this.confirmDialog, options.seating?.addTime,this.settings);
     this.settlementWatch=new SettlementWatchView(kind=>options.seating?.watchSettlement?.(kind)??Promise.reject(new Error('当前入口不支持看牌')),
       error=>this.toast.show(error));
@@ -341,6 +343,14 @@ export class TableView {
     this.settingsOff.push(this.settings.on(Settings.DESK_TYPE_CHANGE,()=>void appearance()),this.settings.on(Settings.POKER_CARD_TYPE_CHANGE,()=>void appearance()));
     const applyLayout=()=>{
       const a=this.tableAppearance;
+      if (options.ui?.chipArt && this.root.dataset.chipStyle !== a.chipStyle) {
+        this.root.dataset.chipStyle = a.chipStyle;
+        const classic = a.chipStyle === 'classic';
+        for (const seat of this.seatViews.values()) {
+          if (seat instanceof SeatView) seat.setChipArt(classic ? undefined : options.ui.chipArt);
+        }
+        if (this.pot instanceof PotView) this.pot.setClassicChips(classic);
+      }
       this.layout=(options.ui??defaultTableUi).createLayout(a.layout);
       this.root.dataset.tableLayout=this.layout.id;
       this.root.style.setProperty('--mx-table-text-scale',String(a.tableTextSize/100));
@@ -428,7 +438,8 @@ export class TableView {
       if (!this.seatViews.has(id)) {
         const data = this.data.seats.get(id),
           delta = (group: HTMLElement) => this.deltaToOrigin(group);
-        const view = this.options.components?.seat?.(data, delta) ?? new SeatView(data, delta, this.effects, this.options.ui?.chipArt);
+        const art = this.tableAppearance.chipStyle === 'classic' ? undefined : this.options.ui?.chipArt;
+        const view = this.options.components?.seat?.(data, delta) ?? new SeatView(data, delta, this.effects, art);
         this.seatViews.set(id, view);
         this.seats.append(view.root);
       }

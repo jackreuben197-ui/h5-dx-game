@@ -91,6 +91,24 @@ export class PersonalSettingsView {
     const layouts=element('div','mx-settings-layouts');
     for(const id of (['original','classic','balanced','oval'] as TableLayoutId[]).filter(id=>this.settings.availableLayouts.includes(id))){const b=element('button','');b.type='button';b.onclick=()=>this.settings.updateAppearance({layout:id});b.dataset.layout=id;b.append(new LayoutPreview(id,config.paths[`layout_${id}`]).root,element('span','',()=>i18nMgr.Get(`MX_Layout_${id}`)));this.appearanceRefresh.push(()=>b.setAttribute('aria-pressed',String(this.settings.appearance.layout===id)));layouts.append(b);}
     fixed.append(this.heading('MX_TableLayout'),layouts);
+    if (ui?.chipArt) {
+      const choices = element('div','mx-settings-modes mx-settings-option-pair mx-settings-chip-styles');
+      for (const style of ['classic','professional'] as const) {
+        const key = style === 'classic' ? 'Fishbase_ClassicChips' : 'Fishbase_ProfessionalChips';
+        const button = element('button','');
+        button.type = 'button';
+        button.onclick = () => this.settings.updateAppearance({chipStyle:style});
+        const icon = element('span','mx-settings-chip-preview');
+        icon.setAttribute('aria-hidden','true');
+        if (style === 'classic') SpriteAtlas.paint(icon,'raw/ui/chip.png');
+        else icon.innerHTML = ui.chipArt(650,100,'bet');
+        button.append(icon, element('span','',()=>i18nMgr.Get(key)));
+        button.dataset.chipStyle = style;
+        choices.append(button);
+        this.appearanceRefresh.push(()=>button.setAttribute('aria-pressed',String(this.settings.appearance.chipStyle === style)));
+      }
+      options.append(this.heading('Fishbase_ChipStyle'), choices);
+    }
     options.append(backHeading,backs,deckHeading,decks,sizeHeading,sizes,this.heading('MX_TableStyle'));
     appearance.append(fixed,options);
     // 这组控件只出现在经典、均衡环形和竞技椭圆，初代仍可切换布局与编号桌布。

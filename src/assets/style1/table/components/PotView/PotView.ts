@@ -12,6 +12,12 @@ export class PotView {
   readonly total = element('div', 'mx-pot');
   readonly pool = element('div', 'mx-pool');
   private bindings = new BindingScope(this);
+  private classicChips = false;
+  setClassicChips(classic: boolean): void {
+    if (this.classicChips === classic) return;
+    this.classicChips = classic;
+    this.onPools(this.data.pools);
+  }
   constructor(private data: PotData, private chipArt?: TableUiConfig['chipArt']) {
     this.pool.classList.add('mx-pools');
     this.bindings.bind({ pot: data });
@@ -35,7 +41,7 @@ export class PotView {
       chipLabel(value, this.poolAmount(amount));
       if (!this.chipArt) SpriteAtlas.paint(item, config.paths.pool);
       const chip = element('i', 'mx-pot-chip');
-      if (this.chipArt) chip.innerHTML = this.chipArt(amount, this.data.format.smallBlind * 2, 'pool');
+      if (this.chipArt && !this.classicChips) chip.innerHTML = this.chipArt(amount, this.data.format.smallBlind * 2, 'pool');
       else SpriteAtlas.paint(chip, config.paths.chip);
       item.append(chip, value);
       return item;

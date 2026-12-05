@@ -1,5 +1,8 @@
 // MX-only UI strings missing from the shared CC language package.
 export const supplement: Record<string, Record<string, string>> = {
+  Fishbase_ChipStyle: {cn:'筹码样式', zh:'籌碼樣式', en:'Chip style', pt:'Estilo das fichas'},
+  Fishbase_ClassicChips: {cn:'经典筹码', zh:'經典籌碼', en:'Classic chips', pt:'Fichas clássicas'},
+  Fishbase_ProfessionalChips: {cn:'职业筹码', zh:'職業籌碼', en:'Professional chips', pt:'Fichas profissionais'},
   Fishbase_Desk_GoldRimClaret: {cn:'金边酒红', zh:'金邊酒紅', en:'Gilded Claret', pt:'Bordô Dourado'},
   Fishbase_Desk_VelvetClaret: {cn:'紫檀酒红', zh:'紫檀酒紅', en:'Plum Claret', pt:'Bordô Ameixa'},
   Fishbase_Desk_PineGreen: {cn:'松林叠翠', zh:'松林疊翠', en:'Pine Grove', pt:'Pinhal Verde'},

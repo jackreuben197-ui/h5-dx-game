@@ -104,6 +104,10 @@ export class SeatView implements SeatComponent {
     this.bet.place(config.identity.x+p.betX, config.identity.y+p.betY, p.betIconX, p.betAnchor);
     this.identity.refreshInfoLayout();
   }
+  setChipArt(art: TableUiConfig['chipArt']): void {
+    this.bet.setChipArt(art);
+    if (this.previous) this.bet.render(this.previous);
+  }
   entryActionsBounds():{avatarTop:number;returnVisible:boolean;scale:number} {
     return {avatarTop:this.identity.getAvatarBounds().top,returnVisible:!this.identity.returnButton.hidden,scale:Number(this.root.dataset.scale??1)};
   }

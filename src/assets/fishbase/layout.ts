@@ -7,7 +7,7 @@ import { tableLayouts } from '../style1/table/layouts/TableLayoutProfile.js';
 // Design coordinates (440 × 782), clockwise from the local bottom seat.
 const eightSeats = [[220,596],[30,438],[30,324],[30,214],[220,166],[410,214],[410,324],[410,438]] as const;
 
-export function createFishbaseLayout(id: TableLayoutId) {
+export function createFishbaseLayout(id: TableLayoutId, chipStyle: 'classic' | 'professional' = 'professional') {
   if (id !== 'balanced' && id !== 'oval') return defaultTableUi.createLayout(id);
   const base = tableLayouts[id];
   const profile = {
@@ -15,7 +15,7 @@ export function createFishbaseLayout(id: TableLayoutId) {
     anchors: {...base.anchors, 8: eightSeats},
     avatar: id === 'balanced' ? 67 : 53,
     opponentAvatar: id === 'balanced' ? 66 : 65,
-    insetSideBets: id === 'balanced',
+    insetSideBets: id === 'balanced' && chipStyle === 'professional',
     emptyAvatar: base.opponentAvatar,
   };
   return id === 'balanced' ? new LayoutBalanced(profile) : new LayoutOval(profile);

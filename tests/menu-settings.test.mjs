@@ -185,8 +185,8 @@ test('appearance rejects corrupt choices and duplicate changes do not notify',()
   settings.on(TexasGamePersonalSettings.APPEARANCE_CHANGE,()=>changes++);
   settings.updateAppearance({layout:'classic',publicCardSize:110,tableTextSize:90,betButtonSize:105});
   settings.updateAppearance({layout:'classic',publicCardSize:110});assert.equal(changes,1);
-  settings.updateAppearance({layout:'broken',publicCardSize:NaN,tableTextSize:200,betButtonSize:0,feltColor:'url(secret)',cardBack:'missing'});
-  assert.deepEqual(settings.appearance,{layout:'balanced',style:'solid',feltColor:'#079d80',cardBack:'original',publicCardSize:100,tableTextSize:100,betButtonSize:100});
+  settings.updateAppearance({layout:'broken',publicCardSize:NaN,tableTextSize:200,betButtonSize:0,feltColor:'url(secret)',cardBack:'missing',chipStyle:'missing'});
+  assert.deepEqual(settings.appearance,{layout:'balanced',style:'solid',feltColor:'#079d80',cardBack:'original',chipStyle:'professional',publicCardSize:100,tableTextSize:100,betButtonSize:100});
 });
 
 

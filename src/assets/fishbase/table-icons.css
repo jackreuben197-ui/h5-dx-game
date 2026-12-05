@@ -35,7 +35,7 @@
 .mx-game[data-skin-family="fishbase"] :is(
   [data-sprite="raw/ui/dealer.png"],
   /* Table chips use their style1 atlas frames; dialogs keep the fishbase artwork. */
-  [data-sprite="raw/ui/chip.png"]:not(:where(.mx-seat-bet-chip-image, .mx-pot-chip, .mx-raise-chip, .mx-collecting-chip)),
+  [data-sprite="raw/ui/chip.png"]:not(:where(.mx-seat-bet-chip-image, .mx-pot-chip, .mx-raise-chip, .mx-collecting-chip, .mx-settings-chip-preview)),
   [data-sprite="raw/ui/fold.png"],
   [data-sprite="raw/ui/call.png"],
   [data-sprite="raw/ui/raise.png"],
@@ -63,25 +63,28 @@
   width: max-content;
   transform: translate(-50%, -50%);
 }
-.mx-game[data-skin-family="fishbase"] .mx-seat-bet {
+.mx-settings-chip-styles button { display: flex; justify-content: center; align-items: center; gap: .45em; }
+.mx-settings-chip-preview { display: inline-block; width: 1.4em; height: 1.4em; flex: none; background-repeat: no-repeat; }
+.mx-settings-chip-preview svg { width: 100%; height: 100%; }
+.mx-game[data-skin-family="fishbase"] [data-chip-style="professional"] .mx-seat-bet {
   --mx-SeatBetView-mx-seat-bet-chip-width: calc(var(--mx-chip-width) / var(--mx-seat-local-scale, 1));
   /* Mixed stacks extend up to a quarter of a chip beyond their SVG viewport. */
   gap: calc(.4 * var(--mx-SeatBetView-mx-seat-bet-chip-width));
   padding-inline: var(--mx-SeatBetView-mx-seat-bet-padding-end);
   min-width: max-content;
 }
-.mx-game[data-skin-family="fishbase"] .mx-seat-bet[data-chip-side="right"] {
+.mx-game[data-skin-family="fishbase"] [data-chip-style="professional"] .mx-seat-bet[data-chip-side="right"] {
   flex-direction: row-reverse;
 }
-.mx-game[data-skin-family="fishbase"] .mx-seat-bet-chip {
+.mx-game[data-skin-family="fishbase"] [data-chip-style="professional"] .mx-seat-bet-chip {
   position: static;
   flex: none;
   transform: none;
   height: auto;
   overflow: visible;
 }
-.mx-game[data-skin-family="fishbase"] .mx-seat-bet-value { flex: none; }
-.mx-game[data-skin-family="fishbase"] .mx-table[data-orientation="portrait"][data-table-layout="balanced"] .mx-seat-bet {
+.mx-game[data-skin-family="fishbase"] [data-chip-style="professional"] .mx-seat-bet-value { flex: none; }
+.mx-game[data-skin-family="fishbase"] .mx-table[data-chip-style="professional"][data-orientation="portrait"][data-table-layout="balanced"] .mx-seat-bet {
   --chip: var(--mx-SeatBetView-mx-seat-bet-chip-width);
   flex-direction: row;
   box-sizing: border-box;
@@ -95,7 +98,7 @@
   background: rgba(0, 0, 0, .23);
   box-shadow: none;
 }
-.mx-game[data-skin-family="fishbase"] .mx-table[data-orientation="portrait"][data-table-layout="balanced"] .mx-seat-bet-value {
+.mx-game[data-skin-family="fishbase"] .mx-table[data-chip-style="professional"][data-orientation="portrait"][data-table-layout="balanced"] .mx-seat-bet-value {
   width: auto;
   height: auto;
   font-size: calc(.69 * var(--chip) * var(--mx-table-text-scale, 1));
@@ -103,7 +106,7 @@
   font-weight: 600;
   color: #f3e3b4;
 }
-.mx-game[data-skin-family="fishbase"] .mx-pool-item .mx-pot-chip {
+.mx-game[data-skin-family="fishbase"] [data-chip-style="professional"] .mx-pool-item .mx-pot-chip {
   width: var(--mx-pool-chip-width);
   height: var(--mx-pool-chip-width);
 }
