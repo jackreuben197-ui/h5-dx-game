@@ -9,6 +9,7 @@ import { SeatData, type SeatState } from '../../../../../data/SeatData.js';
 import { element, place } from '../../dom.js';
 import { SpriteAtlas } from '../../SpriteAtlas.js';
 import { SeatBetView } from '../SeatBetView/SeatBetView.js';
+import type { TableUiConfig } from '../../../../../ui/TableUiConfig.js';
 import { SeatIdentityView } from '../SeatIdentityView/SeatIdentityView.js';
 import { HandCardsView } from '../HandCardsView/HandCardsView.js';
 import type { SeatPlacement } from '../../../../../ui/TableLayout.js';
@@ -24,14 +25,15 @@ export class SeatView implements SeatComponent {
   private actionUnit=0;
   private identity: SeatIdentityView;
   private cards: HandCardsView;
-  private bet = new SeatBetView();
+  private bet: SeatBetView;
   private betRoot = element('div', 'mx-seat-bets');
   private betPosition = new SeatPositionMotion(this.betRoot);
   private dealer = element('span', 'mx-dealer');
   private bindings = new BindingScope(this);
   private previous?: SeatState;
   private effects: SeatEffectView;
-  constructor(data: SeatData, originDelta: (group: HTMLElement) => { x: number; y: number }, effects?: SeatEffects) {
+  constructor(data: SeatData, originDelta: (group: HTMLElement) => { x: number; y: number }, effects?: SeatEffects, chipArt?: TableUiConfig['chipArt']) {
+    this.bet = new SeatBetView(chipArt);
     this.root.dataset.seat = String(data.id);
     this.betRoot.dataset.seat = String(data.id);
     localFrame(this.betRoot,config.w,config.h,config.anchor.x,config.anchor.y);
@@ -86,6 +88,7 @@ export class SeatView implements SeatComponent {
     this.root.style.setProperty('--mx-seat-world-x',`${p.x}px`);
     this.root.style.setProperty('--mx-seat-world-y',`${p.y}px`);
     this.root.style.setProperty('--mx-seat-local-scale',String(p.scale));
+    this.betRoot.style.setProperty('--mx-seat-local-scale',String(p.scale));
     this.root.dataset.edge = p.edge;
     this.root.dataset.microphoneSide = p.microphoneSide ?? (p.edge==='left'?'left':'right');
     this.root.style.setProperty('--mx-hero-avatar-drop',`${(p.y-(p.controlsY??p.y))/p.scale}px`);

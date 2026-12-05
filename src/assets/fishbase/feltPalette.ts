@@ -65,6 +65,19 @@ export function feltStops(color: string): string[] {
   return emerald.map(stop => scale(color, sum(stop) / reference));
 }
 
+// The pot uses the second radial stop of the selected felt shade.
+export function applyPotTint(style: CSSStyleDeclaration, feltColor: string): void {
+  const base = emerald[1]!;
+  const tint = feltStops(feltColor)[1]!;
+  function ink(original: string, alpha: number): string {
+    const rgb = channels(tint === base ? original : scale(tint, sum(original) / sum(base)));
+    return `rgba(${rgb.join(',')},${alpha})`;
+  }
+  style.setProperty('--fish-pot-body', `linear-gradient(${ink('#0c4034', .94)}, ${ink('#114e40', .91)} 40%, ${ink('#1a5e4e', .89)} 78%, ${ink('#347a68', .86)})`);
+  style.setProperty('--fish-pot-ear', `linear-gradient(${ink('#062a22', .96)}, ${ink('#0a362c', .94)} 40%, ${ink('#144c3f', .92)} 78%, ${ink('#286858', .90)})`);
+  style.setProperty('--fish-pot-crease', ink('#04241d', 1));
+}
+
 export function feltSurface(appearance: Readonly<TableAppearance>): string {
   const balanced = appearance.layout === 'balanced';
   const offsets = [0, 30, 55, 80, 100];

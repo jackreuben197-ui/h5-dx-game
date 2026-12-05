@@ -94,6 +94,15 @@ export class LayoutProfile extends LayoutOriginal {
         // The classic bottom spectator seat bets above its avatar and nickname, clear of navigation.
         p.betY=(mine?(profile.id==='classic'?-128:-2):bottomSeat?(classicBottomSpectator?-58:-62):topSeat?(profile.id==='classic'?0:60):profile.id==='classic'?classicSideBetY:0)*local;
         if(profile.id==='oval'&&!mine)p.betY-=4*local;
+        if (profile.insetSideBets && sideSeat) {
+          p.betX = (x < 220 ? 1 : -1) * (199 / 2 + 4 * local);
+          p.betY = -6 * local;
+        }
+        if (profile.insetSideBets && mine) {
+          // The outer quick-raise amount sits level with the avatar center.
+          p.betX = 199 / 2 + 3 * local;
+          p.betY = 199 / 4;
+        }
         if(topSeat){
           const clearance=betGap(p.scale,this.unit)*(profile.id==='classic'?1/3:1);
           const extraRadius = player && profile.emptyAvatar ? (avatar - profile.emptyAvatar) / 2 : 0;

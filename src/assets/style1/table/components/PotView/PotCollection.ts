@@ -9,12 +9,13 @@ export function animatePotCollection(stage: HTMLElement, layer: HTMLElement, tar
   const sx = layer.clientWidth / bounds.width, sy = layer.clientHeight / bounds.height;
   const endX = dest.left + dest.width / 2, endY = dest.top + dest.height / 2;
   const starts = Array.from(stage.querySelectorAll('.mx-seat-bet:not([hidden]) .mx-seat-bet-chip'),
-    node => node.getBoundingClientRect()).filter(rect => rect.width && rect.height);
-  for (const rect of starts) {
+    node => ({ rect: node.getBoundingClientRect(), art: node.querySelector('svg') })).filter(({rect}) => rect.width && rect.height);
+  for (const {rect, art} of starts) {
     const chip = document.createElement('span');
     chip.className = 'mx-collecting-chip';
     chip.setAttribute('aria-hidden', 'true');
-    SpriteAtlas.paint(chip, config.paths.chip);
+    if (art) chip.append(art.cloneNode(true));
+    else SpriteAtlas.paint(chip, config.paths.chip);
     Object.assign(chip.style, {
       position: 'absolute', pointerEvents: 'none', backgroundRepeat: 'no-repeat',
       left: `${(rect.left - bounds.left) * sx}px`, top: `${(rect.top - bounds.top) * sy}px`,

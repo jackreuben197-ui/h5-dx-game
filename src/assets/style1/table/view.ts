@@ -238,7 +238,7 @@ export class TableView {
     this.seats.onkeydown = event => { if(event.key==='Enter'||event.key===' ') { const seat=(event.target as HTMLElement).closest<HTMLElement>('.mx-empty-seat'); if(seat){event.preventDefault();seat.click();} } };
     this.board =
       components.publicCards?.(this.data.publicCards) ?? new PublicCardsView(this.data.publicCards);
-    this.pot = components.pot?.(this.data.pot) ?? new PotView(this.data.pot);
+    this.pot = components.pot?.(this.data.pot) ?? new PotView(this.data.pot, options.ui?.chipArt);
     this.controls = components.actions?.(command) ?? new ActionControls(command, SpriteAtlas.paint, this.confirmDialog, options.seating?.addTime,this.settings);
     this.settlementWatch=new SettlementWatchView(kind=>options.seating?.watchSettlement?.(kind)??Promise.reject(new Error('当前入口不支持看牌')),
       error=>this.toast.show(error));
@@ -272,6 +272,7 @@ export class TableView {
     if (initialFelt) {
       this.root.dataset.felt = 'solid';
       this.root.style.backgroundColor = this.tableAppearance.feltColor;
+      catalog?.applyPotTint?.(this.root.style, this.tableAppearance.feltColor);
       if (catalog?.feltSurface) this.root.style.setProperty('--mx-felt-surface', catalog.feltSurface(this.tableAppearance));
       this.root.style.setProperty('--mx-felt-image', `url("${initialFelt}")`);
     }
@@ -324,6 +325,7 @@ export class TableView {
         this.root.dataset.felt=solid?'solid':'legacy';
         this.root.style.backgroundColor=solid?appearance.feltColor:'';
         if (solid && catalog?.feltSurface) this.root.style.setProperty('--mx-felt-surface', catalog.feltSurface(appearance));
+        if (solid) catalog?.applyPotTint?.(this.root.style, appearance.feltColor);
         else this.root.style.removeProperty('--mx-felt-surface');
         this.root.style.backgroundImage=solid?'none':`url("${url}")`;
         this.root.style.setProperty('--mx-felt-image',`url("${url}")`);
@@ -421,7 +423,7 @@ export class TableView {
       if (!this.seatViews.has(id)) {
         const data = this.data.seats.get(id),
           delta = (group: HTMLElement) => this.deltaToOrigin(group);
-        const view = this.options.components?.seat?.(data, delta) ?? new SeatView(data, delta, this.effects);
+        const view = this.options.components?.seat?.(data, delta) ?? new SeatView(data, delta, this.effects, this.options.ui?.chipArt);
         this.seatViews.set(id, view);
         this.seats.append(view.root);
       }
@@ -540,6 +542,12 @@ export class TableView {
     });
     const content=l.content({dual:!!this.data.info.snapshot?.secondCommunity?.length,
       boardSize:this.tableAppearance.publicCardSize/100,jackpotHeight:this.jackpot?.extraHeight??0,textSize:this.tableAppearance.tableTextSize/100});
+    if (this.options.ui?.chipArt) {
+      const scale = Math.min(frameWidth / (landscape ? 860 : 390), frameHeight / (landscape ? 400 : 844));
+      const chipWidth = 20 * scale / l.unit;
+      this.stage.style.setProperty('--mx-chip-width', `${chipWidth}px`);
+      this.pot.pool.style.setProperty('--mx-pool-chip-width', `${chipWidth / (content.pool.scale ?? 1)}px`);
+    }
     for(const [node,point] of [[this.board.root,content.board],[this.secondBoard.root,content.secondBoard],
       [this.pot.total,content.total],[this.pot.pool,content.pool],[this.info,content.info]] as const){
       place(node,point.x,point.y);

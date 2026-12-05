@@ -15,6 +15,7 @@ export function createFishbaseLayout(id: TableLayoutId) {
     anchors: {...base.anchors, 8: eightSeats},
     avatar: id === 'balanced' ? 67 : 53,
     opponentAvatar: id === 'balanced' ? 66 : 65,
+    insetSideBets: id === 'balanced',
     emptyAvatar: base.opponentAvatar,
   };
   return id === 'balanced' ? new LayoutBalanced(profile) : new LayoutOval(profile);

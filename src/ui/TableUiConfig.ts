@@ -11,6 +11,7 @@ export interface StaticDeskCatalog {
   readonly solidAfterDeskId?: number;
   readonly solidFeltUrl?: string;
   feltSurface?(appearance: Readonly<TableAppearance>): string;
+  applyPotTint?(style: CSSStyleDeclaration, feltColor: string): void;
   readonly forcedFeltByLayout?: Readonly<Partial<Record<TableLayoutId, string>>>;
   nameKey?(id: number): string | undefined;
   image(id: number): string | undefined;
@@ -32,6 +33,7 @@ export function selectedDeskId(saved: number, catalog?: StaticDeskCatalog): numb
 export interface TableUiConfig {
   createLayout(preference: TableLayoutId): TableLayout;
   animatePotCollection?: boolean;
+  chipArt?(amount: number, bigBlind: number, kind: 'bet' | 'pool'): string;
   tableSounds?: Readonly<Partial<Record<'deal' | 'boardDeal' | 'chips' | 'call' | 'raise' | 'smallBlind' | 'bigBlind' | 'myWin' | 'otherWin' | 'collectPot', string>>>;
   profileProps?: ReadonlyArray<readonly [number, string]>;
   profilePropIcons?: Readonly<Partial<Record<string, string>>>;

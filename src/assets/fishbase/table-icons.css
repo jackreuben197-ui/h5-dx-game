@@ -63,3 +63,111 @@
   width: max-content;
   transform: translate(-50%, -50%);
 }
+.mx-game[data-skin-family="fishbase"] .mx-seat-bet {
+  --mx-SeatBetView-mx-seat-bet-chip-width: calc(var(--mx-chip-width) / var(--mx-seat-local-scale, 1));
+  /* Mixed stacks extend up to a quarter of a chip beyond their SVG viewport. */
+  gap: calc(.4 * var(--mx-SeatBetView-mx-seat-bet-chip-width));
+  padding-inline: var(--mx-SeatBetView-mx-seat-bet-padding-end);
+  min-width: max-content;
+}
+.mx-game[data-skin-family="fishbase"] .mx-seat-bet[data-chip-side="right"] {
+  flex-direction: row-reverse;
+}
+.mx-game[data-skin-family="fishbase"] .mx-seat-bet-chip {
+  position: static;
+  flex: none;
+  transform: none;
+  height: auto;
+  overflow: visible;
+}
+.mx-game[data-skin-family="fishbase"] .mx-seat-bet-value { flex: none; }
+.mx-game[data-skin-family="fishbase"] .mx-table[data-orientation="portrait"][data-table-layout="balanced"] .mx-seat-bet {
+  --chip: var(--mx-SeatBetView-mx-seat-bet-chip-width);
+  flex-direction: row;
+  box-sizing: border-box;
+  justify-content: flex-start;
+  min-width: calc(3 * var(--chip));
+  height: calc(.88 * var(--chip));
+  margin-top: calc(-.44 * var(--chip));
+  padding-inline: calc(.24 * var(--chip)) calc(.32 * var(--chip));
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .23);
+  box-shadow: none;
+}
+.mx-game[data-skin-family="fishbase"] .mx-table[data-orientation="portrait"][data-table-layout="balanced"] .mx-seat-bet-value {
+  width: auto;
+  height: auto;
+  font-size: calc(.69 * var(--chip) * var(--mx-table-text-scale, 1));
+  line-height: 1;
+  font-weight: 600;
+  color: #f3e3b4;
+}
+.mx-game[data-skin-family="fishbase"] .mx-pool-item .mx-pot-chip {
+  width: var(--mx-pool-chip-width);
+  height: var(--mx-pool-chip-width);
+}
+
+.mx-game[data-skin-family="fishbase"] .mx-pot {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: calc(5.6 * var(--mx-chip-width));
+  padding: .16em .6em;
+  border-radius: .2em;
+  background: linear-gradient(#252420, #393833 72%, #22211e);
+  box-shadow: inset 0 1px #ffffff24, 0 1px 2px #0006;
+  color: white;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.mx-game[data-skin-family="fishbase"] .mx-pot::before,
+.mx-game[data-skin-family="fishbase"] .mx-pot::after {
+  content: '';
+  position: absolute;
+  top: 18%;
+  left: 100%;
+  width: .8em;
+  height: 86%;
+  background: linear-gradient(90deg, #12110f, #292824);
+  clip-path: polygon(0 0,100% 0,68% 50%,100% 100%,0 100%);
+}
+.mx-game[data-skin-family="fishbase"] .mx-pot::before {
+  left: auto;
+  right: 100%;
+  transform: scaleX(-1);
+}
+.mx-game[data-skin-family="fishbase"] .mx-pools:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: calc(.35 * var(--mx-pool-chip-width));
+  width: calc(8.4 * var(--mx-pool-chip-width));
+  gap: calc(.12 * var(--mx-pool-chip-width));
+}
+.mx-game[data-skin-family="fishbase"] .mx-pools[hidden] { display: none; }
+.mx-game[data-skin-family="fishbase"] .mx-pool-item {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: calc(1.15 * var(--mx-pool-chip-width));
+  gap: .2em;
+  padding-inline: .25em;
+  justify-content: center;
+  border-radius: 999px;
+  background: #151514ce;
+  color: #fff;
+  font-size: calc(.64 * var(--mx-pool-chip-width));
+  font-variant-numeric: tabular-nums;
+}
+.mx-game[data-skin-family="fishbase"] .mx-pool-value { flex: 0 1 auto; }
+
+.mx-game[data-skin-family="fishbase"] [data-table-layout="balanced"][data-orientation="portrait"][data-felt="solid"] :is(.mx-pot, .mx-pool-item) {
+  background: var(--fish-pot-body);
+  /* The shared portrait theme suppresses atlas backgrounds on pool items. */
+  background-image: var(--fish-pot-body) !important;
+}
+.mx-game[data-skin-family="fishbase"] [data-table-layout="balanced"][data-orientation="portrait"][data-felt="solid"] .mx-pot::before,
+.mx-game[data-skin-family="fishbase"] [data-table-layout="balanced"][data-orientation="portrait"][data-felt="solid"] .mx-pot::after {
+  background: linear-gradient(90deg, #0007, transparent 65%, #fff1), var(--fish-pot-ear);
+  box-shadow: inset 1px 0 var(--fish-pot-crease);
+}

@@ -1,5 +1,5 @@
 import type { StaticDeskArtwork } from '../../ui/TableUiConfig.js';
-import { feltSurface } from './feltPalette.js';
+import { applyPotTint, feltSurface } from './feltPalette.js';
 
 const ids = [
   30, 31, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 17, 18, 29,
@@ -63,6 +63,7 @@ export function resolveFishbaseDesks(container: HTMLElement, overrides: Fishbase
     solidAfterDeskId: 31,
     solidFeltUrl: ovalFelt,
     feltSurface,
+    applyPotTint,
     forcedFeltByLayout: {
       oval: ovalFelt,
       balanced: new URL('./table/balanced-ring.webp', import.meta.url).href,

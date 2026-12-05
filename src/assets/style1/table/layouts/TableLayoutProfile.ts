@@ -8,6 +8,8 @@ export interface TableLayoutProfile {
   heroInfoY: number; heroDealer: Point; heroOperationY: number; heroRaiseLift: number;
   otherDealerX: number; otherDealerY: number;
   opponentAvatar?: number;
+  /** Place the whole bet pill next to the avatar rather than an overhanging atlas sprite. */
+  insetSideBets?: boolean;
   emptyAvatar?: number;
   landscapeAvatar: number;
 }
