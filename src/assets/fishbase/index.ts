@@ -42,6 +42,7 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
           animatePotCollection: true,
           chipArt: fishbaseChipArt,
           chatOverlaySetting: true,
+          remoteMediaSettings: true,
           positionTopBet,
           tableSounds: {
             deal: new URL('./audio/sfx_desk_deal_hand.mp3', import.meta.url).href,

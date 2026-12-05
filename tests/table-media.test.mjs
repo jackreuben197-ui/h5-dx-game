@@ -52,6 +52,25 @@ test('sequence follows only ordinary own operator and closes on action completio
  abort.abort();await media.queue;
 });
 
+test('remote preferences apply before seating and preserve individual blocks on restore',async()=>{
+ const d=new ProtocolRoomData();d.record={antiCheatType:3};d.snapshot={playersList:[{userRid:8},{userRid:9},{userRid:10}]};
+ const media=new TableMedia(d,8,{},new GlobalConfigStore(),new AbortController().signal,()=>{},0);
+ await media.setRemoteEnabled('video',false);await media.setRemoteEnabled('audio',false);
+ const viewers=[9,10].map(uid=>({uid,hasVideo:true,hasAudio:true}));
+ media.client={remoteUsers:viewers,async subscribe(user,kind){
+   if(kind==='video')user.videoTrack={stop(){}};
+   else user.audioTrack={setVolume(value){user.volume=value;},isPlaying:true};
+ },async unsubscribe(user,kind){delete user[kind+'Track'];}};
+ media.joined=true;
+ for(const user of viewers)await media.subscribe(user);
+ assert.deepEqual(viewers.map(u=>[u.volume,!!u.videoTrack]),[[0,false],[0,false]]);
+ await media.toggleRemote('audio',9);await media.toggleRemote('video',9);
+ await media.setRemoteEnabled('audio',true);await media.setRemoteEnabled('video',true);
+ assert.deepEqual(viewers.map(u=>[u.volume,!!u.videoTrack]),[[0,false],[100,true]]);
+ await media.setRemoteEnabled('video',false);assert.equal(viewers[1].videoTrack,undefined);assert.equal(viewers[1].volume,100);
+ media.client=undefined;media.destroy();await media.queue;
+});
+
 test('microphone icon follows native interruption and remote publication state',()=>{
  const d=new ProtocolRoomData(),abort=new AbortController();d.record={...new pb.RoomRecord().toObject(),antiCheatType:2};
  const media=new TableMedia(d,8,{},new GlobalConfigStore(),abort.signal,()=>{},0);

@@ -39,7 +39,7 @@ export class PersonalSettingsView {
   private pendingChoice?: 'cards'|'desk';
   private off: (() => void)[] = [];
   private focus?: HTMLElement;
-  constructor(private settings: Settings = defaultSettings, private readonly ui?: TableUiConfig) {
+  constructor(private settings: Settings = defaultSettings, private readonly ui?: TableUiConfig, remoteMedia?: 'voice' | 'video') {
     this.root.hidden = true;
     this.panel.setAttribute('role','dialog'); this.panel.setAttribute('aria-modal','true');
     i18nLabel.bind(this.panel,()=>i18nMgr.Get('UIGameplaySetting_CardTableSetting'),'aria-label');
@@ -210,6 +210,8 @@ export class PersonalSettingsView {
     };
     addSwitch('UITexasSetting_LrI45uIK',()=>this.settings.soundOn,v=>this.settings.setSoundOnToStorage(v));
     if (ui?.chatOverlaySetting) addSwitch('Fishbase_ChatOverlay',()=>this.settings.chatOverlayEnabled,v=>this.settings.setChatOverlayEnabled(v));
+    if (remoteMedia) addSwitch('Fishbase_MuteAll',()=>settings.muteRemoteAudio,v=>settings.setMuteRemoteAudio(v));
+    if (remoteMedia === 'video') addSwitch('Fishbase_SavePower',()=>settings.hideRemoteVideo,v=>settings.setHideRemoteVideo(v));
     this.body.append(...this.pages);
     this.status.setAttribute('role','status');this.panel.append(title,tabs,this.body,this.status);this.root.append(this.panel);
     this.root.onclick=e=>{if(e.target===this.root)this.close();};
@@ -219,6 +221,9 @@ export class PersonalSettingsView {
     };
     for(const event of [Settings.APPEARANCE_CHANGE,Settings.SLIDER_SUBMIT_CHANGE,Settings.DESK_TYPE_CHANGE,Settings.POKER_CARD_TYPE_CHANGE,Settings.SHORTCUTS_CHANGGE,Settings.SOUND_ON_CHANGE,Settings.CHAT_OVERLAY_CHANGE,Settings.SHOW_BB])this.off.push(this.settings.on(event,()=>this.refresh()));
     this.off.push(this.settings.on(Settings.ACCOUNT_CHANGE,()=>{this.generation++;this.selectedShortcut=0;this.close();this.refresh();}));
+    if (remoteMedia) {
+      this.off.push(settings.on(Settings.MUTE_REMOTE_CHANGE,()=>this.refresh()),settings.on(Settings.HIDE_VIDEO_CHANGE,()=>this.refresh()));
+    }
     this.selectTab(0);this.refresh();
   }
   private button(key:string,click:()=>void):HTMLButtonElement{const b=element('button','',()=>i18nMgr.Get(key));b.type='button';b.onclick=click;return b;}

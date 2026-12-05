@@ -8,6 +8,8 @@ const StorageKey = {
     TEXAS_POKERCARDTYPE:'TEXAS_POKERCARDTYPE',
     SOUND_IS_OPEN:'SOUND_IS_OPEN',
     CHAT_OVERLAY_ENABLED:'CHAT_OVERLAY_ENABLED',
+    MUTE_REMOTE_AUDIO:'MUTE_REMOTE_AUDIO',
+    HIDE_REMOTE_VIDEO:'HIDE_REMOTE_VIDEO',
     TEXAS_SHORTCUTS_3:'TEXAS_SHORTCUTS_3',
     TEXAS_SHORTCUTS_5:'TEXAS_SHORTCUTS_5',
     TEXAS_SHORTCUTS_MODE:'TEXAS_SHORTCUTS_MODE',
@@ -227,6 +229,22 @@ export class TexasGamePersonalSettings extends EventSource {
     @observable(TexasGamePersonalSettings.POKER_CARD_TYPE_CHANGE)
     public pokerCardType: PokerCardType = AssetCollectionType.SpriteFrameCard0;
 
+    public static readonly MUTE_REMOTE_CHANGE = 'MUTE_REMOTE_CHANGE';
+    public static readonly HIDE_VIDEO_CHANGE = 'HIDE_VIDEO_CHANGE';
+    @observable(TexasGamePersonalSettings.MUTE_REMOTE_CHANGE)
+    public muteRemoteAudio = false;
+    @observable(TexasGamePersonalSettings.HIDE_VIDEO_CHANGE)
+    public hideRemoteVideo = false;
+
+    public setMuteRemoteAudio(value: boolean): void {
+        this.write(StorageKey.MUTE_REMOTE_AUDIO, value);
+        this.muteRemoteAudio = value;
+    }
+    public setHideRemoteVideo(value: boolean): void {
+        this.write(StorageKey.HIDE_REMOTE_VIDEO, value);
+        this.hideRemoteVideo = value;
+    }
+
     @observable(TexasGamePersonalSettings.CHAT_OVERLAY_CHANGE)
     public chatOverlayEnabled = true;
 
@@ -343,6 +361,8 @@ export class TexasGamePersonalSettings extends EventSource {
         //初始化声音
         this.soundOn = this.read<unknown>(StorageKey.SOUND_IS_OPEN, true) !== false;
         this.chatOverlayEnabled = this.read<unknown>(StorageKey.CHAT_OVERLAY_ENABLED, true) !== false;
+        this.muteRemoteAudio = this.read<unknown>(StorageKey.MUTE_REMOTE_AUDIO, false) === true;
+        this.hideRemoteVideo = this.read<unknown>(StorageKey.HIDE_REMOTE_VIDEO, false) === true;
     }
 }
 

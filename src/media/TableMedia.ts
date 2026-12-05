@@ -51,6 +51,7 @@ export class TableMedia extends EventSource {
     this.config = new VideoAntiCheatConfig(r.antiCheatType,r.antiCheatTimelimit,r.antiCheatVideoType,
       r.micSeatSwitch===1,r.micMiddleSwitch===1,r.videoSeatSwitch===1,r.videoMiddleSwitch===1,
       r.powerSaving===1,r.powerSavingSeatSwitch===1,r.powerSavingMiddleSwitch===1,r.antiCheatOrderType,r.videoVerifyType);
+    this.remoteCamera = this.setting.enableCamera;
     if(typeof document!=='undefined')document.addEventListener('pointerdown',this.resumeAudio);
     signal.addEventListener('abort',()=>this.destroy(),{once:true});
   }
@@ -131,7 +132,6 @@ export class TableMedia extends EventSource {
       await client.publish([this.audio,...(this.video?[this.video]:[])]);
       if(!valid()){await this.leave();return;}
       this.joined=true;this.camera=setting.openCamera;this.microphone=setting.openMicrophone;
-      this.remoteCamera=setting.enableCamera;this.remoteMicrophone=true;
       const mine=this.data.snapshot!.playersList.find(p=>p.userRid===this.uid)!;
       this.maskId=setting.openPowerSaving?this.config.getVisibleVideoMaskId(mine.videoMaskId||1):0;
       if(this.config.isOptionalVideoMaskMode&&mine.videoMaskId!==this.maskId)await this.saveMask(this.maskId);
@@ -212,14 +212,26 @@ export class TableMedia extends EventSource {
   }
   async toggleRemote(kind:'video'|'audio',uid?:number):Promise<void> {
     if(!this.joined)return;
-    if(uid){const set=kind==='video'?this.blockedVideo:this.blockedAudio;if(set.has(uid))set.delete(uid);else set.add(uid);}
-    else if(kind==='video')this.remoteCamera=!this.remoteCamera;else this.remoteMicrophone=!this.remoteMicrophone;
+    if(uid === undefined) return this.setRemoteEnabled(kind, !(kind==='video'?this.remoteCamera:this.remoteMicrophone));
+    const set=kind==='video'?this.blockedVideo:this.blockedAudio;
+    if(set.has(uid))set.delete(uid);else set.add(uid);
+    await this.applyRemote(kind, uid);
+  }
+  async setRemoteEnabled(kind:'video'|'audio', enabled:boolean):Promise<void> {
+    if ((kind==='video'?this.remoteCamera:this.remoteMicrophone) === enabled) return;
+    if (kind==='video') this.remoteCamera=enabled; else this.remoteMicrophone=enabled;
+    if (this.joined) await this.applyRemote(kind);
+  }
+  private async applyRemote(kind:'video'|'audio',uid?:number):Promise<void> {
     this.changed();
     const client=this.client,generation=this.generation;
     await this.run(async()=>{
       if(!client||this.client!==client||generation!==this.generation)return;
       for(const user of client.remoteUsers){
         if(uid&&Number(user.uid)!==uid)continue;
+        // A publication can already be subscribing when the player disables video.
+        await this.subscribing.get(`${generation}:${user.uid}`);
+        if(this.client!==client||generation!==this.generation)return;
         if(kind==='video'&&(!this.remoteCamera||this.blockedVideo.has(Number(user.uid)))){
           user.videoTrack?.stop();if(user.videoTrack)await client.unsubscribe(user,'video');
         } else await this.subscribe(user);

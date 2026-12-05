@@ -10,6 +10,15 @@ function storage(t) {
   return values;
 }
 
+test('remote playback choices default off and persist separately per account',t=>{
+  storage(t);
+  const prefs=new TexasGamePersonalSettings('fishbase');
+  prefs.setAccount(1);prefs.setMuteRemoteAudio(true);prefs.setHideRemoteVideo(true);
+  prefs.setAccount(2);assert.deepEqual([prefs.muteRemoteAudio,prefs.hideRemoteVideo],[false,false]);
+  const restored=new TexasGamePersonalSettings('fishbase');restored.setAccount(1);
+  assert.deepEqual([restored.muteRemoteAudio,restored.hideRemoteVideo],[true,true]);
+});
+
 function configure(settings) {
   settings.updateAppearance({layout:'oval',style:'solid',feltColor:'#3296d2',cardBack:'gold',publicCardSize:110,tableTextSize:90,betButtonSize:105});
   settings.setShowBBToStorage(true);

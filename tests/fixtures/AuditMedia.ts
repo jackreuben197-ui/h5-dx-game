@@ -14,12 +14,12 @@ export class AuditMedia extends TableMedia {
  override sync(){this.emit(TableMedia.CHANGE);}
  override async prepareSeat(){}
  override videoTrack(uid:number):VideoTrack|undefined {
-  if(!this.camera)return;
+  if(uid===this.ownUID ? !this.camera : !this.setting.enableCamera || !this.remoteCamera || this.remoteBlocks.has('video'+uid))return;
   if(!this.tracks.has(uid)){let node:HTMLElement|undefined;this.tracks.set(uid,{play:(host:HTMLElement)=>{node=document.createElement('span');node.textContent='模拟视频';node.style.cssText='display:grid;place-items:center;width:100%;height:100%;background:#235568;color:white;font-size:28px';host.append(node);},stop:()=>node?.remove()} as unknown as VideoTrack);}
   return this.tracks.get(uid);
  }
- override audioEnabled(uid:number){return uid===this.ownUID?this.microphone:uid%2===1;}
- override visibleMask(uid:number){return this.camera?(uid===this.ownUID?this.maskId:uid%5):0;}
+ override audioEnabled(uid:number){return uid===this.ownUID?this.microphone:this.remoteMicrophone&&!this.remoteBlocks.has('audio'+uid)&&uid%2===1;}
+ override visibleMask(uid:number){return this.videoTrack(uid)?(uid===this.ownUID?this.maskId:uid%5):0;}
  override async toggle(action:'camera'|'voice'|'effect'){if(action==='camera')this.camera=!this.camera;else if(action==='voice')this.microphone=!this.microphone;else this.maskId=(this.maskId+1)%5;this.sync();}
  private remoteBlocks=new Set<string>();
  override remoteState(kind:'audio'|'video',uid:number){return {blocked:this.remoteBlocks.has(kind+uid),available:true};}

@@ -36,6 +36,7 @@ export interface TableUiConfig {
   positionTopBet?(table: HTMLElement, pot: HTMLElement): void;
   animatePotCollection?: boolean;
   chatOverlaySetting?: boolean;
+  remoteMediaSettings?: boolean;
   chipArt?(amount: number, bigBlind: number, kind: 'bet' | 'pool'): string;
   tableSounds?: Readonly<Partial<Record<'deal' | 'boardDeal' | 'chips' | 'call' | 'raise' | 'smallBlind' | 'bigBlind' | 'myWin' | 'otherWin' | 'collectPot', string>>>;
   profileProps?: ReadonlyArray<readonly [number, string]>;

@@ -180,7 +180,19 @@ export class TableView {
     this.showBB=this.settings.showBB;
     bindTableAppearance(this.root,this.settings);
     this.root.style.setProperty('--mx-accent',getBrand(this.settings.brandID).accent);
-    this.personalSettings=new PersonalSettingsView(this.settings, options.ui);
+    const remoteMedia = options.ui?.remoteMediaSettings ? options.records?.media : undefined;
+    const mediaRoom = remoteMedia?.config.isInVideoRoom ? (remoteMedia.setting.enableCamera ? 'video' : 'voice') : undefined;
+    this.personalSettings=new PersonalSettingsView(this.settings, options.ui, mediaRoom);
+    if (remoteMedia && mediaRoom) {
+      const syncAudio = () => void remoteMedia.setRemoteEnabled('audio', !this.settings.muteRemoteAudio).catch(()=>{});
+      const syncVideo = () => void remoteMedia.setRemoteEnabled('video', !this.settings.hideRemoteVideo).catch(()=>{});
+      this.settingsOff.push(this.settings.on(Settings.MUTE_REMOTE_CHANGE,syncAudio));
+      syncAudio();
+      if (mediaRoom === 'video') {
+        this.settingsOff.push(this.settings.on(Settings.HIDE_VIDEO_CHANGE,syncVideo));
+        syncVideo();
+      }
+    }
     const repaint=(root:HTMLElement)=>{
       const paint=(card:HTMLElement)=>CardView.paint(card,Number(card.dataset.cardValue),card.dataset.smallBack==='true');
       if(root.matches('.mx-card[data-card-value]'))paint(root);
