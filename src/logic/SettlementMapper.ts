@@ -8,10 +8,11 @@ export class SettlementMapper {
     let maxResult: Result.AsObject | undefined;
     for (const result of results) {
       if (!occupied.has(result.seatId) || result.standUp) continue;
-      const seat = state.seats[result.seatId] = {cards:{}} as Settlement['seats'][number];
+      const netChips = result.win + result.insuranceWin - result.insurance - result.handBet - result.fee;
+      const seat: Settlement['seats'][number] = {cards:{},netChips};
+      state.seats[result.seatId] = seat;
       if (result.win - result.handBet > 0) {
-        const collectedChips = result.win + result.insuranceWin - result.insurance - result.handBet - result.fee;
-        seat.win = {handValueType:result.handValueType,collectedChips};
+        seat.win = {handValueType:result.handValueType,collectedChips:netChips};
         if (result.handValueType > maxHv) {maxHv=result.handValueType;maxResult=result;}
       }
       if (result.seatId === mySeat) {

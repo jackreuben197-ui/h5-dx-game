@@ -43,6 +43,10 @@ export class SeatIdentityView {
   private winHandTypeText = element('span','mx-seat-win-hand-type-text');
   private winHandTypeResize = new ResizeObserver(() => this.fitWinHandType());
   private winAmount = element('span','mx-seat-win-amount');
+  private lossAmount?: HTMLElement;
+  private lossHand?: number;
+  private pulseHand?: number;
+  private lossTimer?: ReturnType<typeof setTimeout>;
   private winPercent = element('div','mx-seat-win-percent');
   private winPercentTitle = element('span','mx-seat-win-percent-title');
   private winPercentValue = element('strong','mx-seat-win-percent-value');
@@ -72,7 +76,9 @@ export class SeatIdentityView {
     if (avatarWinnerBadge) {
       this.winAmount.className = 'fish-winner-amount';
       this.winAmount.hidden = true;
-      this.avatarButton.append(this.winAmount);
+      this.lossAmount = element('span','fish-seat-loss');
+      this.lossAmount.hidden = true;
+      this.avatarButton.append(this.winAmount, this.lossAmount);
     }
     this.winHandTypeResize.observe(this.winHandType);
     this.winHandTypeResize.observe(this.winHandTypeText);
@@ -95,14 +101,51 @@ export class SeatIdentityView {
     if(this.action.parentElement!==parent)parent.append(this.action);
   }
   refreshInfoLayout(): void { this.nameTicker.refresh(); this.chipsTicker.refresh(); }
-  destroy(): void { this.nameTicker.destroy(); this.chipsTicker.destroy(); this.winHandTypeResize.disconnect(); this.avatarImage.destroy(); clearInterval(this.insuranceTimer); this.countdown.destroy(); }
+  destroy(): void { clearTimeout(this.lossTimer); this.nameTicker.destroy(); this.chipsTicker.destroy(); this.winHandTypeResize.disconnect(); this.avatarImage.destroy(); clearInterval(this.insuranceTimer); this.countdown.destroy(); }
   private fitWinHandType(): void {
     const width = this.winHandType.clientWidth;
     const textWidth = this.winHandTypeText.scrollWidth;
     // Measure in local units so every seat scale and live language change fits the same row.
     if (width > 0 && textWidth > 0) this.winHandTypeText.style.transform = `scale(${Math.min(1, width / textWidth)})`;
   }
-  render(state: SeatState): void {
+  private renderLoss(state: SeatState, old?: SeatState): void {
+    const label = this.lossAmount;
+    if (!label) return;
+    const net = state.player?.settlement?.netChips ?? 0;
+    const sameSeat = old && old.handNum === state.handNum && old.player?.userRid === state.player?.userRid;
+    if (!sameSeat || net >= 0) {
+      clearTimeout(this.lossTimer);
+      label.hidden = true;
+      if (!sameSeat) this.lossHand = undefined;
+    }
+    if (net >= 0) return;
+    if (this.lossHand !== state.handNum) {
+      this.lossHand = state.handNum;
+      if (!sameSeat || state.presentation === 'sync') return;
+      label.hidden = false;
+      this.lossTimer = setTimeout(() => { label.hidden = true; }, 700);
+    }
+    if (!label.hidden) chipLabel(label, '−' + ChipFormatter.tableAmount(-net, state.smallBlind, state.showBB));
+  }
+  private renderBalancePulse(state: SeatState, old: SeatState | undefined, won: boolean): void {
+    const sameSeat = old?.handNum === state.handNum && old.player?.userRid === state.player?.userRid;
+    if (!sameSeat) this.pulseHand = undefined;
+    if (!sameSeat || !won || state.presentation === 'sync') this.info.classList.remove('fish-balance-pulse');
+    if (!won || this.pulseHand === state.handNum) return;
+    this.pulseHand = state.handNum;
+    if (!sameSeat || state.presentation === 'sync') return;
+
+    const edge = this.root.closest('.mx-seat')?.getAttribute('data-edge');
+    const anchor = edge === 'left' ? 0 : edge === 'right' ? this.info.offsetWidth : this.info.offsetWidth / 2;
+    this.info.style.setProperty('--fish-pulse-x', anchor + 'px');
+    // The original layout shares one plate between the nickname and balance.
+    // Counter-scale its labels around the same point so only the balance pulses.
+    for (const label of [this.name, this.line]) {
+      label.style.setProperty('--fish-label-origin', `${anchor - this.info.clientLeft - label.offsetLeft}px ${this.info.offsetHeight / 2 - this.info.clientTop - label.offsetTop}px`);
+    }
+    this.info.classList.add('fish-balance-pulse');
+  }
+  render(state: SeatState, old?: SeatState): void {
     const p = state.player;
     this.squid.hidden=!(p?.squidIn||p?.squidCount);this.squid.replaceChildren(element('span','',String(p?.squidCount??0)));
     // Product feedback #53 replaces the tied overlay with an explicit zero badge.
@@ -133,9 +176,12 @@ export class SeatIdentityView {
     if(!this.handType.hidden)i18nLabel.bind(this.handType,()=>handValueTypeToString(state.handValueType as HandValueType));
     this.win.hidden = !win || this.avatarWinnerBadge;
     if (this.avatarWinnerBadge) {
-      this.avatarButton.classList.toggle('fish-winning-seat', !!win);
-      this.winAmount.hidden = !win;
-      if (win) {
+      this.renderLoss(state, old);
+      const positiveWin = win && win.collectedChips > 0;
+      this.renderBalancePulse(state, old, !!positiveWin);
+      this.avatarButton.classList.toggle('fish-winning-seat', !!positiveWin);
+      this.winAmount.hidden = !positiveWin;
+      if (positiveWin) {
         const value = ChipFormatter.tableAmount(win.collectedChips, state.smallBlind, state.showBB);
         chipLabel(this.winAmount, win.collectedChips >= 0 ? '+' + value : value);
       }

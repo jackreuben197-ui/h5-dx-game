@@ -4,6 +4,7 @@ export interface CardEmphasis {
   popup?: readonly number[];
 }
 export interface SeatSettlement {
+  netChips?: number;
   cards: CardEmphasis;
   win?: { handValueType: number; collectedChips: number };
 }

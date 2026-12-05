@@ -4,10 +4,36 @@
   container-type: inline-size;
   overflow: visible;
 }
+.mx-avatar-hit:has(> .fish-seat-loss:not([hidden])) {
+  container-type: inline-size;
+  overflow: visible;
+}
+.fish-seat-loss {
+  position: absolute;
+  left: 50%;
+  bottom: 125%;
+  transform: translateX(-50%);
+  color: #d3d1cb;
+  font-size: 20cqw;
+  line-height: 1;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: fish-loss-fade 300ms linear 400ms forwards;
+}
+.mx-seat[data-edge=left] .fish-seat-loss, .mx-seat[data-edge=right] .fish-seat-loss {
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+}
+.mx-seat[data-edge=left] .fish-seat-loss { left: 115%; }
+.mx-seat[data-edge=right] .fish-seat-loss { left: auto; right: 115%; }
+.mx-seat[data-edge=top] .fish-seat-loss { top: 145%; bottom: auto; }
+@keyframes fish-loss-fade { to { opacity: 0; } }
 .fish-winner-amount {
   position: absolute;
   left: 50%;
-  bottom: 2%;
+  bottom: 118%;
   transform: translateX(-50%);
   border-radius: 999px;
   padding: .08em .34em;
@@ -19,8 +45,28 @@
   white-space: nowrap;
   pointer-events: none;
 }
+.mx-game[data-skin-family=fishbase] .mx-table:not([data-table-layout=original]) .mx-seat-identity:has(.fish-winning-seat) .mx-player-name {
+  visibility: hidden;
+}
 @media (prefers-reduced-motion: no-preference) {
+  .fish-balance-pulse {
+    transform-origin: var(--fish-pulse-x) center;
+    animation: fish-balance-pulse 550ms ease-in-out;
+  }
+  .mx-table[data-table-layout=original] .fish-balance-pulse > :is(.mx-player-name,.mx-player-line) {
+    transform-origin: var(--fish-label-origin);
+    scale: calc(1 / var(--fish-balance-scale));
+  }
   .fish-winner-amount:not([hidden]) { animation: fish-win-rise 240ms ease-out both; }
+}
+@property --fish-balance-scale {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+@keyframes fish-balance-pulse {
+  0%, 100% { --fish-balance-scale: 1; scale: 1; }
+  22%, 60% { --fish-balance-scale: 1.2; scale: 1.2; }
 }
 @keyframes fish-win-rise {
   from { opacity: 0; transform: translate(-50%,35%); }

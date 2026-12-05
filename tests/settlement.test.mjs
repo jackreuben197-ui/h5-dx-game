@@ -17,6 +17,8 @@ test('CC settlement separates personal highlight from highest winning-type popup
  assert.deepEqual(s.community,{highlight:[2],popup:[18,36]});
  assert.deepEqual(s.seats[2].win,{handValueType:5,collectedChips:405});
  assert.equal(s.seats[4].win,undefined);
+ assert.equal(s.seats[4].netChips,-50);
+ assert.equal(s.seats[2].netChips,405);
 });
 test('CC uses first max-type winner, skips stood-up results, and does not gray an unshown walkover',()=>{
  const a=result(1,{win:200,handBet:100,handValueType:3,winCardsList:[{card:2,isPublic:false}]});

@@ -57,7 +57,7 @@ export class SeatView implements SeatComponent {
     this.root.setAttribute('role',state.player?'group':'button');
     this.root.setAttribute('aria-label',state.player?`座位 ${this.root.dataset.seat}`:`空座 ${this.root.dataset.seat}`);
     this.root.tabIndex=state.player?-1:0;
-    this.identity.render(state);
+    this.identity.render(state, old);
     this.bet.render(state);
     this.dealer.hidden = !state.dealer;
     // Unrelated pot/operator changes must not restart an existing card animation.

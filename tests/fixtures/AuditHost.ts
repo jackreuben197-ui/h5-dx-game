@@ -69,7 +69,7 @@ export class AuditHost implements RoomHost {
     players:newStreet?this.state.players.map(p=>({...p,roundBet:0,action:''})):this.state.players});
    return;
   }
-  if(this.step===6){this.publish({handEnded:true,actions:[],countdowns:[],actingSeat:undefined,players:this.state.players.map(p=>({...p,cards:[14,29],settlement:{cards:{highlight:[14],popup:[14]},win:p.seat===this.state.mySeat?{handValueType:7,collectedChips:4000}:undefined}}))});return;}
+  if(this.step===6){this.publish({handEnded:true,actions:[],countdowns:[],actingSeat:undefined,players:this.state.players.map(p=>({...p,cards:[14,29],settlement:{netChips:p.seat===this.state.mySeat?4000:-400,cards:{highlight:[14],popup:[14]},win:p.seat===this.state.mySeat?{handValueType:7,collectedChips:4000}:undefined}}))});return;}
   this.publish({community:[],secondCommunity:[],handEnded:false,actions:[],pot:0,pots:[],players:this.state.players.map(p=>({...p,cards:[],settlement:undefined,showCardsSelection:[],action:'',roundBet:0}))});
  }
  play(){this.stop();this.timer=setInterval(()=>this.next(),2000);this.log('开始自动播放，每两秒一步');}
