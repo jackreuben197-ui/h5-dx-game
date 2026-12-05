@@ -30,8 +30,7 @@ export class PersonalSettingsView {
   private modes: HTMLButtonElement[] = [];
   private appearanceRefresh: (()=>void)[] = [];
   private submitModes: HTMLButtonElement[] = [];
-  private switches: HTMLButtonElement[] = [];
-  private switchStates: HTMLElement[] = [];
+  private refreshSwitches: (() => void)[] = [];
   private range = element('div', 'mx-settings-slider');
   private slider = element('input', 'mx-settings-range');
   private ratio = element('output', 'mx-settings-ratio');
@@ -194,11 +193,23 @@ export class PersonalSettingsView {
     custom.append(this.heading('UIGameplaySetting_CustomPotTip'),this.range,limits);
     const reset=this.button('MX_ResetQuickSettings',()=>{this.selectedShortcut=0;this.settings.resetQuickSettings();});reset.className='mx-settings-reset';quick.append(modes,this.shortcuts,custom,reset);
     const system=this.pages[2]!;
-    for(const [key,get,set] of [
-      ['UITexasSetting_LrI45uIK',()=>this.settings.soundOn,(v:boolean)=>this.settings.setSoundOnToStorage(v)],
-    ] as const){const row=element('div','mx-settings-system-row');const b=element('button','mx-settings-switch');b.type='button';b.setAttribute('role','switch');i18nLabel.bind(b,()=>i18nMgr.Get(key),'aria-label');b.onclick=()=>set(!get());this.switches.push(b);
-      const state=element('span','mx-settings-switch-state',()=>i18nMgr.Get(get()?'UICreateRoom_Opened':'UIMineSixCloseHas'));this.switchStates.push(state);
-      row.append(element('span','mx-settings-system-label',()=>i18nMgr.Get(key)),state,b);system.append(row);}
+    const addSwitch = (key: string, get: () => boolean, set: (enabled: boolean) => void) => {
+      const row = element('div','mx-settings-system-row');
+      const button = element('button','mx-settings-switch');
+      button.type = 'button';
+      button.setAttribute('role','switch');
+      i18nLabel.bind(button,()=>i18nMgr.Get(key),'aria-label');
+      button.onclick = () => set(!get());
+      const state = element('span','mx-settings-switch-state');
+      this.refreshSwitches.push(() => {
+        button.setAttribute('aria-checked',String(get()));
+        i18nLabel.bind(state,()=>i18nMgr.Get(get()?'UICreateRoom_Opened':'UIMineSixCloseHas'));
+      });
+      row.append(element('span','mx-settings-system-label',()=>i18nMgr.Get(key)),state,button);
+      system.append(row);
+    };
+    addSwitch('UITexasSetting_LrI45uIK',()=>this.settings.soundOn,v=>this.settings.setSoundOnToStorage(v));
+    if (ui?.chatOverlaySetting) addSwitch('Fishbase_ChatOverlay',()=>this.settings.chatOverlayEnabled,v=>this.settings.setChatOverlayEnabled(v));
     this.body.append(...this.pages);
     this.status.setAttribute('role','status');this.panel.append(title,tabs,this.body,this.status);this.root.append(this.panel);
     this.root.onclick=e=>{if(e.target===this.root)this.close();};
@@ -206,7 +217,7 @@ export class PersonalSettingsView {
       if(e.key==='Escape'){e.stopPropagation();this.close();}
       if(e.key==='Tab'){const items=[...this.panel.querySelectorAll<HTMLElement>('button,input')].filter(n=>n.getClientRects().length&&!(n as HTMLButtonElement).disabled);const first=items[0],last=items.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}
     };
-    for(const event of [Settings.APPEARANCE_CHANGE,Settings.SLIDER_SUBMIT_CHANGE,Settings.DESK_TYPE_CHANGE,Settings.POKER_CARD_TYPE_CHANGE,Settings.SHORTCUTS_CHANGGE,Settings.SOUND_ON_CHANGE,Settings.SHOW_BB])this.off.push(this.settings.on(event,()=>this.refresh()));
+    for(const event of [Settings.APPEARANCE_CHANGE,Settings.SLIDER_SUBMIT_CHANGE,Settings.DESK_TYPE_CHANGE,Settings.POKER_CARD_TYPE_CHANGE,Settings.SHORTCUTS_CHANGGE,Settings.SOUND_ON_CHANGE,Settings.CHAT_OVERLAY_CHANGE,Settings.SHOW_BB])this.off.push(this.settings.on(event,()=>this.refresh()));
     this.off.push(this.settings.on(Settings.ACCOUNT_CHANGE,()=>{this.generation++;this.selectedShortcut=0;this.close();this.refresh();}));
     this.selectTab(0);this.refresh();
   }
@@ -278,8 +289,7 @@ export class PersonalSettingsView {
     this.desks.forEach(b=>b.setAttribute('aria-pressed',String(!b.hidden && numbered && Number(b.dataset.deskId) === selected)));
     this.cards.forEach((b,i)=>b.setAttribute('aria-pressed',String(i+1===this.settings.pokerCardType)));
     this.modes.forEach((b,i)=>b.setAttribute('aria-pressed',String(i+1===this.settings.shortCutMode)));
-    this.switches[0]!.setAttribute('aria-checked',String(this.settings.soundOn));
-    this.switchStates.forEach((label,i)=>i18nLabel.bind(label,()=>i18nMgr.Get(this.switches[i]!.getAttribute('aria-checked')==='true'?'UICreateRoom_Opened':'UIMineSixCloseHas')));
+    this.refreshSwitches.forEach(refresh => refresh());
     // 修改底池比例时复用按钮节点，保留焦点。
     if(this.shortcuts.children.length!==this.settings.shortCuts.length){
       this.shortcuts.replaceChildren(...this.settings.shortCuts.map((_,i)=>{

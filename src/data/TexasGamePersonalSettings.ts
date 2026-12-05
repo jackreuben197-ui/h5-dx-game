@@ -7,6 +7,7 @@ const StorageKey = {
     TEXAS_DESKTYPE:'TEXAS_DESKTYPE',
     TEXAS_POKERCARDTYPE:'TEXAS_POKERCARDTYPE',
     SOUND_IS_OPEN:'SOUND_IS_OPEN',
+    CHAT_OVERLAY_ENABLED:'CHAT_OVERLAY_ENABLED',
     TEXAS_SHORTCUTS_3:'TEXAS_SHORTCUTS_3',
     TEXAS_SHORTCUTS_5:'TEXAS_SHORTCUTS_5',
     TEXAS_SHORTCUTS_MODE:'TEXAS_SHORTCUTS_MODE',
@@ -195,6 +196,7 @@ export class TexasGamePersonalSettings extends EventSource {
     public static readonly DESK_TYPE_CHANGE = 'DESK_TYPE_CHANGE';
     public static readonly POKER_CARD_TYPE_CHANGE = 'POKER_CARD_TYPE_CHANGE';
     public static readonly SOUND_ON_CHANGE = 'SOUND_ON_CHANGE';
+    public static readonly CHAT_OVERLAY_CHANGE = 'CHAT_OVERLAY_CHANGE';
     public static readonly SHORTCUT_MODE_CHANGE = 'SHORTCUT_MODE_CHANGE';
     public static readonly SHORTCUTS_CHANGGE = 'SHORTCUTS_CHANGGE';
 
@@ -224,6 +226,15 @@ export class TexasGamePersonalSettings extends EventSource {
 
     @observable(TexasGamePersonalSettings.POKER_CARD_TYPE_CHANGE)
     public pokerCardType: PokerCardType = AssetCollectionType.SpriteFrameCard0;
+
+    @observable(TexasGamePersonalSettings.CHAT_OVERLAY_CHANGE)
+    public chatOverlayEnabled = true;
+
+    public setChatOverlayEnabled(enabled: boolean): void {
+        if (enabled === this.chatOverlayEnabled) return;
+        this.write(StorageKey.CHAT_OVERLAY_ENABLED, enabled);
+        this.chatOverlayEnabled = enabled;
+    }
 
     public setSoundOnToStorage(b: boolean) {
         if (b == this.soundOn) return;
@@ -331,6 +342,7 @@ export class TexasGamePersonalSettings extends EventSource {
         this.pokerCardType = this.read<number>(StorageKey.TEXAS_POKERCARDTYPE, 1) === 2 ? 2 : 1;
         //初始化声音
         this.soundOn = this.read<unknown>(StorageKey.SOUND_IS_OPEN, true) !== false;
+        this.chatOverlayEnabled = this.read<unknown>(StorageKey.CHAT_OVERLAY_ENABLED, true) !== false;
     }
 }
 

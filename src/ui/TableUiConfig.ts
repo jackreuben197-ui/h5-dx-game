@@ -35,6 +35,7 @@ export interface TableUiConfig {
   createLayout(preference: TableLayoutId): TableLayout;
   positionTopBet?(table: HTMLElement, pot: HTMLElement): void;
   animatePotCollection?: boolean;
+  chatOverlaySetting?: boolean;
   chipArt?(amount: number, bigBlind: number, kind: 'bet' | 'pool'): string;
   tableSounds?: Readonly<Partial<Record<'deal' | 'boardDeal' | 'chips' | 'call' | 'raise' | 'smallBlind' | 'bigBlind' | 'myWin' | 'otherWin' | 'collectPot', string>>>;
   profileProps?: ReadonlyArray<readonly [number, string]>;

@@ -5,7 +5,12 @@ import { element } from '../../dom.js';
 export class DanmuView {
   readonly root=componentBox(element('div','mx-danmu'),config);
   private queue:string[]=[];private lanes=new Map<number,{node:HTMLElement;animation:Animation}>();private dead=false;
-  play(text:string):void{if(!text||this.dead)return;this.queue.push(text);this.schedule();}
+  private enabled = true;
+  setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    if (!enabled) this.clear();
+  }
+  play(text:string):void{if(!text||this.dead||!this.enabled)return;this.queue.push(text);this.schedule();}
   private schedule():void{
     for(let lane=0;lane<config.layout.lanes&&this.queue.length;lane++){
       if(this.lanes.has(lane))continue;
@@ -17,5 +22,14 @@ export class DanmuView {
       this.lanes.set(lane,{node,animation});animation.onfinish=()=>{node.remove();this.lanes.delete(lane);if(!this.dead)this.schedule();};
     }
   }
-  destroy():void{this.dead=true;this.queue=[];for(const {node,animation}of this.lanes.values()){animation.cancel();node.remove();}this.lanes.clear();this.root.remove();}
+  private clear(): void {
+    this.queue.length = 0;
+    for (const {node, animation} of this.lanes.values()) {
+      animation.onfinish = null;
+      animation.cancel();
+      node.remove();
+    }
+    this.lanes.clear();
+  }
+  destroy():void{this.dead=true;this.clear();this.root.remove();}
 }

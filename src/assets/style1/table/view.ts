@@ -391,7 +391,16 @@ export class TableView {
       this.stage.append(this.squid.root);
       this.jackpot=new JackpotView(specialOperations.data,()=>options.records?.openJackpot?.(),()=>queueMicrotask(()=>{if(this.root.isConnected)this.resizeTable();}));
       this.stage.append(this.jackpot.root);
-      if(options.records){this.chat=new TableChatView(options.records,e=>this.toast.show(e),options.ui?.effects);this.frame.append(this.chat.button,this.chat.support,this.chat.danmu.root);this.root.append(this.chat.dialog.root);}
+      if (options.records) {
+        const chat = this.chat = new TableChatView(options.records,e=>this.toast.show(e),options.ui?.effects);
+        if (options.ui?.chatOverlaySetting) {
+          const syncOverlay = () => chat.danmu.setEnabled(this.settings.chatOverlayEnabled);
+          syncOverlay();
+          this.settingsOff.push(this.settings.on(Settings.CHAT_OVERLAY_CHANGE, syncOverlay));
+        }
+        this.frame.append(chat.button,chat.support,chat.danmu.root);
+        this.root.append(chat.dialog.root);
+      }
       if(options.records?.data.mtt){this.mtt=new MttTableStateView(options.records,e=>this.toast.show(e),()=>this.refreshRoomInfo());this.stage.append(this.mtt.root);}
       this.mushroomBoom=new MushroomBoomView(specialOperations.data,this.stage,this.opening,options.ui?.guideArt);
       this.root.append(this.mushroomBoom.guide.surface.root);
