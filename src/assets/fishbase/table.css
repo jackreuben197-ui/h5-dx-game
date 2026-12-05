@@ -2,3 +2,11 @@
   background-size: cover;
   background-position: center;
 }
+
+.mx-game[data-skin="fishbase"] .mx-table-toast {
+  /* The shared toast sets its nine-slice image inline. */
+  border-image-source: none !important;
+  border-radius: calc(48 * var(--mx-toast-unit, 0.25px));
+  background-color: #fff;
+  color: #000;
+}
