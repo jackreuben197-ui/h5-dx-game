@@ -127,7 +127,7 @@
   display: grid;
   gap: clamp(2px, calc(9 * var(--settings-unit)), 6px);
 }
-.mx-felt-families { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+.mx-felt-families { grid-template-columns: repeat(10, minmax(0, 1fr)); }
 .mx-felt-shades { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .mx-game[data-skin-family="fishbase"] .mx-settings-panel.mx-personal-settings .mx-settings-colors :is(.mx-felt-family, .mx-felt-shade) {
   display: grid;

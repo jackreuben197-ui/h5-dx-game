@@ -3,6 +3,7 @@ import type { FeltColorFamily, TableAppearance } from '../../data/TexasGamePerso
 export const fishbaseFeltPalette: readonly FeltColorFamily[] = [
   { shades: ['#04553f', '#036a4f', '#007f5f', '#078e6b', '#0c9872'], swatchIndex: 2,
     previousShades: ['#0b5a45', '#0a6f54', '#0f8769', '#0d9370', '#139b78'], legacyColors: ['#079d80'] },
+  { shades: ['#016149', '#017558', '#018a68', '#019b74', '#01ab81'], swatchIndex: 2 },
   { shades: ['#023729', '#0d4f3c', '#0b684c', '#12805a', '#12a05a'], swatchIndex: 4,
     previousShades: ['#167446', '#1a8d55', '#1fa664', '#23ba70', '#25c778'] },
   { shades: ['#0c411a', '#175928', '#237236', '#2f8a45', '#389d4f'], swatchIndex: 3,
@@ -22,6 +23,13 @@ export const fishbaseFeltPalette: readonly FeltColorFamily[] = [
 ];
 
 const emerald = ['#13a77d', '#108b68', '#0c664c', '#084433', '#063024'];
+const aquaStops: Record<string, string[]> = {
+  '#016149': ['#016f55', '#015c45', '#014433', '#012e22', '#012017'],
+  '#017558': ['#028667', '#016f54', '#02523e', '#013729', '#01271c'],
+  '#018a68': ['#029e79', '#018363', '#026149', '#014130', '#012e21'],
+  '#019b74': ['#02b188', '#01936f', '#026d52', '#014936', '#013425'],
+  '#01ab81': ['#02c496', '#01a27b', '#02785b', '#01513c', '#013929'],
+};
 // Wine and black-gold use separate highlight and shadow inks at each brightness.
 const specialInks: Record<string, readonly [string, string]> = {
   '#510c22': ['#681a31', '#29060f'],
@@ -47,6 +55,8 @@ function scale(hex: string, factor: number): string {
 }
 
 export function feltStops(color: string): string[] {
+  const aqua = aquaStops[color];
+  if (aqua) return aqua;
   const ink = specialInks[color];
   if (ink) return [ink[0], color, color, ink[1], ink[1]];
   const jade = fishbaseFeltPalette[0]!.shades;
