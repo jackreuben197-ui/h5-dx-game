@@ -50,7 +50,7 @@ export class SeatIdentityView {
   private insuranceTimer?: ReturnType<typeof setInterval>;
   private actionText = '';
   private action = element('span', 'mx-player-action');
-  constructor(private seatID: number) {
+  constructor(private seatID: number, private avatarWinnerBadge = false) {
     this.root.style.setProperty('--identity-origin-x',`${config.w*config.anchor.x}px`);
     this.root.style.setProperty('--identity-origin-y',`${config.h*config.anchor.y}px`);
     this.squid.style.setProperty('--squid_bg_red',`url("${resourceURL(config.paths.squid_bg_red)}")`);
@@ -69,6 +69,11 @@ export class SeatIdentityView {
     this.win.hidden = true;
     this.winHandType.append(this.winHandTypeText);
     this.win.append(this.winHandType, this.winAmount);
+    if (avatarWinnerBadge) {
+      this.winAmount.className = 'fish-winner-amount';
+      this.winAmount.hidden = true;
+      this.avatarButton.append(this.winAmount);
+    }
     this.winHandTypeResize.observe(this.winHandType);
     this.winHandTypeResize.observe(this.winHandTypeText);
     SpriteAtlas.paint(this.winPercentTitle, config.paths.winPercentTitle);
@@ -126,8 +131,15 @@ export class SeatIdentityView {
     }
     this.handType.hidden=!state.mine||!state.handValueType||!!p?.folded||!!state.handEnded;
     if(!this.handType.hidden)i18nLabel.bind(this.handType,()=>handValueTypeToString(state.handValueType as HandValueType));
-    this.win.hidden = !win;
-    if (win) {
+    this.win.hidden = !win || this.avatarWinnerBadge;
+    if (this.avatarWinnerBadge) {
+      this.avatarButton.classList.toggle('fish-winning-seat', !!win);
+      this.winAmount.hidden = !win;
+      if (win) {
+        const value = ChipFormatter.tableAmount(win.collectedChips, state.smallBlind, state.showBB);
+        chipLabel(this.winAmount, win.collectedChips >= 0 ? '+' + value : value);
+      }
+    } else if (win) {
       this.winHandType.hidden = !win.handValueType;
       if (!this.winHandType.hidden) {
         i18nLabel.bind(this.winHandTypeText, () => handValueTypeToString(win.handValueType as HandValueType) ?? '');

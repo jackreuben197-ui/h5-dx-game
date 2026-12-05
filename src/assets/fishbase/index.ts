@@ -43,6 +43,7 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
           chipArt: fishbaseChipArt,
           chatOverlaySetting: true,
           remoteMediaSettings: true,
+          avatarWinnerBadge: true,
           positionTopBet,
           tableSounds: {
             deal: new URL('./audio/sfx_desk_deal_hand.mp3', import.meta.url).href,
@@ -53,7 +54,7 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
             raise: chipThrow,
             smallBlind: chipThrow,
             bigBlind: chipThrow,
-            myWin: new URL('./audio/sfx_desk_mywin.mp3', import.meta.url).href,
+            myWin: new URL('./audio/sfx_desk_other_win.mp3', import.meta.url).href,
             otherWin: new URL('./audio/sfx_desk_other_win.mp3', import.meta.url).href,
           },
           profilePropIcons,

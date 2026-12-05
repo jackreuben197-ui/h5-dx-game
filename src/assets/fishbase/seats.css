@@ -1,3 +1,32 @@
+/* The avatar hit area follows the seat shape and scales with each layout. */
+.mx-game[data-skin-family=fishbase] .mx-avatar-hit.fish-winning-seat {
+  box-shadow: inset 0 0 0 4px #f7cc61;
+  container-type: inline-size;
+  overflow: visible;
+}
+.fish-winner-amount {
+  position: absolute;
+  left: 50%;
+  bottom: 2%;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  padding: .08em .34em;
+  background: #ffd05c;
+  color: #302009;
+  font-size: 19cqw;
+  line-height: 1.15;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fish-winner-amount:not([hidden]) { animation: fish-win-rise 240ms ease-out both; }
+}
+@keyframes fish-win-rise {
+  from { opacity: 0; transform: translate(-50%,35%); }
+  to { opacity: 1; transform: translate(-50%,0); }
+}
+
 /* Occupied seats share the existing Cocos head, border, stack plate and mic badge.
    The three vendor layouts retain their own empty-seat artwork in both orientations. */
 .mx-game[data-skin-family="fishbase"] .mx-table[data-table-layout="original"] .mx-empty-seat .mx-avatar-fallback {

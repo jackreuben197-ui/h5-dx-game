@@ -22,7 +22,7 @@ export class SeatEffectView {
   private previous?: SeatState;
   private generation = 0;
   private allin = false;
-  constructor(private id: number, private root: HTMLElement, private effects?: SeatEffects,private actionLayer?:HTMLElement) {}
+  constructor(private id: number, private root: HTMLElement, private effects?: SeatEffects,private actionLayer?:HTMLElement, private avatarWinnerBadge = false) {}
   private showAllIn(visible:boolean):void {
     this.root.classList.toggle('mx-spine-allin',visible);
     this.actionLayer?.classList.toggle('mx-spine-allin',visible);
@@ -47,6 +47,7 @@ export class SeatEffectView {
       this.effects.stop(`${this.id}:allin`);
       this.showAllIn(false);
     }
+    if (this.avatarWinnerBadge) return;
     const win = state.player?.settlement?.win;
     if (!win) this.effects.stop(`${this.id}:win`);
     // CC WINNER initIgnore: reconnect / ShowBB / resize must not replay settlement.

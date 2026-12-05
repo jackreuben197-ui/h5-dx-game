@@ -460,7 +460,7 @@ export class TableView {
         const data = this.data.seats.get(id),
           delta = (group: HTMLElement) => this.deltaToOrigin(group);
         const art = this.tableAppearance.chipStyle === 'classic' ? undefined : this.options.ui?.chipArt;
-        const view = this.options.components?.seat?.(data, delta) ?? new SeatView(data, delta, this.effects, art);
+        const view = this.options.components?.seat?.(data, delta) ?? new SeatView(data, delta, this.effects, art, this.options.ui?.avatarWinnerBadge);
         this.seatViews.set(id, view);
         this.seats.append(view.root);
       }

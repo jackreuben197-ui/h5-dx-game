@@ -4,11 +4,11 @@ import {build} from 'esbuild';
 const bundled=await build({entryPoints:['src/assets/style1/table/components/SeatEffectView/SeatEffectView.ts'],bundle:true,write:false,format:'esm'});
 const {SeatEffectView}=await import('data:text/javascript;base64,'+Buffer.from(bundled.outputFiles[0].text).toString('base64'));
 const base = { mine: false, handNum: 1, presentation: 'live', player: { action: '', cards: [], name: 'test' } };
-function create() {
+function create(avatarWinnerBadge=false) {
   const calls = [], classes = new Set(), actionClasses=new Set();
   const effects = { play: async (key, type) => { calls.push(['play', key, type]); return true; }, stop: key => calls.push(['stop', key]) };
   const target=values=>({classList:{remove:value=>values.delete(value),toggle:(value,on)=>on?values.add(value):values.delete(value)}});
-  return { view: new SeatEffectView(3, target(classes), effects,target(actionClasses)), calls, classes, actionClasses, effects };
+  return { view: new SeatEffectView(3, target(classes), effects,target(actionClasses),avatarWinnerBadge), calls, classes, actionClasses, effects };
 }
 const allin = state => ({...state, player: {...state.player, action: '全下'}});
 const win = state => ({...state, player: {...state.player, settlement: {win: {handValueType: 1, collectedChips: 100}}}});
@@ -26,6 +26,14 @@ test('ALLIN selects own/other asset, does not restart on unrelated sync, clears 
   view.render(allin({...base, handNum: 2, mine: true}));
   assert.equal(calls.filter(c=>c[0]==='play').at(-1)[2], 'allin-self');
   view.destroy();
+});
+test('avatar badges replace the WIN animation for every winner', () => {
+  for (const mine of [false,true]) {
+    const {view,calls}=create(true);
+    const seat={...base,mine};
+    view.render(seat);view.render(win(seat));
+    assert.ok(!calls.some(([action,,effect])=>action==='play' && effect==='win'));
+  }
 });
 test('WIN plays only for a live settlement transition, never init/reconnect or BB changes', () => {
   const {view, calls} = create();

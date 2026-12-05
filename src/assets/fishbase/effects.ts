@@ -31,13 +31,12 @@ const groups = [
 
 async function seats(): Promise<SeatEffectAssets> {
   const result: SeatEffectAssets = new Map();
-  await Promise.all((['win', 'win-self', 'allin-self', 'allin-other'] as const).map(async kind => {
-    const asset = await EmojiSpineAssets.load(clip(kind, kind === 'win-self' ? 'youwin' : 'skeleton'));
+  await Promise.all((['allin-self', 'allin-other'] as const).map(async kind => {
+    const asset = await EmojiSpineAssets.load(clip(kind, 'skeleton'));
     const [image] = asset.images.values();
     if (!image || asset.images.size !== 1) throw new Error('Unexpected seat atlas: ' + kind);
     result.set(kind, {data: asset.binary, atlas: asset.atlas, image,
-      lift: kind.startsWith('win') ? 150 : 0, loop: kind.startsWith('allin'),
-      scale: kind === 'win' ? .1936 * .5 : kind === 'win-self' ? .3113 * .5 : 1});
+      lift: 0, loop: true, scale: 1});
   }));
   return result;
 }

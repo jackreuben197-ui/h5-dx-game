@@ -32,18 +32,18 @@ export class SeatView implements SeatComponent {
   private bindings = new BindingScope(this);
   private previous?: SeatState;
   private effects: SeatEffectView;
-  constructor(data: SeatData, originDelta: (group: HTMLElement) => { x: number; y: number }, effects?: SeatEffects, chipArt?: TableUiConfig['chipArt']) {
+  constructor(data: SeatData, originDelta: (group: HTMLElement) => { x: number; y: number }, effects?: SeatEffects, chipArt?: TableUiConfig['chipArt'], avatarWinnerBadge = false) {
     this.bet = new SeatBetView(chipArt);
     this.root.dataset.seat = String(data.id);
     this.betRoot.dataset.seat = String(data.id);
     localFrame(this.betRoot,config.w,config.h,config.anchor.x,config.anchor.y);
     this.actionRoot.dataset.seat=String(data.id);
-    this.identity = new SeatIdentityView(data.id);
+    this.identity = new SeatIdentityView(data.id, avatarWinnerBadge);
     place(this.identity.root,config.identity.x,config.identity.y);
     this.cards = new HandCardsView(originDelta);
     SpriteAtlas.paint(this.dealer, config.paths.dealer);
     this.root.append(this.identity.root, this.cards.root, this.bet.root, this.dealer);
-    this.effects = new SeatEffectView(data.id, this.root, effects,this.actionRoot);
+    this.effects = new SeatEffectView(data.id, this.root, effects,this.actionRoot, avatarWinnerBadge);
     this.bindings.bind({ seat: data });
   }
   @bindEvent(SeatData.CHANGE, 'seat')
