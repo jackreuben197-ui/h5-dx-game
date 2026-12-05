@@ -33,6 +33,7 @@ export function selectedDeskId(saved: number, catalog?: StaticDeskCatalog): numb
 /** Product UI implementations consume the shared MX layout preference. */
 export interface TableUiConfig {
   createLayout(preference: TableLayoutId): TableLayout;
+  positionTopBet?(table: HTMLElement, pot: HTMLElement): void;
   animatePotCollection?: boolean;
   chipArt?(amount: number, bigBlind: number, kind: 'bet' | 'pool'): string;
   tableSounds?: Readonly<Partial<Record<'deal' | 'boardDeal' | 'chips' | 'call' | 'raise' | 'smallBlind' | 'bigBlind' | 'myWin' | 'otherWin' | 'collectPot', string>>>;

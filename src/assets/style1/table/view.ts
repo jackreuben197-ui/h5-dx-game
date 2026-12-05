@@ -574,6 +574,7 @@ export class TableView {
         catalog.updateRimLight(this.root,this.appliedDesk,this.appliedDeskImage,actor || null,!!actor && state?.actingSeat===state?.mySeat);
       }
       if(!state||!this.root.isConnected)return;
+      this.options.ui?.positionTopBet?.(this.root,this.pot.total);
       this.tableTools?.avoidNicknames(this.root);
       const bounds=this.seatViews.get(state.mySeat||1)?.entryActionsBounds?.();
       const info=this.info.getBoundingClientRect(),stage=this.stage.getBoundingClientRect();
