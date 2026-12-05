@@ -159,6 +159,8 @@ export class TableView {
   private settlementWatch: SettlementWatchView;
   private resize: ResizeObserver;
   private entryFrame=0;
+  private appliedDesk = 0;
+  private appliedDeskImage?: string;
   private entryObserver=new ResizeObserver(()=>this.queueEntryButtons());
   private onVisible = () => {
     if (!document.hidden) this.relayout();
@@ -322,6 +324,9 @@ export class TableView {
         const [url]=await Promise.all([solid?imageReady(felt).then(()=>felt):AppearanceResources.desk(deskId, skinDesk),AppearanceResources.cards(this.settings.tableCardType),appearance.cardBack==='original'?Promise.resolve():imageReady(cardBacks[appearance.cardBack]!)]);
         if(generation!==this.appearanceGeneration)return;
         this.root.toggleAttribute('data-skin-desk', !!skinDesk);
+        this.appliedDesk = skinDesk ? deskId : 0;
+        this.appliedDeskImage = skinDesk;
+        this.queueEntryButtons();
         this.root.dataset.felt=solid?'solid':'legacy';
         this.root.style.backgroundColor=solid?appearance.feltColor:'';
         if (solid && catalog?.feltSurface) this.root.style.setProperty('--mx-felt-surface', catalog.feltSurface(appearance));
@@ -408,7 +413,7 @@ export class TableView {
   }
   @bindEvent(TableInfoData.CHANGE, 'table')
   private onTable(state: TableSnapshot | null): void {
-    if (!state) return;
+    if (!state) { this.queueEntryButtons(); return; }
     this.updatePotCollection(state);
     if (this.playerInfo.currentSeat && !state.players.some(player => player.seat === this.playerInfo.currentSeat && player.userRid === this.playerInfo.currentUserRID)) this.playerInfo.close();
     if (!!state.secondCommunity?.length !== !!this.previousTable?.secondCommunity?.length) this.resizeTable();
@@ -562,6 +567,12 @@ export class TableView {
     this.entryFrame=requestAnimationFrame(()=>{
       this.entryFrame=0;
       const state=this.data.info.snapshot;
+      const catalog=this.options.ui?.staticDesks;
+      if(catalog?.updateRimLight){
+        const actor=state && !state.handEnded && state.actingSeat && this.layout.id==='classic'
+          ? this.seatViews.get(state.actingSeat)?.root : null;
+        catalog.updateRimLight(this.root,this.appliedDesk,this.appliedDeskImage,actor || null,!!actor && state?.actingSeat===state?.mySeat);
+      }
       if(!state||!this.root.isConnected)return;
       this.tableTools?.avoidNicknames(this.root);
       const bounds=this.seatViews.get(state.mySeat||1)?.entryActionsBounds?.();

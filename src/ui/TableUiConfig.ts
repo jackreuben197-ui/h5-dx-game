@@ -15,6 +15,7 @@ export interface StaticDeskCatalog {
   readonly forcedFeltByLayout?: Readonly<Partial<Record<TableLayoutId, string>>>;
   nameKey?(id: number): string | undefined;
   image(id: number): string | undefined;
+  updateRimLight?(table: HTMLElement, desk: number, image: string | undefined, actor: HTMLElement | null, mine: boolean): void;
   thumbnail(id: number): string | undefined;
 }
 

@@ -1,5 +1,6 @@
 import type { StaticDeskArtwork } from '../../ui/TableUiConfig.js';
 import { applyPotTint, feltSurface } from './feltPalette.js';
+import { updateRimLight } from './rimLight.js';
 
 const ids = [
   30, 31, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 17, 18, 29,
@@ -64,6 +65,9 @@ export function resolveFishbaseDesks(container: HTMLElement, overrides: Fishbase
     solidFeltUrl: ovalFelt,
     feltSurface,
     applyPotTint,
+    updateRimLight(table: HTMLElement, id: number, image: string | undefined, actor: HTMLElement | null, mine: boolean) {
+      updateRimLight(table, id, image === entries.get(id)?.wide, overrides[id as FishbaseDeskId] ? null : actor, mine);
+    },
     forcedFeltByLayout: {
       oval: ovalFelt,
       balanced: new URL('./table/balanced-ring.webp', import.meta.url).href,

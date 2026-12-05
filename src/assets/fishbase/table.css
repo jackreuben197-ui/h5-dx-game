@@ -3,6 +3,16 @@
   background-position: center;
 }
 
+.fish-rim-light {
+  position: absolute;
+  pointer-events: none;
+  box-sizing: border-box;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
 .mx-game[data-skin="fishbase"] .mx-table-toast {
   /* The shared toast sets its nine-slice image inline. */
   border-image-source: none !important;
