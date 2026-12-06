@@ -174,7 +174,9 @@ export class TableView {
     navigate?: (action: 'report' | 'replay' | 'emoji' | 'effect' | 'voice' | 'camera') => void,
     private options: { ui?: TableUiConfig; preferences?: Settings; specialOperations?: SpecialOperations; emojis?: RoomEmojis; records?: RoomRecords; testControls?: HTMLElement; layout?: 'portrait' | 'auto'; components?: TableComponents; seating?: SeatingActions } = {},
   ) {
-    this.sound = new TableSound(options.ui?.tableSounds, options.ui?.synchronizedRoundMotion);
+    this.settings=options.preferences??defaultSettings;
+    this.sound = new TableSound(options.ui?.tableSounds, options.ui?.synchronizedRoundMotion,
+      options.ui?.chipArt ? () => this.tableAppearance.chipStyle === 'classic' : undefined);
     if (options.ui?.synchronizedRoundMotion) {
       this.root.classList.add('mx-round-motion');
       this.roundMotion = new RoundMotion(this.stage, this.sound, (amount, bigBlind) =>
@@ -182,7 +184,6 @@ export class TableView {
     }
     this.effects = new SpineEffects(this.above, options.ui?.effects?.seats);
     if (options.ui?.effects) this.opening = new OpeningSpineEffect(this.above, options.ui.effects.opening);
-    this.settings=options.preferences??defaultSettings;
     if (options.ui?.chipArt) this.root.dataset.chipStyle = this.settings.appearance.chipStyle;
     this.layout=(options.ui??defaultTableUi).createLayout(this.tableAppearance.layout);
     this.showBB=this.settings.showBB;

@@ -4,6 +4,11 @@ import config from './TableSound/config.json';
 import { AudioSpritePlayer } from './AudioSpritePlayer.js';
 import type { TableSnapshot } from '../../../core/types.js';
 import type { TableUiConfig } from '../../../ui/TableUiConfig.js';
+type SoundCue = Exclude<keyof typeof config.paths, 'bgm'> | keyof NonNullable<TableUiConfig['tableSounds']>;
+const classicChipSounds: Partial<Record<SoundCue, 'chips' | 'allin'>> = {
+  chips: 'chips', call: 'chips', raise: 'chips', smallBlind: 'chips', bigBlind: 'chips',
+  collectPot: 'chips', myWin: 'chips', otherWin: 'chips', allin: 'allin',
+};
 /** Native audio only. Sound stays outside protocol/data and never blocks entry. */
 export class TableSound {
   readonly root = document.createElement('div');
@@ -22,7 +27,8 @@ export class TableSound {
   private timerKey='';
   private lastRemaining=Infinity;
   private visibility = () => { if (document.hidden) this.stop(); else if (this.enabled) void this.music(); };
-  constructor(private readonly tableSounds?: TableUiConfig['tableSounds'], private readonly synchronized = false) {
+  constructor(private readonly tableSounds?: TableUiConfig['tableSounds'], private readonly synchronized = false,
+    private readonly useClassicChipSounds?: () => boolean) {
     this.root.hidden = true;
     document.addEventListener('visibilitychange', this.visibility);
   }
@@ -30,6 +36,10 @@ export class TableSound {
     this.enabled = value; this.generation++;
     if (!value) { this.stop(); return; }
     this.clips.unlock();
+    if (this.useClassicChipSounds) {
+      this.clips.preload(config.paths.chips);
+      this.clips.preload(config.paths.allin);
+    }
     if (this.synchronized) for (const url of new Set(Object.values(this.tableSounds ?? {}))) this.clips.preloadFile(url);
     for(const [key,rule] of Object.entries(config.media))if(key!=='bgm'&&rule.preload==='auto')this.clips.preload(config.paths[key as keyof typeof config.paths]);
     await this.music();
@@ -43,8 +53,13 @@ export class TableSound {
     }
     try { await this.bgm.play(); } catch { /* A later user gesture can retry. */ }
   }
-  private effect(key: Exclude<keyof typeof config.paths, 'bgm'> | keyof NonNullable<TableUiConfig['tableSounds']>): void {
+  private effect(key: SoundCue): void {
     if (!this.enabled || document.hidden) return;
+    const classic = this.useClassicChipSounds?.() && classicChipSounds[key];
+    if (classic) {
+      this.clips.play(config.paths[classic], config.media[classic]);
+      return;
+    }
     const sounds: Readonly<Partial<Record<typeof key, string>>> = this.tableSounds ?? {};
     const url = sounds[key];
     if (url) { this.clips.playFile(url); return; }
