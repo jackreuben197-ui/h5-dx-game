@@ -6,6 +6,7 @@ import { resolveFishbaseDesks, type FishbaseDeskOverrides } from './desks.js';
 import { fishEffects } from './effects.js';
 import { fishbaseChipArt } from './chips.js';
 import { positionTopBet } from './topBet.js';
+import { positionDealer } from './dealer.js';
 import { fishbaseFeltPalette } from './feltPalette.js';
 import './table.css';
 import './table-icons.css';
@@ -45,6 +46,7 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
           remoteMediaSettings: true,
           avatarWinnerBadge: true,
           positionTopBet,
+          positionDealer,
           tableSounds: {
             deal: new URL('./audio/sfx_desk_deal_hand.mp3', import.meta.url).href,
             boardDeal: new URL('./audio/sfx_desk_deal_board.mp3', import.meta.url).href,

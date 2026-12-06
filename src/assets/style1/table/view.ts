@@ -607,6 +607,9 @@ export class TableView {
       }
       if(!state||!this.root.isConnected)return;
       this.options.ui?.positionTopBet?.(this.root,this.pot.total);
+      if (this.options.ui?.positionDealer?.(this.root,state.seatCount,state.mySeat || 1,!!state.secondCommunity?.length,state.gameType ?? 0)) {
+        this.queueEntryButtons();
+      }
       this.tableTools?.avoidNicknames(this.root);
       const bounds=this.seatViews.get(state.mySeat||1)?.entryActionsBounds?.();
       const info=this.info.getBoundingClientRect(),stage=this.stage.getBoundingClientRect();

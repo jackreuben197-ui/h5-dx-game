@@ -34,6 +34,8 @@ export function selectedDeskId(saved: number, catalog?: StaticDeskCatalog): numb
 export interface TableUiConfig {
   createLayout(preference: TableLayoutId): TableLayout;
   positionTopBet?(table: HTMLElement, pot: HTMLElement): void;
+  /** True while the seat is moving and its board clearance needs another frame. */
+  positionDealer?(table: HTMLElement, count: number, bottomSeat: number, dual: boolean, gameType: number): boolean;
   animatePotCollection?: boolean;
   chatOverlaySetting?: boolean;
   remoteMediaSettings?: boolean;

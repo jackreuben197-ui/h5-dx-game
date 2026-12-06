@@ -1,3 +1,29 @@
+.mx-game[data-skin-family="fishbase"] .mx-table .mx-seat > .mx-dealer {
+  left: var(--fish-dealer-x) !important;
+  top: var(--fish-dealer-y) !important;
+  width: var(--fish-dealer-size);
+  height: var(--fish-dealer-size);
+  margin: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #20252b;
+  font: 800 calc(var(--fish-dealer-size) * .60)/1 Arial, sans-serif;
+  background: radial-gradient(circle at 38% 32%, white, #e6e8ea 70%, #c9cdd1) !important;
+  box-shadow: inset 0 0 0 1px #0003, 0 1px 2px #0008, 0 0 0 1px #fff6;
+  pointer-events: none;
+  z-index: 10;
+}
+.mx-game[data-skin-family="fishbase"] .mx-dealer::after { content: "D"; }
+
+.mx-game[data-skin-family="fishbase"] .mx-table[data-table-layout="classic"]:not([data-orientation="landscape"]) .mx-seat > .mx-dealer {
+  background: radial-gradient(circle at 35% 30%, #f4fff8, #bfe9d2) !important;
+  color: #0b5a36;
+  font-size: calc(var(--fish-dealer-size) * 2 / 3);
+  font-weight: 900;
+}
+
 /* The avatar hit area follows the seat shape and scales with each layout. */
 .mx-game[data-skin-family=fishbase] .mx-avatar-hit.fish-winning-seat {
   box-shadow: inset 0 0 0 4px #f7cc61;
