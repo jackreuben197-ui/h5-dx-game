@@ -1,4 +1,5 @@
 import config from './config.json';
+import { handValueTypeToString, type HandValueType } from '../../../../../logic/HandValueType.js';
 import { localFrame } from '../../LocalFrame.js';
 import { SeatEffectView } from '../SeatEffectView/SeatEffectView.js';
 import type { SeatEffects } from '../../../effects/SeatEffects.js';
@@ -57,6 +58,10 @@ export class SeatView implements SeatComponent {
     this.root.setAttribute('role',state.player?'group':'button');
     this.root.setAttribute('aria-label',state.player?`座位 ${this.root.dataset.seat}`:`空座 ${this.root.dataset.seat}`);
     this.root.tabIndex=state.player?-1:0;
+    const handType = state.player?.settlement?.handValueType ?? state.player?.settlement?.win?.handValueType;
+    if (!state.mine && handType && state.player?.cards.length && state.player.cards.every(card => card > 0)) {
+      this.cards.root.dataset.revealedHandType = handValueTypeToString(handType as HandValueType);
+    } else delete this.cards.root.dataset.revealedHandType;
     this.identity.render(state, old);
     this.bet.render(state);
     this.dealer.hidden = !state.dealer;

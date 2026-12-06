@@ -10,6 +10,7 @@ export class SettlementMapper {
       if (!occupied.has(result.seatId) || result.standUp) continue;
       const netChips = result.win + result.insuranceWin - result.insurance - result.handBet - result.fee;
       const seat: Settlement['seats'][number] = {cards:{},netChips};
+      if (result.handValueType > 0) seat.handValueType = result.handValueType;
       state.seats[result.seatId] = seat;
       if (result.win - result.handBet > 0) {
         seat.win = {handValueType:result.handValueType,collectedChips:netChips};

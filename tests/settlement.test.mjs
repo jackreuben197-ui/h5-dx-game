@@ -17,6 +17,8 @@ test('CC settlement separates personal highlight from highest winning-type popup
  assert.deepEqual(s.community,{highlight:[2],popup:[18,36]});
  assert.deepEqual(s.seats[2].win,{handValueType:5,collectedChips:405});
  assert.equal(s.seats[4].win,undefined);
+ assert.equal(s.seats[4].handValueType,2);
+ assert.equal(s.seats[2].handValueType,5);
  assert.equal(s.seats[4].netChips,-50);
  assert.equal(s.seats[2].netChips,405);
 });

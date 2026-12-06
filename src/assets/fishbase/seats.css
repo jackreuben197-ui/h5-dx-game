@@ -114,6 +114,54 @@
   inherits: true;
   initial-value: 1;
 }
+/* Face-up opponents keep the layout's hand anchor, including spectator bottom seats. */
+.mx-game[data-skin-family=fishbase] .mx-table .mx-seat-revealed > .mx-hole-cards:not([hidden]) {
+  --fish-avatar-width: var(--mx-SeatIdentityView-mx-avatar-hit-width);
+  --fish-card-width: calc(var(--fish-avatar-width) * .492);
+  display: flex;
+  align-items: center;
+  width: var(--fish-avatar-width) !important;
+  height: auto !important;
+  margin: 0 !important;
+  transform: translate(-50%, -50%);
+  z-index: 7;
+  pointer-events: none;
+}
+.mx-game[data-skin-family=fishbase] .mx-table[data-orientation=landscape]:not([data-table-layout=original]) .mx-seat-revealed > .mx-hole-cards {
+  --fish-avatar-width: calc(var(--mx-SeatIdentityView-mx-avatar-hit-width) * var(--mx-wide-avatar-scale, 1));
+}
+.mx-game[data-skin-family=fishbase] .mx-table .mx-seat-revealed > .mx-hole-cards > .mx-card-slot {
+  position: static;
+  flex: 1 1 0;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+}
+.mx-game[data-skin-family=fishbase] .mx-table .mx-seat-revealed > .mx-hole-cards > .mx-card-slot:last-child {
+  flex: 0 0 var(--fish-card-width);
+}
+.mx-game[data-skin-family=fishbase] .mx-table .mx-seat-revealed > .mx-hole-cards > .mx-card-slot > .mx-card {
+  width: var(--fish-card-width);
+  height: auto;
+  aspect-ratio: 120 / 176;
+}
+.mx-game[data-skin-family=fishbase] .mx-table .mx-seat-revealed > .mx-hole-cards:has(> :nth-child(4)) {
+  --fish-card-width: calc(var(--fish-avatar-width) * .32);
+}
+.mx-game[data-skin-family=fishbase] .mx-seat-revealed > .mx-hole-cards[data-revealed-hand-type]::after {
+  content: attr(data-revealed-hand-type);
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 .4em;
+  border-radius: .5em;
+  color: #fff;
+  background: #171717e6;
+  font-size: calc(var(--fish-avatar-width) * .15);
+  line-height: 1.15;
+  white-space: nowrap;
+}
 .mx-round-deck {
   position: absolute;
   left: 36%;
