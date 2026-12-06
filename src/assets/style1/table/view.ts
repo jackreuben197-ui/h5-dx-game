@@ -346,7 +346,8 @@ export class TableView {
         skinDesk = solid ? undefined : catalog?.image(deskId);
         const [url]=await Promise.all([solid?imageReady(felt).then(()=>felt):AppearanceResources.desk(deskId, skinDesk),AppearanceResources.cards(this.settings.tableCardType),appearance.cardBack==='original'?Promise.resolve():imageReady(cardBacks[appearance.cardBack]!)]);
         if(generation!==this.appearanceGeneration)return;
-        this.root.toggleAttribute('data-skin-desk', !!skinDesk);
+        if (skinDesk) this.root.dataset.skinDesk = String(deskId);
+        else delete this.root.dataset.skinDesk;
         this.appliedDesk = skinDesk ? deskId : 0;
         this.appliedDeskImage = skinDesk;
         this.queueEntryButtons();

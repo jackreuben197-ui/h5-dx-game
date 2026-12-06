@@ -84,6 +84,7 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
         },
       });
       client.element.dataset.skinFamily = 'fishbase';
+      client.element.toggleAttribute('data-midnight-graphite', !overrides[9]);
       client.element.dataset.skin = name;
       return client;
     },

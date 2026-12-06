@@ -43,6 +43,8 @@ const nameKeys: Record<FishbaseDeskId, string> = {
 export type FishbaseDeskOverrides = Readonly<Partial<Record<FishbaseDeskId, StaticDeskArtwork>>>;
 
 function asset(id: FishbaseDeskId, variant: 'portrait' | 'wide' | 'thumb'): string {
+  // Midnight black uses the graphite weave with a darker surface tint.
+  if (id === 9) id = 20;
   return new URL(`./desks/${id}-${variant}.webp`, import.meta.url).href;
 }
 
