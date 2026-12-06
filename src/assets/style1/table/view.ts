@@ -177,7 +177,8 @@ export class TableView {
     this.sound = new TableSound(options.ui?.tableSounds, options.ui?.synchronizedRoundMotion);
     if (options.ui?.synchronizedRoundMotion) {
       this.root.classList.add('mx-round-motion');
-      this.roundMotion = new RoundMotion(this.stage, this.sound);
+      this.roundMotion = new RoundMotion(this.stage, this.sound, (amount, bigBlind) =>
+        this.tableAppearance.chipStyle === 'classic' ? undefined : options.ui?.chipArt?.(amount, bigBlind, 'bet'));
     }
     this.effects = new SpineEffects(this.above, options.ui?.effects?.seats);
     if (options.ui?.effects) this.opening = new OpeningSpineEffect(this.above, options.ui.effects.opening);

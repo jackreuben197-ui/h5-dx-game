@@ -21,7 +21,8 @@ export class RoundMotion {
   private readonly deckCard = new CardView(0).root;
   private deckSettled = false;
 
-  constructor(private stage: HTMLElement, private sound: TableSound) {
+  constructor(private stage: HTMLElement, private sound: TableSound,
+    private payoutArt?: (amount: number, bigBlind: number) => string | undefined) {
     this.deckMarker.className = 'mx-round-deck';
     this.deckMarker.setAttribute('aria-hidden', 'true');
     this.deckMarker.hidden = true;
@@ -211,26 +212,48 @@ export class RoundMotion {
     for (const p of state.players) {
       const prior = old.players.find(v => v.seat === p.seat && v.userRid === p.userRid);
       if (!prior) continue;
-      const avatar = this.seat(p.seat)?.querySelector<HTMLElement>('.mx-avatar-fallback');
-      if (!avatar) continue;
+      const seat = this.seat(p.seat);
+      const avatar = seat?.querySelector<HTMLElement>('.mx-avatar-hit');
+      if (!seat || !avatar) continue;
       if ((p.roundBet ?? 0) > (prior.roundBet ?? 0) && !state.handEnded) {
         this.bet(p, avatar);
       }
       if (p.settlement?.win && !this.paid.has(p.seat)) {
         this.paid.add(p.seat);
         const delay = Math.max(0, this.gatherUntil - performance.now());
-        const duration = this.reduced ? 0 : 320;
-        const poolArt = this.stage.querySelector<HTMLElement>('.mx-pool-main .mx-pot-chip');
-        const chip = poolArt ?? document.createElement('span');
-        if (!poolArt) SpriteAtlas.paint(chip, 'raw/ui/chip.png');
-        const a = avatar.getBoundingClientRect(), size = Math.max(10, a.width * .28);
-        void this.fly(chip, new DOMRect(0,0,size,size), center(pot.getBoundingClientRect()), center(a), duration, delay);
-        const seat = this.seat(p.seat)!;
+        const duration = this.reduced ? 0 : 360;
+        const amount = p.settlement.win.collectedChips;
+        if (duration) this.later(delay, () => {
+          void this.flyPayout(pot, avatar, amount, (state.smallBlind ?? 0) * 2, duration);
+        });
         seat.classList.add('mx-payout-pending');
         this.later(delay + duration, () => seat.classList.remove('mx-payout-pending'));
         if (!this.settlementPlayed) { this.settlementPlayed = true; this.cue('otherWin', delay + duration); }
       }
     }
+  }
+  private async flyPayout(pot: HTMLElement, avatar: HTMLElement, amount: number, bigBlind: number, duration: number): Promise<void> {
+    const origin = pot.getBoundingClientRect(), destination = avatar.getBoundingClientRect();
+    if (!origin.width || !destination.width || !this.stage.clientWidth) return;
+    const size = destination.width * .4;
+    const chip = document.createElement('span');
+    chip.className = 'mx-collecting-chip';
+    const art = this.payoutArt?.(amount, bigBlind);
+    if (art) chip.innerHTML = art;
+    else SpriteAtlas.paint(chip, 'raw/ui/chip.png');
+    const from = center(origin);
+    const flight = this.copy(chip, new DOMRect(0, 0, size, size), from);
+    flight.classList.add('mx-payout-flight');
+    const svg = flight.querySelector('svg');
+    if (svg) svg.style.height = '100%';
+    const move = this.delta(from, center(destination));
+    try {
+      await this.play(flight, [
+        { transform: 'scale(.85)', opacity: 1 },
+        { transform: move, opacity: 1, offset: .85 },
+        { transform: move + ' scale(.8)', opacity: 0 },
+      ], duration);
+    } finally { flight.remove(); }
   }
   private bet(player: Player, avatar: HTMLElement): void {
     const selector = `[data-seat="${player.seat}"] .mx-seat-bet:not([hidden]) .mx-seat-bet-chip`;
