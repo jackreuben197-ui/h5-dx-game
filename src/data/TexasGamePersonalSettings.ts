@@ -26,6 +26,8 @@ export interface TableAppearance {
     chipStyle: 'classic' | 'professional';
     layout: TableLayoutId;
     style: 'legacy' | 'solid';
+    /** Shared by layouts with a limited desk list. Zero selects the tintable felt. */
+    limitedDeskId?: number;
     feltColor: string;
     cardBack: typeof TABLE_CARD_BACKS[number] | 'original';
     publicCardSize: number;
@@ -176,7 +178,9 @@ export class TexasGamePersonalSettings extends EventSource {
         }
         const color = migrated;
         const known = typeof color === 'string' && (TABLE_FELT_COLORS.some(old => old === color) || this.palette?.some(family => family.shades.includes(color)));
-        return {chipStyle:p.chipStyle==='classic'?'classic':'professional',layout,style:p.style==='solid'?'solid':'legacy',feltColor:known ? color : this.initialFelt,cardBack:p.cardBack==='original'||TABLE_CARD_BACKS.includes(p.cardBack as 'red')?p.cardBack!:'original',publicCardSize:size(p.publicCardSize),tableTextSize:size(p.tableTextSize),betButtonSize:size(p.betButtonSize)};
+        const limitedDesk = typeof p.limitedDeskId === 'number' && Number.isSafeInteger(p.limitedDeskId) && p.limitedDeskId >= 0
+            ? {limitedDeskId: p.limitedDeskId} : {};
+        return {...limitedDesk,chipStyle:p.chipStyle==='classic'?'classic':'professional',layout,style:p.style==='solid'?'solid':'legacy',feltColor:known ? color : this.initialFelt,cardBack:p.cardBack==='original'||TABLE_CARD_BACKS.includes(p.cardBack as 'red')?p.cardBack!:'original',publicCardSize:size(p.publicCardSize),tableTextSize:size(p.tableTextSize),betButtonSize:size(p.betButtonSize)};
     }
     public static readonly SLIDER_SUBMIT_CHANGE = 'SLIDER_SUBMIT_CHANGE';
     @observable(TexasGamePersonalSettings.SLIDER_SUBMIT_CHANGE)

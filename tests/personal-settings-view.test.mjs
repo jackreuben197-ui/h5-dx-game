@@ -115,6 +115,42 @@ test('forced layout cloth keeps the picture preference through tint, brightness 
   }
 });
 
+test('limited layouts share six pictures and remember their own solid selection', async () => {
+  const shared = [22,21,20,19,5,9];
+  const catalog = {ids:[30,...shared,31], limitedDeskIds:shared, solidAfterDeskId:30,
+    solidFeltUrl:'oval.webp', forcedFeltByLayout:{oval:'oval.webp',balanced:'balanced.webp'},
+    image:id=>String(id), thumbnail:id=>String(id)};
+  const settings = new TexasGamePersonalSettings('limited-desk-test');
+  settings.setDefaultDesk(30);
+  settings.setDeskTypeToStorage(21);
+  settings.updateAppearance({layout:'balanced',style:'legacy'});
+  const view = new PersonalSettingsView(settings,{staticDesks:catalog});
+  const buttons = find(view,'mx-settings-desks').children;
+  const solid = find(view,'mx-settings-solid');
+  const desk = id => buttons.find(button=>button.dataset.deskId===String(id));
+  const active = () => buttons.find(button=>!button.hidden && button.getAttribute('aria-pressed')==='true');
+  const layout = layout => settings.updateAppearance({layout});
+  try {
+    assert.deepEqual(buttons.filter(b=>!b.hidden),[solid,...shared.map(desk)]);
+    assert.equal(active(),desk(21));
+    for (const id of shared) {
+      layout('oval'); desk(id).onclick(); await next();
+      for (const mode of ['original','classic','balanced','oval']) {
+        layout(mode); assert.equal(active(),desk(id));
+      }
+    }
+    solid.onclick(); layout('balanced'); assert.equal(active(),solid);
+    layout('classic'); assert.equal(active(),desk(9));
+    desk(5).onclick(); await next();
+    desk(31).onclick(); await next();
+    layout('balanced'); assert.equal(active(),desk(5));
+    assert.equal(find(view,'mx-settings-colors').hidden,true);
+    layout('original'); assert.equal(active(),desk(31)); solid.onclick();
+    layout('oval'); assert.equal(active(),solid);
+    assert.equal(find(view,'mx-settings-colors').hidden,false);
+  } finally { view.destroy(); }
+});
+
 test('color selection supersedes pending numbered cloth success or failure',async()=>{
   for(const fail of [false,true]){
     const load=deferred();AppearanceResources.desk=()=>load.promise;

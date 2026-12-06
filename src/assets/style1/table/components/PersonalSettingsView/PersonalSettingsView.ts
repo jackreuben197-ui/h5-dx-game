@@ -10,7 +10,7 @@ import { element } from '../../dom.js';
 import { CardView } from '../CardView/CardView.js';
 import { SpriteAtlas } from '../../SpriteAtlas.js';
 import { DeskPreview } from '../DeskPreview/DeskPreview.js';
-import { legacyDeskIds, selectedDeskId, type TableUiConfig } from '../../../../../ui/TableUiConfig.js';
+import { effectiveDeskId, legacyDeskIds, limitedDeskChoice, type TableUiConfig } from '../../../../../ui/TableUiConfig.js';
 import { AppearanceResources } from '../../AppearanceResources.js';
 import type { FeltColorFamily } from '../../../../../data/TexasGamePersonalSettings.js';
 /** 牌桌个性设置。标题和标签页固定，选项在各自的内容区滚动。 */
@@ -135,10 +135,17 @@ export class PersonalSettingsView {
       b.dataset.deskId = String(i);
       b.append(selected,new DeskPreview(i, catalog?.thumbnail(i)).root,element('span','mx-settings-desk-name',name));
       b.onclick=()=>{
-        if (catalog?.forcedFeltByLayout?.[this.settings.appearance.layout]) return;
+        const layout = this.settings.appearance.layout;
+        const shared = catalog?.limitedDeskIds?.includes(i);
+        if (catalog?.forcedFeltByLayout?.[layout] && !shared) return;
         void this.choose(async()=>{
           await AppearanceResources.desk(i, catalog?.image(i));
-          return()=>{this.settings.setDeskTypeToStorage(i);this.settings.updateAppearance({style:'legacy'});};
+          return()=>{
+            if (this.settings.appearance.layout !== layout) return;
+            const previous = limitedDeskChoice(this.settings.appearance, this.settings.deskType, catalog);
+            this.settings.updateAppearance({style:'legacy', ...(catalog?.limitedDeskIds ? {limitedDeskId: shared ? i : previous} : {})});
+            this.settings.setDeskTypeToStorage(i);
+          };
         },'desk');
       };
       this.desks.push(b);desks.append(b);
@@ -156,14 +163,15 @@ export class PersonalSettingsView {
     const solidAnchor=this.desks.find(button=>Number(button.dataset.deskId)===catalog?.solidAfterDeskId) ?? this.desks[0];
     solidAnchor?.after(solidChoice);
     this.appearanceRefresh.push(()=>{
-      const forcedSolid = !!catalog?.forcedFeltByLayout?.[this.settings.appearance.layout];
-      const solid = forcedSolid || renderedTableAppearance(this.root,this.settings).style==='solid';
+      const restricted = !!catalog?.forcedFeltByLayout?.[this.settings.appearance.layout];
+      const solid = this.currentDesk() === 0;
+      if (catalog?.limitedDeskIds) colors.hidden = colorHeading.hidden = !solid;
       const modern=this.settings.supportsLayoutCustomization;
       appearance.dataset.modern=String(modern);
       solidChoice.setAttribute('aria-pressed',String(solid));
       solidChoice.style.setProperty('--settings-felt-color',this.settings.appearance.feltColor);
       pictures.hidden=false;expand.hidden=true;
-      this.desks.forEach(button => { button.hidden = forcedSolid; });
+      this.desks.forEach(button => { button.hidden = restricted && !catalog?.limitedDeskIds?.includes(Number(button.dataset.deskId)); });
     });
     const quick=this.pages[1]!;
     const submitHeading=this.heading('MX_SliderSubmit');
@@ -252,8 +260,8 @@ export class PersonalSettingsView {
     });
     container.append(families, brightness);
     this.appearanceRefresh.push(() => {
-      const { feltColor, style, layout } = this.settings.appearance;
-      const solid = style === 'solid' || !!this.ui?.staticDesks?.forcedFeltByLayout?.[layout];
+      const { feltColor } = this.settings.appearance;
+      const solid = this.currentDesk() === 0;
       family = palette.find(option => option.shades.includes(feltColor) || option.legacyColors?.includes(feltColor)) ?? palette[0]!;
       const index = family.shades.indexOf(feltColor);
       shade = index < 0 ? 2 : index;
@@ -275,23 +283,27 @@ export class PersonalSettingsView {
   }
   private async choose(load:()=>Promise<()=>void>,kind:'cards'|'desk'='cards'):Promise<void>{const generation=++this.generation;this.pendingChoice=kind;this.status.textContent='';this.panel.setAttribute('aria-busy','true');try{const apply=await load();if(generation===this.generation)apply();}catch(e){if(generation===this.generation)this.status.textContent=e instanceof Error?e.message:String(e);}finally{if(generation===this.generation){this.pendingChoice=undefined;this.panel.removeAttribute('aria-busy');}}}
   private selectFelt(color?: string):void{
-    if (this.ui?.staticDesks?.forcedFeltByLayout?.[this.settings.appearance.layout]) {
-      if (color !== undefined) this.settings.updateAppearance({feltColor: color});
-      return;
-    }
     // A direct color choice supersedes any numbered cloth still loading.
     if(this.pendingChoice==='desk'){this.generation++;this.pendingChoice=undefined;this.panel.removeAttribute('aria-busy');}
     this.status.textContent='';
-    this.settings.updateAppearance({style:'solid',feltColor:color ?? this.settings.appearance.feltColor});
+    const catalog = this.ui?.staticDesks;
+    const restricted = catalog?.forcedFeltByLayout?.[this.settings.appearance.layout];
+    this.settings.updateAppearance({
+      ...(restricted ? {} : {style:'solid' as const}),
+      ...(catalog?.limitedDeskIds ? {limitedDeskId:0} : {}),
+      feltColor:color ?? this.settings.appearance.feltColor,
+    });
+  }
+  private currentDesk(): number {
+    return effectiveDeskId(renderedTableAppearance(this.root,this.settings), this.settings.deskType, this.ui?.staticDesks);
   }
   private refresh():void{
     this.appearanceRefresh.forEach(refresh=>refresh());
     // Legacy tables also retain the quick-bet mode and ratio controls.
     this.tabs[1]!.hidden=false;
     this.submitModes.forEach((b,i)=>b.setAttribute('aria-pressed',String(this.settings.tableSliderSubmit===(i===0?'release':'confirm'))));
-    const numbered=renderedTableAppearance(this.root,this.settings).style==='legacy';
-    const selected = selectedDeskId(this.settings.deskType, this.ui?.staticDesks);
-    this.desks.forEach(b=>b.setAttribute('aria-pressed',String(!b.hidden && numbered && Number(b.dataset.deskId) === selected)));
+    const selected = this.currentDesk();
+    this.desks.forEach(b=>b.setAttribute('aria-pressed',String(!b.hidden && Number(b.dataset.deskId) === selected)));
     this.cards.forEach((b,i)=>b.setAttribute('aria-pressed',String(i+1===this.settings.pokerCardType)));
     this.modes.forEach((b,i)=>b.setAttribute('aria-pressed',String(i+1===this.settings.shortCutMode)));
     this.refreshSwitches.forEach(refresh => refresh());

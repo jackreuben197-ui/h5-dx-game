@@ -67,7 +67,7 @@ import { BindingScope } from '../../../binding/BindingScope.js';
 import { bindEvent } from '../../../binding/bindEvent.js';
 import type { SeatPositionMode } from '../../../ui/Components.js';
 import type { TableLayout } from '../../../ui/TableLayout.js';
-import { selectedDeskId, selectedSolidFelt, type TableUiConfig } from '../../../ui/TableUiConfig.js';
+import { effectiveDeskId, selectedSolidFelt, type TableUiConfig } from '../../../ui/TableUiConfig.js';
 import { defaultTableUi } from './layouts/DefaultTableUi.js';
 import { SeatView, type SeatComponent } from './components/SeatView/SeatView.js';
 import { PublicCardsView } from './components/PublicCardsView/PublicCardsView.js';
@@ -290,8 +290,8 @@ export class TableView {
     this.navigation = components.navigation?.(onNavigate) ?? new NavigationView(onNavigate);
     if(options.records?.media){this.media=new TableMediaView(options.records.media,this.root,error=>this.toast.show(error));this.frame.append(this.media.root);}
     const catalog = options.ui?.staticDesks;
-    const currentDeskId = () => selectedDeskId(this.settings.deskType, catalog);
-    const initialFelt = selectedSolidFelt(this.tableAppearance, catalog);
+    const currentDeskId = () => effectiveDeskId(this.tableAppearance, this.settings.deskType, catalog);
+    const initialFelt = selectedSolidFelt(this.tableAppearance, catalog, this.settings.deskType);
     let skinDesk = initialFelt ? undefined : catalog?.image(currentDeskId());
     if (initialFelt) {
       this.root.dataset.felt = 'solid';
@@ -338,8 +338,8 @@ export class TableView {
       const generation=++this.appearanceGeneration;
       try {
         const appearance=this.tableAppearance;
-        const selectedFelt = selectedSolidFelt(appearance, catalog);
-        const solid = !!selectedFelt || appearance.style === 'solid';
+        const selectedFelt = selectedSolidFelt(appearance, catalog, this.settings.deskType);
+        const solid = currentDeskId() === 0;
         const felt = selectedFelt ?? classicFelt;
         const deskId = currentDeskId();
         skinDesk = solid ? undefined : catalog?.image(deskId);
@@ -434,7 +434,7 @@ export class TableView {
     }
     this.bindings.bind({ table: this.data.info });
     this.resize = new ResizeObserver(() => {
-      if (this.tableAppearance.style !== 'solid' && !selectedSolidFelt(this.tableAppearance, catalog) && catalog?.image(currentDeskId()) !== skinDesk) {
+      if (currentDeskId() && catalog?.image(currentDeskId()) !== skinDesk) {
         void appearance();
       }
       this.relayout();

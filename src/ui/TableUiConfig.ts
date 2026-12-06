@@ -9,6 +9,7 @@ export interface StaticDeskArtwork {
 export interface StaticDeskCatalog {
   readonly ids: readonly number[];
   readonly solidAfterDeskId?: number;
+  readonly limitedDeskIds?: readonly number[];
   readonly solidFeltUrl?: string;
   feltSurface?(appearance: Readonly<TableAppearance>): string;
   applyPotTint?(style: CSSStyleDeclaration, feltColor: string): void;
@@ -19,8 +20,20 @@ export interface StaticDeskCatalog {
   thumbnail(id: number): string | undefined;
 }
 
-export function selectedSolidFelt(appearance: Readonly<TableAppearance>, catalog?: StaticDeskCatalog): string | undefined {
-  return catalog?.forcedFeltByLayout?.[appearance.layout] ?? (appearance.style === 'solid' ? catalog?.solidFeltUrl : undefined);
+export function limitedDeskChoice(appearance: Readonly<TableAppearance>, saved: number, catalog?: StaticDeskCatalog): number {
+  // Existing preferences have only the general selection. Import a compatible picture on first use.
+  const id = appearance.limitedDeskId ?? (appearance.style === 'legacy' ? saved : 0);
+  return catalog?.limitedDeskIds?.includes(id) ? id : 0;
+}
+
+export function effectiveDeskId(appearance: Readonly<TableAppearance>, saved: number, catalog?: StaticDeskCatalog): number {
+  if (catalog?.forcedFeltByLayout?.[appearance.layout]) return limitedDeskChoice(appearance, saved, catalog);
+  return appearance.style === 'solid' ? 0 : selectedDeskId(saved, catalog);
+}
+
+export function selectedSolidFelt(appearance: Readonly<TableAppearance>, catalog?: StaticDeskCatalog, saved = 0): string | undefined {
+  if (effectiveDeskId(appearance, saved, catalog)) return undefined;
+  return catalog?.forcedFeltByLayout?.[appearance.layout] ?? catalog?.solidFeltUrl;
 }
 
 export const legacyDeskIds = Array.from({ length: 14 }, (_, index) => index + 1);

@@ -33,6 +33,30 @@ function configure(settings) {
   [23,47,61,79,100].forEach((value,index)=>settings.setCustomPotRatio(index,value));
 }
 
+test('limited layout desk survives re-entry independently of the general desk', async t => {
+  storage(t);
+  const { effectiveDeskId, selectedSolidFelt } = await import('../.test-build/ui/TableUiConfig.js');
+  const catalog = { ids:[30,21], limitedDeskIds:[21], solidFeltUrl:'oval',
+    forcedFeltByLayout:{balanced:'ring',oval:'oval'} };
+  const open = () => {
+    const settings = new TexasGamePersonalSettings('fishbase');
+    settings.setDefaultDesk(30);
+    settings.setAccount(12);
+    return settings;
+  };
+  const prefs = open();
+  prefs.setDeskTypeToStorage(30);
+  prefs.updateAppearance({layout:'balanced',style:'legacy',limitedDeskId:21});
+  const restored = open();
+  assert.equal(effectiveDeskId(restored.appearance,restored.deskType,catalog),21);
+  assert.equal(selectedSolidFelt(restored.appearance,catalog,restored.deskType),undefined);
+  restored.updateAppearance({limitedDeskId:0});
+  const solid = open();
+  assert.equal(selectedSolidFelt(solid.appearance,catalog,solid.deskType),'ring');
+  solid.updateAppearance({layout:'classic'});
+  assert.equal(effectiveDeskId(solid.appearance,solid.deskType,catalog),30);
+});
+
 test('fishbase default desk respects legacy choices, solid colors and account switches', t => {
   const saved = storage(t);
   const key = id => 'moyu_TABLE_PREFERENCES:v1:desk-test:' + id;
