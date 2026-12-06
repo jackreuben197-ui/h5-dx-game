@@ -1,3 +1,17 @@
+.mx-game[data-skin-family="fishbase"] .mx-player-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: clip;
+}
+
+/* A full-width block centers short names; longer blocks start at the leading edge. */
+.mx-game[data-skin-family="fishbase"] .mx-player-name > .mx-seat-info-text {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  margin-inline: 0;
+}
+
 .mx-game[data-skin-family="fishbase"] .mx-table .mx-seat > .mx-dealer {
   left: var(--fish-dealer-x) !important;
   top: var(--fish-dealer-y) !important;
