@@ -18,11 +18,6 @@ import './loading.css';
 import './table-art.css';
 import './history.css';
 
-// Filenames are server prop codes; the profile list can omit unavailable props.
-const profilePropIcons = Object.fromEntries(Object.entries(import.meta.glob<string>(
-  './dialogs/player-props/*.png', { eager: true, import: 'default', query: '?url' },
-)).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url]));
-
 const chipThrow = new URL('./audio/sfx_desk_throw_chips.mp3', import.meta.url).href;
 
 /** A derived skin inherits every numbered desk except its explicit replacements. */
@@ -40,6 +35,10 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
         ui: {
           createLayout: id => createFishbaseLayout(id, preferences.appearance.chipStyle),
           effects: fishEffects,
+          profilePropIcons: {
+            money_Button: new URL('../style1/resources/raw/ui/playerProp4.png', import.meta.url).href,
+            touch_Button: new URL('../style1/resources/raw/ui/playerProp2.png', import.meta.url).href,
+          },
           animatePotCollection: true,
           chipArt: fishbaseChipArt,
           chatOverlaySetting: true,
@@ -59,9 +58,6 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
             myWin: new URL('./audio/sfx_desk_other_win.mp3', import.meta.url).href,
             otherWin: new URL('./audio/sfx_desk_other_win.mp3', import.meta.url).href,
           },
-          profilePropIcons,
-          profileProps: [[606,'鲨鱼'],[608,'机枪'],[604,'干杯'],[600,'便便'],[607,'抓鸡'],
-            [611,'炸弹'],[602,'亲吻'],[601,'Nice Hand'],[603,'点赞'],[605,'摸头']],
           guideArt: {
             squidResult: new URL('./dialogs/guides/squid_over.png', import.meta.url).href,
             squidPages: [

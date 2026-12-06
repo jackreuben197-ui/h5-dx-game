@@ -5,9 +5,6 @@
   object-fit: contain;
 }
 
-.mx-game[data-skin-family="fishbase"] .mx-player-profile-props {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
 .mx-game[data-skin-family="fishbase"] .mx-seat-squid {
   background-image: url('./effects/table/table_icon_squid_sm.png') !important;
 }

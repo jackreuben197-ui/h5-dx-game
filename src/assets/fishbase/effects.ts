@@ -3,7 +3,7 @@ import { pickerEmojiType } from '../../logic/BroadcastCode.js';
 import { EmojiSpineAssets, type SpineClipConfig } from '../style1/effects/spine/EmojiSpineAssets.js';
 import type { SeatEffectAssets } from '../style1/effects/spine/SpineAssets.js';
 
-const files = import.meta.glob<string>('./effects/**/*.{atlas,skel,png,mp3,wav}', { eager: true, import: 'default', query: '?url&no-inline' });
+const files = import.meta.glob<string>(['./effects/**/*.{atlas,skel,png,mp3,wav}', '!./effects/props/**'], { eager: true, import: 'default', query: '?url&no-inline' });
 function url(path: string): string {
   const value = files['./effects/' + path];
   if (!value) throw new Error('Missing fishbase effect: ' + path);
@@ -42,18 +42,6 @@ async function seats(): Promise<SeatEffectAssets> {
 }
 export const fishEffects: TableEffectArt = {
   groups, emoji: type => emojis.get(type), seats,
-  throwProps: {
-    600: {mode: 'fly', hit: clip('props/expressionTomato', 'skeleton', 'dirt_splash'), intro: clip('props/expressionTomato', 'skeleton', 'dirt_flying'), sound: 'sfx_tomato_mus'},
-    601: {mode: 'fly', hit: clip('props/expressionFlower', 'skeleton', 'hand_wave'), sound: 'sfx_rose_mus'},
-    602: {mode: 'fly', hit: clip('props/expressionKiss', 'kiss', 'lip_kissing'), sound: 'sfx_kiss_mus'},
-    603: {mode: 'fly', hit: clip('props/expressionGood', 'skeleton', 'thumbs_up'), intro: clip('props/expressionGood', 'skeleton', 'fist_flying'), sound: 'sfx_like_mus'},
-    604: {mode: 'fly', hit: clip('props/expressionBeer', 'cheers_2', 'beer_cheers'), sound: 'sfx_cheers_mus'},
-    605: {mode: 'target', hit: clip('props/expressionTouch', 'touch', 'hand_patting'), sound: 'sfx_touch_mus'},
-    606: {mode: 'target', hit: clip('props/expressionShark', 'shark', 'shark_eaten'), intro: clip('props/expressionShark', 'shark', 'babyshark')},
-    607: {mode: 'fly', hit: clip('props/expressionChicken', 'chicken_spine', 'hen_struggling'), intro: clip('props/expressionChicken', 'chicken_spine', 'hand_flying'), sound: 'sfx_zhuaji_mus'},
-    608: {mode: 'gun', hit: clip('props/expressionBox', 'box_local', 'bullet_shots'), sender: clip('props/expressionBox', 'box_local', 'gun'), trail: clip('props/expressionBox', 'box_local', 'bullets-fireballs')},
-    611: {mode: 'fly', hit: clip('props/expressionBaseballSender', 'skeleton', 'blast'), intro: clip('props/expressionBaseballSender', 'skeleton', 'bomb_flying'), sound: 'sfx_baseball'},
-  },
   opening: {
     // Matches the Cocos SkeletonData import scale in SquidGame.skel.meta.
     squid: {...clip('squid', 'SquidGame'), importScale: 0.1},
