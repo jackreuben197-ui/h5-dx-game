@@ -188,7 +188,7 @@ export class RoundMotion {
         }
       });
     }
-    const speed = state.actions.length ? .5 : state.players.some(p => p.action === '全下') ? .72 : 1;
+    const speed = state.actions.length === 0 && state.players.some(p => p.action === '全下') ? .72 : 1;
     for (const [row, board] of boards.entries()) {
       const before = (row ? old.secondCommunity : old.community) ?? [];
       const now = (row ? state.secondCommunity : state.community) ?? [];
