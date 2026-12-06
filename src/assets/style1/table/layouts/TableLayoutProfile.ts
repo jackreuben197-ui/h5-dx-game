@@ -11,6 +11,7 @@ export interface TableLayoutProfile {
   /** Place the whole bet pill next to the avatar rather than an overhanging atlas sprite. */
   insetSideBets?: boolean;
   emptyAvatar?: number;
+  spectatorBottomHand?: boolean;
   landscapeAvatar: number;
 }
 // CC 0eb440c TableLayoutProfile: classic 440 × 782, ordered from the local bottom seat.

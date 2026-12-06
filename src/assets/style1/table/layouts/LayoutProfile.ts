@@ -6,6 +6,7 @@ import identityConfig from '../components/SeatIdentityView/config.json' with { t
 import actionButtonConfig from '../components/ActionButton/config.json' with { type: 'json' };
 import type { TableLayoutProfile } from './TableLayoutProfile.js';
 import type { TableSnapshot } from '../../../../core/types.js';
+import type { SeatPlacement } from '../../../../ui/TableLayout.js';
 import type { LayoutContentOptions, LayoutContent, LayoutControls } from '../../../../ui/TableLayout.js';
 const classicSideBetY=Number(identityConfig.layout.css['classic-chip-top'])+Number(identityConfig.layout.css['classic-chip-height'])/2;
 const localBackWidth=Number.parseFloat(handCardsConfig.layout.css['mx-card-slot-width-2']);
@@ -138,6 +139,30 @@ export class LayoutProfile extends LayoutOriginal {
       this.origin={x:this.width/2,y:profile.boardY/profile.height*height};
     return result;
   }
+  protected placeSpectatorBottom(state: TableSnapshot, p: SeatPlacement): boolean {
+    if (!this.profile.spectatorBottomHand || state.mySeat) return false;
+    const player = state.players.find(player => player.seat === 1);
+    if (!player) return false;
+    const unit = Math.min(this.width / 429, this.height / 760);
+    const local = 199 / 72;
+    p.scale = unit / local;
+    p.y = Math.min(this.height * 646.6 / 844, this.viewportBottom / this.unit - 152 * unit);
+    p.betY = -68 * local;
+    const count = Math.max(2, player.cards.length);
+    const face = player.cards.some(value => value > 0);
+    const width = face ? 120 : localBackWidth;
+    p.cardScale = 45.9 * local / width;
+    // Keep larger Omaha hands compact while showing two full cards in Hold'em.
+    const spread = 2 * width * 45.8 / 45.9;
+    p.spectatorHandLeft = -(width + (count - 1) * spread / count) * p.cardScale / 2;
+    p.handSpread = spread;
+    p.backHandSpread = spread;
+    // Concealed strips use the last card's lower-right anchor in HandCardsView.
+    p.cardsX = face ? 0 : (width / 2 + (count - 1) * spread / count / 2) * p.cardScale;
+    p.cardsY = 70.8 * local + (face ? 0 : handCardsConfig.back.h / 2 * p.cardScale);
+    return true;
+  }
+
   protected ringHeroArea(avatarBottomInset: number) {
     const profile=this.profile,unit=Math.min(this.width/profile.width,this.height/profile.height);
     const local=199/profile.avatar,scale=profile.avatar*this.portraitSeatUnit/199;

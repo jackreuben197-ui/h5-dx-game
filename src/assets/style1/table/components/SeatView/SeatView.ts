@@ -90,6 +90,10 @@ export class SeatView implements SeatComponent {
     this.root.style.setProperty('--mx-seat-local-scale',String(p.scale));
     this.betRoot.style.setProperty('--mx-seat-local-scale',String(p.scale));
     this.root.dataset.edge = p.edge;
+    for (const layer of [this.root, this.actionRoot]) {
+      layer.classList.toggle('mx-spectator-hand', p.spectatorHandLeft !== undefined);
+      if (p.spectatorHandLeft !== undefined) layer.style.setProperty('--mx-spectator-hand-left', p.spectatorHandLeft + 'px');
+    }
     this.root.dataset.microphoneSide = p.microphoneSide ?? (p.edge==='left'?'left':'right');
     this.root.style.setProperty('--mx-hero-avatar-drop',`${(p.y-(p.controlsY??p.y))/p.scale}px`);
     place(this.cards.root, config.identity.x+p.cardsX, config.identity.y+p.cardsY);

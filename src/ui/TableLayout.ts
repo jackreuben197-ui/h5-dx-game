@@ -10,6 +10,8 @@ export interface SeatPlacement {
   cardsY: number;
   cardScale: number;
   handSpread?: number;
+  /** Left edge of the centered spectator hand, relative to the avatar center. */
+  spectatorHandLeft?: number;
   /** With a custom spread, the back-card group ends at (cardsX, cardsY). */
   backHandSpread?: number;
   betX: number;

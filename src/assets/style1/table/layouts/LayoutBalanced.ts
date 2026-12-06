@@ -9,7 +9,7 @@ export class LayoutBalanced extends LayoutProfile {
     const result=super.positions(state,publicCardScale);
     if(this.landscape)return result;
     const bottom=result.get(state.mySeat||1);
-    if(bottom){
+    if(bottom && !this.placeSpectatorBottom(state,bottom)){
       const area=this.ringHeroArea(this.profile.avatar/4);
       bottom.y=state.mySeat?area.y:area.emptyY;
       if(state.mySeat)bottom.cardsY=area.cardsY;
