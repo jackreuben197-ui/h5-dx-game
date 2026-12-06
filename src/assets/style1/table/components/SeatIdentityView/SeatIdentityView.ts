@@ -78,7 +78,9 @@ export class SeatIdentityView {
       this.winAmount.hidden = true;
       this.lossAmount = element('span','fish-seat-loss');
       this.lossAmount.hidden = true;
-      this.avatarButton.append(this.winAmount, this.lossAmount);
+      const winAnchor = element('span', 'fish-win-anchor');
+      winAnchor.append(this.winAmount);
+      this.avatarButton.append(winAnchor, this.lossAmount);
     }
     this.winHandTypeResize.observe(this.winHandType);
     this.winHandTypeResize.observe(this.winHandTypeText);
