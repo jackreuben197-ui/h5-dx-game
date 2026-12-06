@@ -61,7 +61,7 @@ export class PublicCardsView implements PublicCardsComponent {
       }
       const node = new CardView(value).root;
       slot.append(node);
-      if (!staticFrame && (this.fixedSlots ? !old.cards[i] : i >= old.cards.length)) {
+      if (!this.root.closest('.mx-round-motion') && !staticFrame && (this.fixedSlots ? !old.cards[i] : i >= old.cards.length)) {
         if (!this.fixedSlots && !old.cards.length) {
           const offset = 'var(--mx-public-spread-x, var(--mx-public-original-spread))';
           CardView.paint(node, 0);

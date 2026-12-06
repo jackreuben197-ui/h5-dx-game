@@ -33,6 +33,22 @@ export class AudioSpritePlayer {
     if(clip.playback==='stream')return this.stream(clip.url,rule);
     return this.playBuffer(clip.url, clip.start, clip.duration, rule);
   }
+  accent(): void {
+    if (!this.context || this.disposed) return;
+    const ctx = this.context, osc = ctx.createOscillator(), gain = ctx.createGain();
+    const start = ctx.currentTime;
+    osc.frequency.value = 140;
+    gain.gain.setValueAtTime(0.001, start);
+    gain.gain.exponentialRampToValueAtTime(.055, start + .012);
+    gain.gain.exponentialRampToValueAtTime(.001, start + .16);
+    osc.connect(gain); gain.connect(ctx.destination);
+    const stop = () => { osc.disconnect(); gain.disconnect(); this.voices.delete(stop); };
+    this.voices.add(stop); osc.onended = stop;
+    osc.start(start); osc.stop(start + .16);
+  }
+  preloadFile(url: string): void {
+    if (!this.disposed) void this.buffer(url).catch(() => {});
+  }
   playFile(url: string): void {
     if (!this.disposed) this.playBuffer(url, 0, undefined, {});
   }

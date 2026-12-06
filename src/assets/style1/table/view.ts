@@ -57,6 +57,7 @@ import { BuyInView } from './components/BuyInView/BuyInView.js';
 import { StringHelper } from '../../../logic/StringHelper.js';
 import { ChipFormatter } from '../../../logic/ChipFormatter.js';
 import { TableSound } from '../audio/TableSound.js';
+import { RoundMotion } from './RoundMotion.js';
 import { SoundControlView } from './components/SoundControlView/SoundControlView.js';
 import type { Action, TableSnapshot } from '../../../core/types.js';
 import { TableData } from '../../../data/TableData.js';
@@ -149,6 +150,7 @@ export class TableView {
   private tableTools?:TableToolsView;
   private mushroomBoom?:MushroomBoomView;
   private readonly sound: TableSound;
+  private readonly roundMotion?: RoundMotion;
   private soundControl: SoundControlView;
   private board: ReturnType<NonNullable<TableComponents['publicCards']>>;
   private secondBoard = new PublicCardsView(this.data.secondPublicCards);
@@ -164,6 +166,7 @@ export class TableView {
   private entryObserver=new ResizeObserver(()=>this.queueEntryButtons());
   private onVisible = () => {
     if (!document.hidden) this.relayout();
+    else { this.roundMotion?.cancel(); this.clearPotCollection(); }
   };
   constructor(
     command: (action: Action, amount?: number) => Promise<void>,
@@ -171,7 +174,11 @@ export class TableView {
     navigate?: (action: 'report' | 'replay' | 'emoji' | 'effect' | 'voice' | 'camera') => void,
     private options: { ui?: TableUiConfig; preferences?: Settings; specialOperations?: SpecialOperations; emojis?: RoomEmojis; records?: RoomRecords; testControls?: HTMLElement; layout?: 'portrait' | 'auto'; components?: TableComponents; seating?: SeatingActions } = {},
   ) {
-    this.sound = new TableSound(options.ui?.tableSounds);
+    this.sound = new TableSound(options.ui?.tableSounds, options.ui?.synchronizedRoundMotion);
+    if (options.ui?.synchronizedRoundMotion) {
+      this.root.classList.add('mx-round-motion');
+      this.roundMotion = new RoundMotion(this.stage, this.sound);
+    }
     this.effects = new SpineEffects(this.above, options.ui?.effects?.seats);
     if (options.ui?.effects) this.opening = new OpeningSpineEffect(this.above, options.ui.effects.opening);
     this.settings=options.preferences??defaultSettings;
@@ -439,12 +446,15 @@ export class TableView {
   }
   render(state: TableSnapshot): void {
     if (this.data.info.snapshot === state) return;
+    const old = this.previousTable;
     this.resizeTable();
     this.presenter.present({ ...state, players: state.players.map(player => player.userRid && this.remarkNames.has(player.userRid) && player.seat !== state.mySeat ? {...player, name: this.remarkNames.get(player.userRid)!} : player), showBB: this.showBB });
+    this.roundMotion?.render(old, state, [this.board.root, this.secondBoard.root], this.pot.total);
   }
   @bindEvent(TableInfoData.CHANGE, 'table')
   private onTable(state: TableSnapshot | null): void {
     if (!state) { this.queueEntryButtons(); return; }
+    this.roundMotion?.prepare(this.previousTable, state, this.pot.total);
     this.updatePotCollection(state);
     if (this.playerInfo.currentSeat && !state.players.some(player => player.seat === this.playerInfo.currentSeat && player.userRid === this.playerInfo.currentUserRID)) this.playerInfo.close();
     if (!!state.secondCommunity?.length !== !!this.previousTable?.secondCommunity?.length) this.resizeTable();
@@ -484,7 +494,8 @@ export class TableView {
     }
     if (previous.handEnded || (!state.handEnded && state.community.length <= previous.community.length)
         || !previous.players.some(player => (player.roundBet ?? 0) > 0)) return;
-    this.sound.playPotCollection();
+    if (this.roundMotion) this.roundMotion.gather();
+    else this.sound.playPotCollection();
     if (this.options.ui?.animatePotCollection) {
       const mainChip = this.pot.pool.querySelector<HTMLElement>('.mx-pool-main .mx-pot-chip');
       animatePotCollection(this.stage, this.bets, mainChip?.getClientRects().length ? mainChip : this.pot.total);
@@ -663,6 +674,7 @@ export class TableView {
     };
   }
   destroy(): void {
+    this.roundMotion?.cancel();
     this.clearPotCollection();
     this.entryObserver.disconnect();
     cancelAnimationFrame(this.entryFrame);

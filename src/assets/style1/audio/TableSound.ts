@@ -17,11 +17,12 @@ export class TableSound {
   private disposed = false;
   private urls?: typeof import('./assets.js');
   private generation = 0;
+  get playbackGeneration(): number { return this.generation; }
   private turnTimer?:ReturnType<typeof setInterval>;
   private timerKey='';
   private lastRemaining=Infinity;
   private visibility = () => { if (document.hidden) this.stop(); else if (this.enabled) void this.music(); };
-  constructor(private readonly tableSounds?: TableUiConfig['tableSounds']) {
+  constructor(private readonly tableSounds?: TableUiConfig['tableSounds'], private readonly synchronized = false) {
     this.root.hidden = true;
     document.addEventListener('visibilitychange', this.visibility);
   }
@@ -29,6 +30,7 @@ export class TableSound {
     this.enabled = value; this.generation++;
     if (!value) { this.stop(); return; }
     this.clips.unlock();
+    if (this.synchronized) for (const url of new Set(Object.values(this.tableSounds ?? {}))) this.clips.preloadFile(url);
     for(const [key,rule] of Object.entries(config.media))if(key!=='bgm'&&rule.preload==='auto')this.clips.preload(config.paths[key as keyof typeof config.paths]);
     await this.music();
   }
@@ -53,6 +55,8 @@ export class TableSound {
     }
     this.clips.play(config.paths[key],config.media[key]);
   }
+  cue(key: keyof NonNullable<TableUiConfig['tableSounds']>): void { this.effect(key); }
+  boardAccent(): void { if (this.enabled && !document.hidden) this.clips.accent(); }
   playPotCollection(): void { this.effect('collectPot'); }
 
   /** Room effects use the same mute/visibility lifecycle as table sound. */
@@ -87,15 +91,15 @@ export class TableSound {
     if (!sameHand) this.settlementSoundHandled = false;
     if (!this.settlementSoundHandled && state.players.some(player => player.settlement?.win)) {
       this.settlementSoundHandled = true;
-      if (sameHand && state.presentation !== 'sync') {
+      if (!this.synchronized && sameHand && state.presentation !== 'sync') {
         const iWon = state.players.some(player => player.seat === state.mySeat && player.settlement?.win);
         this.effect(iWon ? 'myWin' : 'otherWin');
       }
     }
     if (!old || state.presentation === 'sync') return;
-    if (state.presentation === 'deal' && old.handNum !== state.handNum) void this.effect('deal');
+    if (!this.synchronized && state.presentation === 'deal' && old.handNum !== state.handNum) void this.effect('deal');
     const boardDealt = state.community.length > old.community.length;
-    if (boardDealt) void this.effect('boardDeal');
+    if (!this.synchronized && boardDealt) void this.effect('boardDeal');
     for (const p of state.players) {
       const before = old.players.find(v => v.seat === p.seat);
       if (!before || before.userRid !== p.userRid) continue;
@@ -103,6 +107,7 @@ export class TableSound {
       const repeatedBet = old.handNum === state.handNum && old.community.length === state.community.length
         && (action === '跟注' || action === '加注') && (p.roundBet ?? 0) > (before.roundBet ?? 0);
       if (before.action === p.action && !repeatedBet) continue;
+      if (this.synchronized && action !== '过牌') continue;
       switch (action) {
         case '弃牌': this.effect('fold'); break;
         case '过牌': this.effect('check'); break;

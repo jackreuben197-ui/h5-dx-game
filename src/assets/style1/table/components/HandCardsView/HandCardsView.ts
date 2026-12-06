@@ -39,7 +39,8 @@ export class HandCardsView {
     const p = state.player,
       previous = old?.player;
     const staticFrame = !old || state.presentation === 'sync' || state.handNum !== old.handNum || p?.userRid !== previous?.userRid;
-    const folding = !!p?.folded && !previous?.folded && !staticFrame && !state.mine;
+    const managed = !!this.root.closest('.mx-round-motion');
+    const folding = !managed && !!p?.folded && !previous?.folded && !staticFrame && !state.mine;
     const shown = folding ? (previous?.cards ?? []) : (p?.cards ?? []),
       face = state.mine || shown.some((v) => v > 0);
     this.frame=face?localFrame(this.root,config.w,config.h,config.anchor.x,config.anchor.y):localFrame(this.root,config.back.w,config.back.h,config.anchor.x,config.anchor.y);
@@ -58,7 +59,7 @@ export class HandCardsView {
       }),
     );
     if (folding) void this.fold();
-    if (old && state.presentation === 'deal' && p && shown.length && state.dealIndex >= 0)
+    if (!managed && old && state.presentation === 'deal' && p && shown.length && state.dealIndex >= 0)
       void this.deal(shown, state.dealIndex, state.mine);
     this.selection(state);
   }

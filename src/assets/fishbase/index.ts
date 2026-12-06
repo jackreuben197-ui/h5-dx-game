@@ -18,7 +18,7 @@ import './loading.css';
 import './table-art.css';
 import './history.css';
 
-const chipThrow = new URL('./audio/sfx_desk_throw_chips.mp3', import.meta.url).href;
+const chipThrow = new URL('./audio/chips-handle-6.m4a', import.meta.url).href;
 
 /** A derived skin inherits every numbered desk except its explicit replacements. */
 export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverrides = {}): UiSkin {
@@ -40,6 +40,7 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
             touch_Button: new URL('../style1/resources/raw/ui/playerProp2.png', import.meta.url).href,
           },
           animatePotCollection: true,
+          synchronizedRoundMotion: true,
           chipArt: fishbaseChipArt,
           chatOverlaySetting: true,
           remoteMediaSettings: true,
@@ -47,16 +48,18 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
           positionTopBet,
           positionDealer,
           tableSounds: {
-            deal: new URL('./audio/sfx_desk_deal_hand.mp3', import.meta.url).href,
-            boardDeal: new URL('./audio/sfx_desk_deal_board.mp3', import.meta.url).href,
-            collectPot: new URL('./audio/sfx_desk_collect_pot.mp3', import.meta.url).href,
+            deal: new URL('./audio/card-slide-4.m4a', import.meta.url).href,
+            boardDeal: new URL('./audio/card-slide-4.m4a', import.meta.url).href,
+            collectPot: new URL('./audio/chips-pot-gather.m4a', import.meta.url).href,
+            fold: new URL('./audio/action-fold-swish.m4a', import.meta.url).href,
+            allin: new URL('./audio/action-allin-online-chip.m4a', import.meta.url).href,
             chips: chipThrow,
             call: chipThrow,
             raise: chipThrow,
             smallBlind: chipThrow,
             bigBlind: chipThrow,
-            myWin: new URL('./audio/sfx_desk_other_win.mp3', import.meta.url).href,
-            otherWin: new URL('./audio/sfx_desk_other_win.mp3', import.meta.url).href,
+            myWin: new URL('./audio/winner-settlement.m4a', import.meta.url).href,
+            otherWin: new URL('./audio/winner-settlement.m4a', import.meta.url).href,
           },
           guideArt: {
             squidResult: new URL('./dialogs/guides/squid_over.png', import.meta.url).href,

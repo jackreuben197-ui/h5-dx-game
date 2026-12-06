@@ -41,7 +41,8 @@ export interface TableUiConfig {
   remoteMediaSettings?: boolean;
   avatarWinnerBadge?: boolean;
   chipArt?(amount: number, bigBlind: number, kind: 'bet' | 'pool'): string;
-  tableSounds?: Readonly<Partial<Record<'deal' | 'boardDeal' | 'chips' | 'call' | 'raise' | 'smallBlind' | 'bigBlind' | 'myWin' | 'otherWin' | 'collectPot', string>>>;
+  synchronizedRoundMotion?: boolean;
+  tableSounds?: Readonly<Partial<Record<'deal' | 'boardDeal' | 'fold' | 'allin' | 'chips' | 'call' | 'raise' | 'smallBlind' | 'bigBlind' | 'myWin' | 'otherWin' | 'collectPot', string>>>;
   profileProps?: ReadonlyArray<readonly [number, string]>;
   profilePropIcons?: Readonly<Partial<Record<string, string>>>;
   loadingArt?: { portrait: string; wide: string; track: string; fill: string };

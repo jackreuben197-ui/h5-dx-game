@@ -114,6 +114,35 @@
   inherits: true;
   initial-value: 1;
 }
+.mx-round-deck {
+  position: absolute;
+  left: 36%;
+  top: 23%;
+  width: 3.7%;
+  aspect-ratio: 1 / 1.45;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 1;
+}
+.mx-round-deck > .mx-card {
+  width: 100%;
+  height: 100%;
+  border-radius: 8%;
+  box-shadow: 0 1px #ddd, 0 2px #555, 0 3px #bbb, 0 4px 2px #0007;
+}
+.mx-table[data-table-layout=classic] .mx-round-deck {
+  left: 63.2%;
+  top: 21%;
+  width: 4.4%;
+}
+.mx-table:is([data-table-layout=balanced], [data-table-layout=oval]) .mx-round-deck {
+  left: 76.7%;
+  top: 15.9%;
+  width: 3.6%;
+}
+.mx-payout-pending .fish-winner-amount { visibility: hidden; animation-play-state: paused !important; }
+.mx-payout-pending .fish-balance-pulse,
+.mx-payout-pending .fish-balance-pulse > * { animation-play-state: paused !important; }
 @keyframes fish-balance-pulse {
   0%, 100% { --fish-balance-scale: 1; scale: 1; }
   22%, 60% { --fish-balance-scale: 1.2; scale: 1.2; }

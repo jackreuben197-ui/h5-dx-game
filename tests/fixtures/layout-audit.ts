@@ -38,6 +38,36 @@ if(scene.startsWith('mtt-report'))await new Promise<void>((resolve,reject)=>{
 const target={roomID:909090,matchID:scene.startsWith('mtt-')?900001:0,roomType:0};
 const game=new GameClient(stage,{host,skin:q.get('skin')==='style2'?style2:q.get('skin')==='style1'?style1:fishbase,preferences:prefs,layout:(q.get('orientation')??stage.dataset.orientation)==='auto'?'auto':'portrait',minimumLoadingMs:0,onState:s=>{stage.dataset.phase=s.phase;stage.dataset.hand=String(s.table?.handNum??0);if(s.phase==='error'){stage.dataset.ready='true';log(s.error??'');}},onLeave:()=>log('已离桌；点击重新进入可恢复。')});
 function button(label:string,run:()=>unknown){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{Promise.resolve(run()).catch(e=>log(String(e)));};bar.append(b);}
+if (q.get('motion') === '1') {
+  let playing = false;
+  button('播放整手音画', async () => {
+    if (playing) return;
+    playing = true;
+    try {
+      prefs.setSoundOnToStorage(true);
+      const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+      const players = host.state.players.map(p => ({ ...p, folded: false, action: '', roundBet: 0, settlement: undefined,
+        cards: p.seat === host.state.mySeat ? [13, 29] : [0, 0] }));
+      const order = players.map(p => p.seat);
+      host.publish({ handNum: host.state.handNum + 1, players, dealOrder: order, handEnded: false,
+        community: [], secondCommunity: [], actions: [], pot: 0, pots: [] }, 'deal');
+      await wait(1900);
+      host.publish({ players: players.map((p,i) => ({ ...p, roundBet: i === 1 ? 80 : 40, action: i === 1 ? '全下' : '跟注' })) });
+      await wait(500);
+      host.publish({ players: host.state.players.map((p,i) => i === 2 ? {...p, folded:true, action:'弃牌', cards:[]} : p) });
+      await wait(450);
+      host.publish({ community:[14,18,32], secondCommunity:[12,23,34], pots:[120,40], pot:160,
+        players:host.state.players.map(p => ({...p,roundBet:0})) });
+      await wait(1550);
+      host.publish({ community:[14,18,32,47], secondCommunity:[12,23,34,50] });
+      await wait(1050);
+      host.publish({ community:[14,18,32,47,11], secondCommunity:[12,23,34,50,8] });
+      await wait(1150);
+      host.publish({ handEnded:true, players:host.state.players.map((p,i) => i < 2 ? {...p,
+        chips:p.chips+(i ? 40 : 120), settlement:{cards:{},win:{handValueType:2,collectedChips:i ? 40 : 120}}} : p) });
+    } finally { playing = false; }
+  });
+}
 button('下一步',()=>host.next());button('播放',()=>host.play());button('暂停',()=>host.stop());button('重置发牌',()=>host.reset());button('重连快照',()=>host.publish({},'sync'));button('下一位庄家',()=>host.publish({dealerSeat:(host.state.dealerSeat??0)%host.state.seatCount+1}));button('站起',()=>host.standup());button('离桌',()=>game.leave());button('重新进入',async()=>{await game.enter(target);await host.activate();});button('切桌',async()=>{target.roomID++;await game.enter({...target});});
 if(scene.startsWith('squid-'))button('模拟他人中途加入',()=>host.squidPlayerJoin(host.state.players.find(p=>p.seat!==host.state.mySeat)!.seat));
 button('导出场景清单',()=>{const blob=new Blob([JSON.stringify(auditScenarios,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='offline-scenarios.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
