@@ -5,6 +5,9 @@
   --fish-red-tint: rgb(250 43 75 / 18%);
   --mx-rule-highlight: var(--fish-red);
 }
+.mx-game[data-skin-family="fishbase"] [data-sprite="raw/ui/recordClose.png"] {
+  background: transparent url('./dialogs/close.svg') center / contain no-repeat !important;
+}
 .mx-game[data-skin-family="fishbase"] .mx-room-setting-detail {
   color: var(--mx-rule-highlight);
 }
