@@ -31,6 +31,7 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
       preferences.setDefaultDesk(catalog.ids[0]);
       const client = style1.createClient(container, {
         ...options,
+        minimumLoadingMs: options.minimumLoadingMs ?? 2000,
         preferences,
         ui: {
           createLayout: id => createFishbaseLayout(id, preferences.appearance.chipStyle),
@@ -74,10 +75,16 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
             critical: new URL('./dialogs/guides/criticalhit.png', import.meta.url).href,
           },
           loadingArt: {
-            portrait: new URL('./loading/loadingbg.jpg', import.meta.url).href,
-            wide: new URL('./loading/loadingbg_pc.jpg', import.meta.url).href,
+            portrait: new URL('./loading/starfield.jpg', import.meta.url).href,
+            wide: new URL('./loading/starfield_pc.jpg', import.meta.url).href,
             track: new URL('./loading/barbg.png', import.meta.url).href,
             fill: new URL('./loading/progressbar.png', import.meta.url).href,
+            motion: {
+              planet: new URL('./loading/planet.png', import.meta.url).href,
+              halo: new URL('./loading/orbit_halo.png', import.meta.url).href,
+              wordmarkGlow: new URL('./loading/wordmark_glow.png', import.meta.url).href,
+              flare: new URL('./loading/bar_flare.png', import.meta.url).href,
+            },
           },
           staticDesks: catalog,
           ...options.ui,

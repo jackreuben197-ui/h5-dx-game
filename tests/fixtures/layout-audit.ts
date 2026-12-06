@@ -36,7 +36,8 @@ if(scene.startsWith('mtt-report'))await new Promise<void>((resolve,reject)=>{
  request.onsuccess=()=>{const db=request.result,tx=db.transaction('multi_language_template','readwrite');tx.objectStore('multi_language_template').put({template_id:'MX_AUDIT_MTT',cn_name:'测试锦标赛',us_name:'Test tournament',br_name:'Torneio de teste'});tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};};
 });
 const target={roomID:909090,matchID:scene.startsWith('mtt-')?900001:0,roomType:0};
-const game=new GameClient(stage,{host,skin:q.get('skin')==='style2'?style2:q.get('skin')==='style1'?style1:fishbase,preferences:prefs,layout:(q.get('orientation')??stage.dataset.orientation)==='auto'?'auto':'portrait',minimumLoadingMs:0,onState:s=>{stage.dataset.phase=s.phase;stage.dataset.hand=String(s.table?.handNum??0);if(s.phase==='error'){stage.dataset.ready='true';log(s.error??'');}},onLeave:()=>log('已离桌；点击重新进入可恢复。')});
+const minimumLoadingMs = Math.min(15000, Math.max(0, Number(q.get('loadingMs')) || 0));
+const game=new GameClient(stage,{host,skin:q.get('skin')==='style2'?style2:q.get('skin')==='style1'?style1:fishbase,preferences:prefs,layout:(q.get('orientation')??stage.dataset.orientation)==='auto'?'auto':'portrait',minimumLoadingMs,onState:s=>{stage.dataset.phase=s.phase;stage.dataset.hand=String(s.table?.handNum??0);if(s.phase==='error'){stage.dataset.ready='true';log(s.error??'');}},onLeave:()=>log('已离桌；点击重新进入可恢复。')});
 function button(label:string,run:()=>unknown){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{Promise.resolve(run()).catch(e=>log(String(e)));};bar.append(b);}
 if (q.get('motion') === '1') {
   let playing = false;

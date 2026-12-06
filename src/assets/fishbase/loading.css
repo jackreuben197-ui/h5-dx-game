@@ -31,3 +31,52 @@
   background-size: 100% 100%;
   background-repeat: no-repeat;
 }
+
+/* Cocos UIPreloading uses separate coordinate spaces for the covered artwork
+   and the labels sized against the game's design resolution. */
+.mx-game .mx-nex-loading { overflow: hidden; }
+.mx-nex-stage {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + var(--nex-offset, 0px));
+  width: 852px;
+  height: 1846px;
+  transform: translate(-50%, -50%) scale(var(--nex-scale, 0));
+  pointer-events: none;
+}
+.mx-nex-mark { position: absolute; inset: -192px 0 192px; animation: nex-float 4.8s ease-in-out infinite; }
+.mx-nex-planet { position: absolute; left: 72px; top: 739.5px; width: 690px; height: 367px; }
+.mx-nex-orbit { position: absolute; left: 414px; top: 947px; transform: rotate(-19.02deg); }
+.mx-nex-halo { position: absolute; width: 30px; height: 30px; left: -15px; top: -15px; animation: nex-orbit-x 4.8s ease-in-out -0.84s infinite, nex-orbit-y 4.8s ease-in-out -0.84s infinite; }
+.mx-nex-wordmark { position: absolute; width: 84px; height: 84px; left: 365.19px; top: 917.1px; animation: nex-glow 4.8s ease-in-out -0.84s infinite; }
+@keyframes nex-float {
+  0%, 100% { transform: translateY(0) rotate(.35deg) scale(.995); }
+  25% { transform: translateY(-20.3px) rotate(.83deg) scale(1.011); }
+  75% { transform: translateY(20.3px) rotate(-.83deg) scale(.989); }
+}
+@keyframes nex-orbit-x { 0%,100% { left:316px } 50% { left:-346px } }
+@keyframes nex-orbit-y { 0%,50%,100% { top:-15px; opacity:.56 } 25% { top:61px; opacity:.79 } 75% { top:-91px; opacity:.34 } }
+@keyframes nex-glow { 0%,100% { opacity:.24 } 25% { opacity:.37 } 75% { opacity:.11 } }
+.mx-game[data-skin-family="fishbase"] .mx-nex-loading .mx-preloading-group {
+  --loading-unit: inherit;
+  width: calc(900 * var(--loading-unit));
+  top: calc(50% + var(--nex-anchor, 0px));
+}
+.mx-game[data-skin-family="fishbase"] .mx-nex-loading[data-wide="true"] .mx-preloading-group { width: calc(1400 * var(--loading-unit)); }
+.mx-game .mx-nex-loading .mx-preloading-bar { top: calc(484 * var(--loading-unit)); height: calc(12 * var(--loading-unit)); container-type: inline-size; }
+.mx-nex-loading .mx-preloading-fill { position: relative; overflow: hidden; }
+.mx-nex-flare { position: absolute; width: 24cqw; height: 267%; top: -83%; left: 0; animation: nex-sweep 2.4s linear infinite; }
+@keyframes nex-sweep { from { transform: translateX(-68%) } to { transform: translateX(342%) } }
+.mx-nex-loading .mx-nex-status, .mx-nex-loading .mx-preloading-label, .mx-nex-loading .mx-preloading-description {
+  position: absolute; margin: 0; line-height: 1.2; font-size: calc(40 * var(--loading-unit)); font-weight: 400;
+}
+.mx-nex-loading .mx-nex-status, .mx-nex-loading .mx-preloading-label { top: calc(430 * var(--loading-unit)); transform: translateY(-50%); }
+.mx-nex-status { left: 0; color: #bec2d4; }
+.mx-nex-loading .mx-preloading-label { left: auto; right: 0; color: #cdbeff; }
+.mx-nex-loading .mx-preloading-description { top: calc(80 * var(--loading-unit)); left: 50%; transform: translate(-50%,-50%); color: #b9bed2; font-size: calc(44 * var(--loading-unit)); }
+.mx-nex-planet { animation: nex-brightness 4.8s ease-in-out infinite; }
+@keyframes nex-brightness { 0%,100% { filter: brightness(1.04) } 25% { filter: brightness(1.095) } 75% { filter: brightness(.945) } }
+@media (prefers-reduced-motion: reduce) {
+  .mx-nex-mark, .mx-nex-planet, .mx-nex-halo, .mx-nex-wordmark { animation: none; }
+  .mx-nex-flare { display: none; }
+}
