@@ -181,9 +181,10 @@
   background-color: var(--fish-red-tint);
   box-shadow: inset 0 0 0 1px var(--fish-red);
 }
-.mx-game[data-skin-family="fishbase"] .mx-settings-panel.mx-personal-settings .mx-settings-solid[aria-pressed="true"] {
+.mx-game[data-skin-family="fishbase"] .mx-settings-panel.mx-personal-settings .mx-settings-desk[aria-pressed="true"] {
   background: var(--fish-red-tint) !important;
   border-color: var(--fish-red);
+  box-shadow: inset 0 0 0 1px var(--fish-red);
 }
 .mx-game[data-skin-family="fishbase"] .mx-personal-settings .mx-settings-option-pair [aria-pressed="true"],
 .mx-game[data-skin-family="fishbase"] .mx-settings-quick > .mx-settings-modes:not(.mx-settings-submit-modes) button[aria-pressed="true"] {
