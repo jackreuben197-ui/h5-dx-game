@@ -189,10 +189,64 @@
 .mx-game[data-skin-family="fishbase"] .mx-settings-quick > .mx-settings-modes:not(.mx-settings-submit-modes) button[aria-pressed="true"] {
   color: white;
 }
-.mx-game[data-skin-family="fishbase"] .mx-settings-back[aria-pressed="true"]::after,
-.mx-game[data-skin-family="fishbase"] .mx-settings-submit-modes [aria-pressed="true"]::after {
+.mx-game[data-skin-family="fishbase"] .mx-settings-back[aria-pressed="true"]::after {
   background-image: radial-gradient(circle, var(--fish-red) 0 40%, transparent 45%);
   border-color: var(--fish-red);
+}
+
+.mx-game[data-skin-family="fishbase"] .mx-settings-quick {
+  --quick-option-bg: rgb(36 38 44 / 60%);
+  --quick-selected-bg: rgb(228 229 231 / 90%);
+  --quick-selected-ink: #25262b;
+}
+.mx-game[data-skin-family="fishbase"] .mx-settings-panel .mx-settings-quick .mx-settings-modes button {
+  background: var(--quick-option-bg);
+  color: #d5d5d8;
+  border-color: #ffffff30;
+}
+.mx-game[data-skin-family="fishbase"] .mx-settings-panel .mx-settings-quick .mx-settings-modes button[aria-pressed="true"] {
+  background: var(--quick-selected-bg);
+  border-color: var(--quick-selected-bg);
+  box-shadow: none;
+  color: var(--quick-selected-ink);
+  font-weight: 600;
+}
+.mx-game[data-skin-family="fishbase"] .mx-settings-quick .mx-settings-submit-modes [aria-pressed="true"]::after {
+  background: radial-gradient(circle, currentColor 0 40%, transparent 45%);
+  border-color: currentColor;
+}
+.mx-game[data-skin-family="fishbase"] .mx-settings-quick > .mx-settings-modes:not(.mx-settings-submit-modes) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.mx-game[data-skin-family="fishbase"] .mx-settings-quick > .mx-settings-modes:not(.mx-settings-submit-modes) button {
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  min-height: 34px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font-size: calc(var(--mx-PersonalSettingsView-mx-settings-submit-modes-font-size) * var(--settings-unit));
+  line-height: 1.25;
+  border-radius: 8px;
+  padding: 4px;
+  border-width: 1px;
+  border-style: solid;
+}
+.mx-game[data-skin-family="fishbase"] .mx-settings-quick .mx-settings-shortcut :is(.mx-settings-pot-label, .mx-settings-pot-ratio) {
+  background: var(--quick-option-bg);
+  color: #d5d5d8;
+}
+.mx-game[data-skin-family="fishbase"] .mx-settings-quick .mx-settings-shortcut[aria-pressed="true"] .mx-settings-pot-label {
+  color: white;
+}
+.mx-game[data-skin-family="fishbase"] .mx-settings-quick .mx-settings-shortcut[aria-pressed="true"] .mx-settings-pot-ratio {
+  background: var(--quick-selected-bg);
+  color: var(--quick-selected-ink);
+  font-weight: 600;
 }
 .mx-game[data-skin-family="fishbase"] .mx-chat-dialog .mx-chat-modes input:checked {
   background: radial-gradient(circle, var(--fish-red) 0 40%, #eee 43% 55%, #aaa8 58%);
