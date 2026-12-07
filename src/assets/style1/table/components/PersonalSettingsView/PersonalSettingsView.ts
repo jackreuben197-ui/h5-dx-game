@@ -68,7 +68,23 @@ export class PersonalSettingsView {
     const backHeading=this.heading('MX_CardBacks');
     fixed.append(this.heading('MX_AmountDisplay'),amountModes);
     const backs=element('div','mx-settings-backs');
-    for(const color of TABLE_CARD_BACKS){const b=element('button','mx-settings-back');b.type='button';b.setAttribute('aria-label',color);const img=element('img','');img.src=cardBacks[color]!;img.alt='';b.append(img);b.onclick=()=>this.settings.updateAppearance({cardBack:color});this.appearanceRefresh.push(()=>b.setAttribute('aria-pressed',String(this.settings.appearance.cardBack===color)));backs.append(b);}
+    const backOptions = this.settings.originalCardBackPreview ? ['original', ...TABLE_CARD_BACKS] as const : TABLE_CARD_BACKS;
+    for (const color of backOptions) {
+      const b = element('button','mx-settings-back');
+      b.type = 'button';
+      if (color === 'original') i18nLabel.bind(b,()=>i18nMgr.Get('Fishbase_OriginalCardBack'),'aria-label');
+      else b.setAttribute('aria-label',color);
+      const img = element('img','');
+      img.src = color === 'original' ? this.settings.originalCardBackPreview! : cardBacks[color]!;
+      img.alt = '';
+      b.append(img);
+      b.onclick = () => this.settings.updateAppearance(this.settings.usesOriginalCardBackChoice ? {originalLayoutCardBack:color} : {cardBack:color});
+      this.appearanceRefresh.push(()=>{
+        b.hidden = color === 'original' && !this.settings.usesOriginalCardBackChoice;
+        b.setAttribute('aria-pressed',String(this.settings.selectedCardBack === color));
+      });
+      backs.append(b);
+    }
     const deckHeading=this.heading('UITexasSetting_qAONskmY');
 
     const decks=element('div','mx-settings-decks');
@@ -112,7 +128,8 @@ export class PersonalSettingsView {
     appearance.append(fixed,options);
     // 这组控件只出现在经典、均衡环形和竞技椭圆，初代仍可切换布局与编号桌布。
     this.appearanceRefresh.push(()=>{
-      for(const node of [backHeading,backs,sizeHeading,sizes])node.hidden=!this.settings.supportsLayoutCustomization;
+      backHeading.hidden=backs.hidden=!this.settings.supportsLayoutCustomization && !this.settings.usesOriginalCardBackChoice;
+      sizeHeading.hidden=sizes.hidden=!this.settings.supportsLayoutCustomization;
     });
     // 桌布类型和图片共用同一选择序号，切换类型后忽略在途图片的旧选择。
     const colors=element('div','mx-settings-colors');
@@ -182,7 +199,7 @@ export class PersonalSettingsView {
     }
     quick.append(submitHeading,submitModes,this.heading('UIGameplaySetting_QuickFillingSetting_GameButton'));
     this.appearanceRefresh.push(()=>{
-      submitHeading.hidden=submitModes.hidden=!this.settings.supportsLayoutCustomization;
+      submitHeading.hidden=submitModes.hidden=!this.settings.supportsLayoutCustomization && !this.settings.usesOriginalCardBackChoice;
     });
     const modes=element('div','mx-settings-modes');
     for(const mode of [shortCutMode.Button3,shortCutMode.Button5]){

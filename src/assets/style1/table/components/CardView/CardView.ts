@@ -9,7 +9,7 @@ import { SpriteAtlas } from '../../SpriteAtlas.js';
 import { element } from '../../dom.js';
 export class CardView {
   readonly root = element('span', 'mx-card');
-  constructor(value: number, smallBack = false) { this.root.style.setProperty('--card-width',`${config.w}px`); this.root.style.setProperty('--card-height',`${config.h}px`); this.root.style.aspectRatio=`${config.w}/${config.h}`; CardView.paint(this.root, value, smallBack); }
+  constructor(value: number, smallBack = false, tableContext?: HTMLElement) { this.root.style.setProperty('--card-width',`${config.w}px`); this.root.style.setProperty('--card-height',`${config.h}px`); this.root.style.aspectRatio=`${config.w}/${config.h}`; CardView.paint(this.root, value, smallBack, undefined, tableContext); }
   static readonly config=config;
   static emphasize(root: HTMLElement, value: number, emphasis: CardEmphasis | undefined, lift: number): void {
     const selected = emphasis?.popup?.includes(value) ?? false;
@@ -20,14 +20,14 @@ export class CardView {
     if (!glow) { glow=element('span','mx-card-highlight');SpriteAtlas.paint(glow,config.paths.highlight);root.append(glow); }
     glow.hidden = !emphasis?.highlight?.includes(value);
   }
-  static paint(root: HTMLElement, value: number, smallBack = false, type?: number): void {
+  static paint(root: HTMLElement, value: number, smallBack = false, type?: number, tableContext = root): void {
     if(type!==undefined)root.dataset.cardPreview=String(type);
-    const preferences=tableAppearanceFor(root)??settings;
+    const preferences=tableAppearanceFor(tableContext)??settings;
     type=Number(root.dataset.cardPreview)||preferences.tableCardType;
     root.dataset.smallBack = String(smallBack);
     root.dataset.cardValue = String(value);
     if (value === 0) {
-      const back=renderedTableAppearance(root,preferences).cardBack;
+      const back=renderedTableAppearance(tableContext,preferences).cardBack;
       root.dataset.cardBack = back;
       if(back==='original')SpriteAtlas.paint(root, smallBack ? config.paths.smallBack : config.paths.back);
       else {root.style.backgroundImage=`url("${cardBacks[back]}")`;root.style.backgroundSize='100% 100%';root.style.backgroundPosition='center';}

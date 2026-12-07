@@ -30,6 +30,7 @@ export interface TableAppearance {
     limitedDeskId?: number;
     feltColor: string;
     cardBack: typeof TABLE_CARD_BACKS[number] | 'original';
+    originalLayoutCardBack?: TableAppearance['cardBack'];
     publicCardSize: number;
     tableTextSize: number;
     betButtonSize: number;
@@ -103,13 +104,17 @@ export class TexasGamePersonalSettings extends EventSource {
     @observable(TexasGamePersonalSettings.APPEARANCE_CHANGE)
     appearance: Readonly<TableAppearance> = defaultAppearance();
     get supportsLayoutCustomization(): boolean { return this.appearance.layout !== 'original'; }
-    // 初代保留预设牌背与显示尺寸；桌布风格和颜色由四布局共用。
+    originalCardBackPreview?: string;
+    get usesOriginalCardBackChoice(): boolean { return !!this.originalCardBackPreview && this.appearance.layout === 'original'; }
+    get selectedCardBack(): TableAppearance['cardBack'] {
+        return this.usesOriginalCardBackChoice ? this.appearance.originalLayoutCardBack ?? 'original' : this.appearance.cardBack;
+    }
     get tableAppearance(): Readonly<TableAppearance> {
         if (this.supportsLayoutCustomization) return this.appearance;
-        return {...this.appearance, cardBack:'original', publicCardSize:100, tableTextSize:100, betButtonSize:100};
+        return {...this.appearance, cardBack:this.usesOriginalCardBackChoice ? this.selectedCardBack : 'original', publicCardSize:100, tableTextSize:100, betButtonSize:100};
     }
     get tableCardType(): PokerCardType { return this.pokerCardType; }
-    get tableSliderSubmit(): 'release' | 'confirm' { return this.supportsLayoutCustomization ? this.sliderSubmit : 'confirm'; }
+    get tableSliderSubmit(): 'release' | 'confirm' { return this.supportsLayoutCustomization || this.usesOriginalCardBackChoice ? this.sliderSubmit : 'confirm'; }
     get tableShortcuts(): readonly ShortCut[] { return this.shortCuts; }
     private accountID = 0;
     private defaultDeskId?: number;
@@ -180,7 +185,8 @@ export class TexasGamePersonalSettings extends EventSource {
         const known = typeof color === 'string' && (TABLE_FELT_COLORS.some(old => old === color) || this.palette?.some(family => family.shades.includes(color)));
         const limitedDesk = typeof p.limitedDeskId === 'number' && Number.isSafeInteger(p.limitedDeskId) && p.limitedDeskId >= 0
             ? {limitedDeskId: p.limitedDeskId} : {};
-        return {...limitedDesk,chipStyle:p.chipStyle==='classic'?'classic':'professional',layout,style:p.style==='solid'?'solid':'legacy',feltColor:known ? color : this.initialFelt,cardBack:p.cardBack==='original'||TABLE_CARD_BACKS.includes(p.cardBack as 'red')?p.cardBack!:'original',publicCardSize:size(p.publicCardSize),tableTextSize:size(p.tableTextSize),betButtonSize:size(p.betButtonSize)};
+        const originalLayoutCardBack = p.originalLayoutCardBack === 'original' || TABLE_CARD_BACKS.includes(p.originalLayoutCardBack as 'red') ? p.originalLayoutCardBack : undefined;
+        return {...limitedDesk,originalLayoutCardBack,chipStyle:p.chipStyle==='classic'?'classic':'professional',layout,style:p.style==='solid'?'solid':'legacy',feltColor:known ? color : this.initialFelt,cardBack:p.cardBack==='original'||TABLE_CARD_BACKS.includes(p.cardBack as 'red')?p.cardBack!:'original',publicCardSize:size(p.publicCardSize),tableTextSize:size(p.tableTextSize),betButtonSize:size(p.betButtonSize)};
     }
     public static readonly SLIDER_SUBMIT_CHANGE = 'SLIDER_SUBMIT_CHANGE';
     @observable(TexasGamePersonalSettings.SLIDER_SUBMIT_CHANGE)

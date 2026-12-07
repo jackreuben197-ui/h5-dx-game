@@ -53,7 +53,7 @@ export class HandCardsView {
         const wrapper = element('span', 'mx-card-slot');
         wrapper.dataset.cardIndex=String(i);
         wrapper.style.setProperty('--mx-show-card-eye', `url("${showCardEye}")`);
-        wrapper.append(new CardView(value, !face).root);
+        wrapper.append(new CardView(value, !face, this.root).root);
         this.placeSlot(wrapper,i,shown.length,face);
         return wrapper;
       }),

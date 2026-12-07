@@ -28,6 +28,7 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
       const catalog = resolveFishbaseDesks(container, overrides);
       const preferences = options.preferences ?? new TexasGamePersonalSettings();
       preferences.setFeltPalette(fishbaseFeltPalette);
+      preferences.originalCardBackPreview = new URL('./cards/back.png', import.meta.url).href;
       preferences.setDefaultDesk(catalog.ids[0]);
       const client = style1.createClient(container, {
         ...options,
