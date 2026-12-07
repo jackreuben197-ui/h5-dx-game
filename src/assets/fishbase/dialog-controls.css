@@ -175,7 +175,7 @@
   border-color: var(--fish-red);
   outline-color: var(--fish-red);
 }
-.mx-game[data-skin-family="fishbase"] .mx-settings-panel [aria-pressed="true"]:not(.mx-settings-back, .mx-settings-desk, .mx-settings-deck, .mx-settings-shortcut, .mx-settings-colors button),
+.mx-game[data-skin-family="fishbase"] .mx-settings-panel [aria-pressed="true"]:not(.mx-settings-desk, .mx-settings-shortcut, .mx-settings-colors button),
 .mx-game[data-skin-family="fishbase"] .mx-personal-settings .mx-settings-option-pair [aria-pressed="true"] {
   border-color: var(--fish-red);
   background-color: var(--fish-red-tint);
@@ -189,6 +189,13 @@
 .mx-game[data-skin-family="fishbase"] .mx-settings-quick > .mx-settings-modes:not(.mx-settings-submit-modes) button[aria-pressed="true"] {
   color: white;
 }
+.mx-game[data-skin-family="fishbase"] .mx-settings-panel .mx-settings-deck {
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+.mx-game[data-skin-family="fishbase"] .mx-settings-deck .mx-settings-card-selected {
+  display: none;
+}
 .mx-game[data-skin-family="fishbase"] .mx-settings-back[aria-pressed="true"]::after {
   background-image: radial-gradient(circle, var(--fish-red) 0 40%, transparent 45%);
   border-color: var(--fish-red);
@@ -196,8 +203,6 @@
 
 .mx-game[data-skin-family="fishbase"] .mx-settings-quick {
   --quick-option-bg: rgb(36 38 44 / 60%);
-  --quick-selected-bg: rgb(228 229 231 / 90%);
-  --quick-selected-ink: #25262b;
 }
 .mx-game[data-skin-family="fishbase"] .mx-settings-panel .mx-settings-quick .mx-settings-modes button {
   background: var(--quick-option-bg);
@@ -205,10 +210,10 @@
   border-color: #ffffff30;
 }
 .mx-game[data-skin-family="fishbase"] .mx-settings-panel .mx-settings-quick .mx-settings-modes button[aria-pressed="true"] {
-  background: var(--quick-selected-bg);
-  border-color: var(--quick-selected-bg);
-  box-shadow: none;
-  color: var(--quick-selected-ink);
+  background: var(--fish-red-tint);
+  border-color: var(--fish-red);
+  box-shadow: inset 0 0 0 1px var(--fish-red);
+  color: white;
   font-weight: 600;
 }
 .mx-game[data-skin-family="fishbase"] .mx-settings-quick .mx-settings-submit-modes [aria-pressed="true"]::after {
@@ -244,8 +249,10 @@
   color: white;
 }
 .mx-game[data-skin-family="fishbase"] .mx-settings-quick .mx-settings-shortcut[aria-pressed="true"] .mx-settings-pot-ratio {
-  background: var(--quick-selected-bg);
-  color: var(--quick-selected-ink);
+  background: var(--fish-red-tint);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--fish-red);
+  color: white;
   font-weight: 600;
 }
 .mx-game[data-skin-family="fishbase"] .mx-chat-dialog .mx-chat-modes input:checked {
