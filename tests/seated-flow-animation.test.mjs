@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { bringInSliderPoint } from '../.test-build/logic/BringInRules.js';
 import assert from 'node:assert/strict';
 import { pb, FakeTransport, outbound, record, snapshot } from './helpers/protocol-fixture.mjs';
 import { MxRoomHost } from '../.test-build/host/MxRoomHost.js';
@@ -213,6 +214,13 @@ test('closing informational notices continues to amount without submitting or lo
   assert.deepEqual(submitted,[{quoteID:21,amount:406000,clubID:5,autoAmount:0}]);
 });
 
+test('buy-in slider matches Cocos for partial, exact and fixed ranges', () => {
+  for (const [max, position, amount, progress] of [
+    [340, 1, 300, .8334], [350, 1, 350, 1], [400, .5, 300, .6666],
+    [140, 1, 100, 1], [200, .49, 100, .49], [200, .5, 200, .5], [100, 0, 100, 1]
+  ]) assert.deepEqual(bringInSliderPoint(100, max, 100, position), {amount, progress});
+});
+
 test('CC retention return uses a selectable buy-in below the automatic threshold and direct seating otherwise', async t => {
  for(const [retainType,returned,direct] of [[1,180,false],[1,340,true],[1,500,true],[0,180,true],[2,180,true]]) {
   const transport=new FakeTransport(),signal=new AbortController();
@@ -244,11 +252,12 @@ test('CC retention return uses a selectable buy-in below the automatic threshold
     assert.equal(buyIn.data.state.quote.max,2140);
     assert.equal(buyIn.data.state.amount,340);
     // 0.40 remaining plus 1.40 deposit must not lock the slider at 1.80.
-    buyIn.data.update({amount:540});
+    assert.equal(buyIn.data.state.quote.step,1000);
+    buyIn.data.update({amount:1340});
     await buyIn.submit();
   }
   assert.equal(buyIn.data.state.step,'closed');
-  assert.equal(seated.bringIn,direct?returned:540);
+  assert.equal(seated.bringIn,direct?returned:1340);
   assert.equal(seated.returnOrNew,1);assert.equal(seated.clubId,1);
   assert.equal(seated.autoOnTable,retainType===1?200:0);
   assert.equal(seated.autoOnTableFix,retainType===1?200:0);

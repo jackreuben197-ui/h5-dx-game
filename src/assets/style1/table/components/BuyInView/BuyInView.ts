@@ -14,6 +14,7 @@ import { BindingScope } from '../../../../../binding/BindingScope.js';
 import { bindEvent } from '../../../../../binding/bindEvent.js';
 import { BuyInData, type BuyInState } from '../../../../../data/BuyInData.js';
 import { BuyInController } from '../../../../../logic/BuyInController.js';
+import { bringInSliderPoint } from '../../../../../logic/BringInRules.js';
 import { StringHelper } from '../../../../../logic/StringHelper.js';
 import { element } from '../../dom.js';
 import { SpriteAtlas } from '../../SpriteAtlas.js';
@@ -28,6 +29,7 @@ export class BuyInView {
   private sliderRail = element('span','mx-buyin-slider-rail');
   private autoArea = element('div','mx-buyin-auto-area');
   private slider = element('input','mx-buyin-slider');
+  private sliderQuoteId?: number;
   private limits = element('div','mx-buyin-limits');
   private wallet: WalletSelectView;
   private walletTitle = element('span','mx-buyin-wallet-title',() => i18nMgr.Get("UIHoldemAddChipsPaywallet", [], "支付钱包"));
@@ -56,7 +58,24 @@ export class BuyInView {
     this.root.hidden = true;
     this.root.setAttribute('role','dialog'); this.root.setAttribute('aria-modal','true'); i18nLabel.bind(this.root, () => i18nMgr.Get("MX_SeatAndBuyIn", [], "坐下与带入"), 'aria-label');
     this.slider.type='range'; i18nLabel.bind(this.slider, () => i18nMgr.Get("UITexas_AddChips", [], "带入筹码"), 'aria-label');
-    this.slider.oninput=()=>{const q=controller.data.state.quote;if(q)controller.data.update({amount:Math.min(q.max,q.min+Number(this.slider.value)*q.step)});};
+    this.slider.min='0'; this.slider.max='1'; this.slider.step='any';
+    const setProgress = (position: number) => {
+      const q = controller.data.state.quote;
+      if (!q) return;
+      const point = bringInSliderPoint(q.min, q.max, q.step, position);
+      this.slider.value = String(point.progress);
+      controller.data.update({amount: point.amount});
+    };
+    this.slider.oninput = () => setProgress(this.slider.valueAsNumber);
+    this.slider.onkeydown = event => {
+      const q = controller.data.state.quote;
+      if (!q || q.max <= q.min) return;
+      const directions: Record<string, number> = {ArrowRight:1, ArrowUp:1, ArrowLeft:-1, ArrowDown:-1};
+      const direction = directions[event.key];
+      if (!direction) return;
+      event.preventDefault();
+      setProgress(this.slider.valueAsNumber + direction * q.step / (q.max - q.min));
+    };
     this.wallet = new WalletSelectView(new AnchoredPopup(this.root,this.body), clubID => controller.data.update({clubID}));
     this.tipButton.type='button';i18nLabel.bind(this.tipButton, () => i18nMgr.Get("MX_BuyInDepositDetails", [], "带入押金说明"), 'aria-label');
     SpriteAtlas.paintWarning(this.tipButton, config.paths.infoTip);this.tip.hidden=true;
@@ -117,11 +136,16 @@ export class BuyInView {
       }
       i18nLabel.bind(this.amountTitle, () => q.deposit?i18nMgr.Get("MX_BuyInDeposit", [], "带入筹码 + 押金"):i18nMgr.Get("UITexas_AddChips", [], "带入筹码"));
       this.tipButton.hidden=!q.deposit;if(!q.deposit)this.tip.hidden=true;
-      const steps=Math.ceil((q.max-q.min)/q.step);
-      this.amount.textContent=q.deposit?`${money(s.amount-q.deposit)} + ${money(q.deposit)}`:money(s.amount); this.slider.min='0';this.slider.max=String(steps);this.slider.step='1';this.slider.value=String(Math.ceil((s.amount-q.min)/q.step));
+      const range = q.max - q.min;
+      if (this.sliderQuoteId !== q.id || bringInSliderPoint(q.min, q.max, q.step, this.slider.valueAsNumber).amount !== s.amount) {
+        const point = bringInSliderPoint(q.min, q.max, q.step, range ? (s.amount - q.min) / range : 0);
+        this.slider.value = String(point.progress);
+        this.sliderQuoteId = q.id;
+      }
+      this.amount.textContent=q.deposit?`${money(s.amount-q.deposit)} + ${money(q.deposit)}`:money(s.amount);
       this.limits.replaceChildren(element('span','',() => i18nMgr.Get("The_smallest", [], "最小")),element('span','',() => i18nMgr.Get("Maximum", [], "最大")));
       this.slider.setAttribute('aria-valuetext',`${money(s.amount)}，最小 ${money(q.min)}，最大 ${money(q.max)}`);
-      this.sliderRail.style.setProperty('--mx-buyin-slider-progress',`${steps>0?this.slider.valueAsNumber/steps*100:0}%`);
+      this.sliderRail.style.setProperty('--mx-buyin-slider-progress',`${this.slider.valueAsNumber*100}%`);
       this.wallet.render(q.wallets.filter(w=>q.returnClubID===undefined||w.club_id===q.returnClubID),s.clubID,s.busy);
       this.autoArea.hidden=true;this.auto.checked=false;
     }

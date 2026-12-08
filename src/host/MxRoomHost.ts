@@ -21,7 +21,7 @@ import { StoreChipsRequest } from '../net/requests/StoreChipsRequest.js';
 import { KeepSeatRequest } from '../net/requests/KeepSeatRequest.js';
 import type { BuyInQuote, BuyInSelection } from '../core/Seating.js';
 import { RoomBringOutRequest } from '../net/http/RoomBringOutRequest.js';
-import { BringInRules } from '../logic/BringInRules.js';
+import { BRING_IN_STEP_BB, BringInRules } from '../logic/BringInRules.js';
 import { SeatedDataBuilder } from '../logic/SeatedDataBuilder.js';
 import { SeatedRequest } from '../net/requests/SeatedRequest.js';
 import { StandupRequest } from '../net/requests/StandupRequest.js';
@@ -630,7 +630,7 @@ export class MxRoomHost implements RoomHost {
     if(!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min < 0 || max < min || limits.step <= 0)
       throw new Error('当前带入范围无效');
     const quote: BuyInQuote = { funding:diamond?'diamond':score?'score':'wallet',diamondBalance,scoreClubID:direct?(compatible?.club_id ?? (diamond?0:wallets.length===1?wallets[0]!.club_id:target.clubID ?? this.roomData.record!.clubId)):undefined,id:++this.quoteID,seat,roomName:this.roomData.record!.name,smallBlind:info.smallBlind,
-      min,max,step:limits.step,wallets:direct?[]:wallets,deposit:limits.needDeposit ? info.deposit : 0,returnOrNew:result.return_table && (!last || compatible) ? 1 : 0,returnAmount,returnClubID:returnAmount !== undefined ? compatible?.club_id : undefined,
+      min,max,step:limits.step * BRING_IN_STEP_BB,wallets:direct?[]:wallets,deposit:limits.needDeposit ? info.deposit : 0,returnOrNew:result.return_table && (!last || compatible) ? 1 : 0,returnAmount,returnClubID:returnAmount !== undefined ? compatible?.club_id : undefined,
       canAuto:!direct && info.retainType === 0 && returnAmount === undefined,autoReturn,
       security:{ip:info.limitIp,gps:info.limitGps,delay:info.delaySeeCard,media:info.antiCheatType >= 2} };
     c.quote = quote;
@@ -709,7 +709,7 @@ export class MxRoomHost implements RoomHost {
     signal.throwIfAborted();
     if(this.seatContext(target)!==c)throw new Error('房间会话已更换');
     const q:BuyInQuote={funding:diamond?'diamond':score?'score':'wallet',diamondBalance,scoreClubID:direct?(wallet?.club_id??c.walletClubID??target.clubID??this.roomData.record!.clubId):undefined,mode:'add',id:++this.quoteID,seat,roomName:this.roomData.record!.name,smallBlind:info.smallBlind,
-      min:limits.minAmount,max:limits.maxAmount,step:limits.step*50,wallets:direct?[]:[wallet],returnOrNew:0,
+      min:limits.minAmount,max:limits.maxAmount,step:limits.step * BRING_IN_STEP_BB,wallets:direct?[]:[wallet],returnOrNew:0,
       deposit:limits.needDeposit?info.deposit-(player?.deposit??0):0,canAuto:!direct&&info.retainType===0,
       security:{ip:info.limitIp,gps:info.limitGps,delay:info.delaySeeCard,media:info.antiCheatType>=2}};
     c.quote=q;return structuredClone(q);
