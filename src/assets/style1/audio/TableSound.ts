@@ -7,7 +7,7 @@ import type { TableUiConfig } from '../../../ui/TableUiConfig.js';
 type SoundCue = Exclude<keyof typeof config.paths, 'bgm'> | keyof NonNullable<TableUiConfig['tableSounds']>;
 const classicChipSounds: Partial<Record<SoundCue, 'chips' | 'allin'>> = {
   chips: 'chips', call: 'chips', raise: 'chips', smallBlind: 'chips', bigBlind: 'chips',
-  collectPot: 'chips', myWin: 'chips', otherWin: 'chips', allin: 'allin',
+  collectPot: 'chips', allin: 'allin',
 };
 /** Native audio only. Sound stays outside protocol/data and never blocks entry. */
 export class TableSound {
@@ -107,7 +107,7 @@ export class TableSound {
     if (!this.settlementSoundHandled && state.players.some(player => player.settlement?.win)) {
       this.settlementSoundHandled = true;
       if (!this.synchronized && sameHand && state.presentation !== 'sync') {
-        const iWon = state.players.some(player => player.seat === state.mySeat && player.settlement?.win);
+        const iWon = this.tableSounds?.myWin && state.players.some(player => player.seat === state.mySeat && player.settlement?.win);
         this.effect(iWon ? 'myWin' : 'otherWin');
       }
     }

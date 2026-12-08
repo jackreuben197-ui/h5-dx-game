@@ -61,8 +61,7 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
             raise: chipThrow,
             smallBlind: chipThrow,
             bigBlind: chipThrow,
-            myWin: new URL('./audio/winner-settlement.m4a', import.meta.url).href,
-            otherWin: new URL('./audio/winner-settlement.m4a', import.meta.url).href,
+            otherWin: new URL('./audio/sfx_desk_other_win.mp3', import.meta.url).href,
           },
           guideArt: {
             squidResult: new URL('./dialogs/guides/squid_over.png', import.meta.url).href,
