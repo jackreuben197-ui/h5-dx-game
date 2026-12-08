@@ -115,8 +115,8 @@ test('forced layout cloth keeps the picture preference through tint, brightness 
   }
 });
 
-test('limited layouts share six pictures and remember their own solid selection', async () => {
-  const shared = [22,21,20,19,5,9];
+test('limited layouts share eight pictures and remember their own solid selection', async () => {
+  const shared = [22,21,20,19,5,7,9,11];
   const catalog = {ids:[30,...shared,31], limitedDeskIds:shared, solidAfterDeskId:30,
     solidFeltUrl:'oval.webp', forcedFeltByLayout:{oval:'oval.webp',balanced:'balanced.webp'},
     image:id=>String(id), thumbnail:id=>String(id)};
@@ -140,7 +140,7 @@ test('limited layouts share six pictures and remember their own solid selection'
       }
     }
     solid.onclick(); layout('balanced'); assert.equal(active(),solid);
-    layout('classic'); assert.equal(active(),desk(9));
+    layout('classic'); assert.equal(active(),desk(11));
     desk(5).onclick(); await next();
     desk(31).onclick(); await next();
     layout('balanced'); assert.equal(active(),desk(5));

@@ -64,7 +64,7 @@ export function resolveFishbaseDesks(container: HTMLElement, overrides: Fishbase
   return {
     ids,
     solidAfterDeskId: 31,
-    limitedDeskIds: [22, 21, 20, 19, 5, 9],
+    limitedDeskIds: [22, 21, 20, 19, 5, 7, 9, 11],
     solidFeltUrl: ovalFelt,
     feltSurface,
     applyPotTint,
