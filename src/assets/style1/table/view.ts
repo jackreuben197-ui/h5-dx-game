@@ -8,7 +8,7 @@ import { InsuranceRulesView } from './components/InsuranceRulesView/InsuranceRul
 import { GameRulesView } from './components/GameRulesView/GameRulesView.js';
 import { TableEffectAnchors } from '../effects/TableEffectAnchors.js';
 import { bindTableAppearance, renderedTableAppearance } from './appearance/TableAppearanceContext.js';
-import { classicFelt } from './appearance/TableSkin.js';
+import { classicFelt, cardBacks } from './appearance/TableSkin.js';
 import { imageReady } from './resources.js';
 import { getBrand } from './appearance/BrandManifest.js';
 import { TableMediaView } from './components/TableMediaView/TableMediaView.js';
@@ -349,7 +349,7 @@ export class TableView {
         const felt = selectedFelt ?? classicFelt;
         const deskId = currentDeskId();
         skinDesk = solid ? undefined : catalog?.image(deskId);
-        const [url]=await Promise.all([solid?imageReady(felt).then(()=>felt):AppearanceResources.desk(deskId, skinDesk),AppearanceResources.cards(this.settings.tableCardType)]);
+        const [url]=await Promise.all([solid?imageReady(felt).then(()=>felt):AppearanceResources.desk(deskId, skinDesk),AppearanceResources.cards(this.settings.tableCardType),appearance.cardBack==='original'?Promise.resolve():imageReady(cardBacks[appearance.cardBack]!)]);
         if(generation!==this.appearanceGeneration)return;
         if (skinDesk) this.root.dataset.skinDesk = String(deskId);
         else delete this.root.dataset.skinDesk;

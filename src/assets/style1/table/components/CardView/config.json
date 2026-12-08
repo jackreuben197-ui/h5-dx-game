@@ -122,14 +122,6 @@
   },
   "layout": {
     "css": {
-      "mx-card-back-radius-x": "12%",
-      "mx-card-back-radius-y": "8.42%",
-      "mx-card-back-inset-x": "9.1%",
-      "mx-card-back-inset-y": "6.25%",
-      "mx-card-back-inner-radius-x": "7.8%",
-      "mx-card-back-inner-radius-y": "5.2%",
-      "mx-card-back-source-width": "51",
-      "mx-card-back-source-height": "72",
       "mx-card-height": "168.46px",
       "mx-card-width": "87",
       "mx-card-height-2": "127.6",

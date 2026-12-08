@@ -1,6 +1,7 @@
 import { componentBox } from '../../ComponentBox.js';
 import config from './config.json';
 import { LayoutPreview } from '../../appearance/LayoutPreview.js';
+import { cardBacks } from '../../appearance/TableSkin.js';
 import { renderedTableAppearance } from '../../appearance/TableAppearanceContext.js';
 import defaultSettings, { TexasGamePersonalSettings as Settings, shortCutMode, TABLE_CARD_BACKS, TABLE_FELT_COLORS, TABLE_SIZE_STEPS, type TableLayoutId } from '../../../../../data/TexasGamePersonalSettings.js';
 import { i18nMgr } from '../../../../../i18n/i18nMgr.js';
@@ -73,19 +74,10 @@ export class PersonalSettingsView {
       b.type = 'button';
       if (color === 'original') i18nLabel.bind(b,()=>i18nMgr.Get('Fishbase_OriginalCardBack'),'aria-label');
       else b.setAttribute('aria-label',color);
-      if (color === 'original') {
-        const img = element('img','');
-        img.src = this.settings.originalCardBackPreview!;
-        img.alt = '';
-        b.append(img);
-      } else {
-        const preview = element('span','mx-settings-back-preview');
-        preview.setAttribute('aria-hidden','true');
-        const card = element('span','mx-card');
-        CardView.paintBack(card,color);
-        preview.append(card);
-        b.append(preview);
-      }
+      const img = element('img','');
+      img.src = color === 'original' ? this.settings.originalCardBackPreview! : cardBacks[color]!;
+      img.alt = '';
+      b.append(img);
       b.onclick = () => this.settings.updateAppearance(this.settings.usesOriginalCardBackChoice ? {originalLayoutCardBack:color} : {cardBack:color});
       this.appearanceRefresh.push(()=>{
         b.hidden = color === 'original' && !this.settings.usesOriginalCardBackChoice;
