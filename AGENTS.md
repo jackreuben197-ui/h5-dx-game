@@ -14,6 +14,8 @@
 
 最新同步基线为 MX dev_refactor_1208 的 8828444f09cd644b6aaf4b9cedd598a4733e7ab5，下次从这个 SHA 核对增量。本轮范围见 docs/styles/style2/DESIGN.md 的 2026-12-09 记录。
 
+DX 牌桌图标独立维护。今后同步 MX 功能时，保留 DX 的顶部菜单、客服、聊天、加筹码和下注筹码、底栏战绩/牌谱/表情/特效/语音/摄像头图标，以及音视频开启、关闭状态的资源映射。以 DX 当前版本为准，跳过 MX 对这些图标、图集来源及显示方式的替换。
+
 最新用户容量反馈已修正，见docs/styles/style2/implementation/content-capacity/README.md。竖屏底栏必须64px加安全区，认证与3/4/6按钮同排，旧认证独占一行方案作废。边池始终左到右；昵称/余额在最终缩放后保留约3–4px间距；本人身份、快捷、鱿鱼加入入口和相邻侧座避让。此轮只新增style2内部几何/CSS修改，无业务/H5改动。20容量、15间距遮挡、17交互、3布局契约及类型/完整构建/生产预览通过；不是全量实服/真机验收。后续脚本用MX_OUTPUT_DIR单独存各轮报告。
 
 用户已批准设计并明确开始代码开发。style2已在src/assets/style2接入，DX默认使用，style1可通过MountOptions.skin或离线工作台skin=style1选择。设计稿、流程和16张style1基点截图保留。实际实现截图/测试报告见docs/styles/style2/implementation/round1/README.md。

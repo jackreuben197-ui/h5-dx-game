@@ -67,12 +67,7 @@ export class TableMediaView {
     ] as const){
       const button=this.table.querySelector<HTMLButtonElement>(`.mx-nav-button[data-action="${action}"]`);if(!button)continue;
       button.disabled=!media.joined||media.busy||!allowed;button.setAttribute('aria-pressed',String(on));
-      const node=button.querySelector<HTMLElement>('.mx-nav-icon');
-      if(node){
-        node.style.backgroundImage=`url("${mediaImage(`navigation_${icon}`)}")`;
-        node.style.backgroundSize='contain';node.style.backgroundPosition='center';node.style.backgroundRepeat='no-repeat';
-        node.style.opacity=on&&allowed?'1':'0.55';
-      }
+      const node=button.querySelector<HTMLElement>('.mx-nav-icon');if(node){node.style.backgroundImage=`url("${mediaImage(`table_icon_${icon}${on&&allowed?'':'_disabled'}`)}")`;node.style.backgroundSize='contain';node.style.backgroundPosition='center';node.style.backgroundRepeat='no-repeat';}
     }
   }
   private remove(id:number){const entry=this.seats.get(id);if(!entry)return;entry.track?.stop();entry.video.remove();entry.mask.remove();entry.mic.remove();this.seats.delete(id);}

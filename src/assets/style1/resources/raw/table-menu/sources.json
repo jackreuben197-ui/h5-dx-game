@@ -6,12 +6,5 @@
   "images": {
     "back.png": "顶部导航 / 返回",
     "menu.png": "顶部导航 / 菜单"
-  },
-  "overrides": {
-    "menu.png": {
-      "file": "https://www.figma.com/design/T8R5QTx2OHl8zCqxoW8FkO/Game-Design?node-id=12601-45180",
-      "nodeId": "12601:45187",
-      "export": "PNG at 3x; original 113×107 canvas preserved; baked purple table color removed to restore translucent glass"
-    }
   }
 }

@@ -6,9 +6,6 @@
     "y": 0
   },
   "paths": {
-    "navigation_effect": "raw/ui/effect.png",
-    "navigation_audio": "raw/ui/voice.png",
-    "navigation_camera": "raw/ui/camera.png",
     "table_icon_effect": "raw/media/table_icon_effect.png",
     "btnbg": "raw/media/btnbg.png",
     "speaking": "raw/media/speaking.png",
@@ -59,15 +56,6 @@
     "root": ".mx-media-controls"
   },
   "images": {
-    "navigation_effect": {
-      "pack": false
-    },
-    "navigation_audio": {
-      "pack": false
-    },
-    "navigation_camera": {
-      "pack": false
-    },
     "table_icon_effect": {
       "pack": false
     },
