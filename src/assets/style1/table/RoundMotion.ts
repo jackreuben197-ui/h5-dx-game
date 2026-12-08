@@ -112,6 +112,7 @@ export class RoundMotion {
       ], slide, delay);
       if (!arrived || !hand.target.isConnected || !hand.value) return;
       if (!await this.play(art, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(.02)' }], flip / 2, hold)) return;
+      if (!hand.target.isConnected || !hand.value) return;
       CardView.paint(art, hand.value);
       await this.play(art, [{ transform: 'scaleX(.02)' }, { transform: 'scaleX(1)' }], flip / 2);
     } finally { release(); }

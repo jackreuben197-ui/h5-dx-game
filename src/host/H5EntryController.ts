@@ -23,6 +23,7 @@ export class H5EntryController {
     if(state.phase==='error'){
       queueMicrotask(()=>{
         if(this.disposed||this.game.getState()!==state)return;
+        if (state.error) this.toast(state.error);
         this.game.leave();
         this.transport.send('h5Navigate',{path:this.returnPath,replace:true,ensureVisible:true});
       });

@@ -16,6 +16,16 @@ export class HandCardsView {
   private flip = new CardMotion();
   private spread = config.layout.faceStripWidth;
   private backSpread?: number;
+  private covered=false;
+  private state?:SeatState;
+  setCovered(covered:boolean):void {
+    if(this.covered===covered)return;
+    this.covered=covered;
+    if(this.state){
+      this.render({...this.state,presentation:'sync'});
+      this.emphasize(this.state);
+    }
+  }
   setSpread(spread=config.layout.faceStripWidth,backSpread?:number):void {
     if(this.spread===spread&&this.backSpread===backSpread)return;
     this.spread=spread;
@@ -36,6 +46,7 @@ export class HandCardsView {
   constructor(private originDelta: (group: HTMLElement) => { x: number; y: number }) {}
   render(state: SeatState, old?: SeatState): void {
     this.motion.cancel();
+    this.state=state;
     const p = state.player,
       previous = old?.player;
     const staticFrame = !old || state.presentation === 'sync' || state.handNum !== old.handNum || p?.userRid !== previous?.userRid;
@@ -53,19 +64,19 @@ export class HandCardsView {
         const wrapper = element('span', 'mx-card-slot');
         wrapper.dataset.cardIndex=String(i);
         wrapper.style.setProperty('--mx-show-card-eye', `url("${showCardEye}")`);
-        wrapper.append(new CardView(value, !face, this.root).root);
+        wrapper.append(new CardView(state.mine&&this.covered?0:value, !face, this.root).root);
         this.placeSlot(wrapper,i,shown.length,face);
         return wrapper;
       }),
     );
     if (folding) void this.fold();
     if (!managed && old && state.presentation === 'deal' && p && shown.length && state.dealIndex >= 0)
-      void this.deal(shown, state.dealIndex, state.mine);
+      void this.deal(shown, state.dealIndex, state.mine&&!this.covered);
     this.selection(state);
   }
   selection(state:SeatState):void{
     Array.from(this.root.children).forEach((slot,i)=>{
-      (slot as HTMLElement).classList.toggle('mx-card-selected',!!state.mine&&state.player?.showCardsSelection?.[i]===1);
+      (slot as HTMLElement).classList.toggle('mx-card-selected',!!state.mine&&!this.covered&&state.player?.showCardsSelection?.[i]===1);
     });
   }
   private async deal(cards: readonly number[], index: number, mine: boolean) {
@@ -105,9 +116,10 @@ export class HandCardsView {
     if (done) this.root.hidden = true;
   }
   emphasize(state: SeatState): void {
+    this.state=state;
     Array.from(this.root.children).forEach((slot, i) => {
       const card = slot.querySelector<HTMLElement>('.mx-card');
-      if (card) CardView.emphasize(card, state.player?.cards[i] ?? 0, state.player?.settlement?.cards ?? state.cardsEmphasis, config.layout.emphasisLift);
+      if (card) CardView.emphasize(card, state.player?.cards[i] ?? 0, state.mine&&this.covered?undefined:state.player?.settlement?.cards ?? state.cardsEmphasis, config.layout.emphasisLift);
     });
   }
   cancel(): void {

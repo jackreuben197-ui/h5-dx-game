@@ -82,10 +82,13 @@ test('entry failure returns to its H5 source or home; obsolete failure cannot cl
    const game={getState:()=>state,enter:t=>{state={phase:'entering',target:t};return Promise.resolve();},leave(){left++;state={phase:'hidden'};},element:{style:{setProperty(){}}}};
    const entry=new H5EntryController(transport,game);
    transport.emit('enterTable',{token:'test',websocketPort:1234,roomId:1001,roomInfo:{rid:1001,room_type:0}});
-   state={phase:'error',error:'timeout'};entry.stateChanged(state);await Promise.resolve();
+   state={phase:'error',error:'IP相同，无法坐下'};entry.stateChanged(state);await Promise.resolve();
    assert.equal(left,1);
+   assert.deepEqual(transport.sent.filter(v=>v.action==='showToast').map(v=>v.payload),[{type:'fail',message:'IP相同，无法坐下'}]);
+   assert.ok(transport.sent.findIndex(v=>v.action==='showToast')<transport.sent.findIndex(v=>v.action==='h5Navigate'));
    assert.deepEqual(transport.sent.find(v=>v.action==='h5Navigate').payload,{path:hash.startsWith('#/')&&!hash.startsWith('#//')?hash.slice(1):'/home',replace:true,ensureVisible:true});
-   state={phase:'error'};entry.stateChanged(state);state={phase:'entering'};await Promise.resolve();assert.equal(left,1);
+   state={phase:'error',error:'stale error'};entry.stateChanged(state);state={phase:'entering'};await Promise.resolve();assert.equal(left,1);
+   assert.equal(transport.sent.filter(v=>v.action==='showToast').length,1);
    entry.destroy();
   }
  }finally{if(previous===undefined)delete globalThis.location;else globalThis.location=previous;}

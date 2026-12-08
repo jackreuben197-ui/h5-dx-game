@@ -82,7 +82,13 @@ try {
       cases.push({ layout, scene, size: portrait });
   }
   for (const layout of ['original', 'balanced']) {
-    for (const size of [{ width: 375, height: 500, top: 59, bottom: 34 }, { width: 852, height: 393, left: 59, right: 59, bottom: 21 }])
+    for (const size of [
+      { width: 375, height: 500, top: 59, bottom: 34 },
+      { width: 852, height: 393, left: 59, right: 59, bottom: 21 },
+      { width: 951, height: 543, left: 64, right: 12, bottom: 24 },
+      { width: 951, height: 543, left: 12, right: 64, bottom: 24 },
+      { width: 382, height: 580, left: 12, right: 64, bottom: 24 },
+    ])
       for (const scene of ['report', 'history', 'chat']) cases.push({ layout, scene, size });
   }
   for (const { layout, scene, size } of cases) {
@@ -100,6 +106,8 @@ try {
           visible.some(n => n.contains(document.elementFromPoint(x, y)))),
         docked: visible.filter(n => n.matches('.mx-record-overlay[data-dock]')).map(n => ({
           dock: n.dataset.dock, rect: rect(n.querySelector('.mx-record-panel')),
+          foreground: [...n.querySelectorAll('.mx-record-header, .mx-record-footer, .mx-record-close')]
+            .filter(n => n.getBoundingClientRect().height > 0).map(rect),
         })),
       };
     }, size);
@@ -107,10 +115,14 @@ try {
     assert.ok(actual.overlays.length, label + ': dialog opened');
     for (const rect of actual.overlays) [0, 0, size.width, size.height].forEach((v, i) => near(rect[i], v, label + ': full mask'));
     assert.deepEqual(actual.corners, [true, true, true, true], label + ': safe-area input mask');
-    for (const { dock, rect: [x, y, w, h] } of actual.docked) {
+    for (const { dock, rect: [x, y, w, h], foreground } of actual.docked) {
       assert.ok(y >= (size.top || 0) - .2, label + ': safe top');
       near(y + h, size.height, label + ': panel reaches screen bottom');
       near(dock === 'left' ? x : x + w, dock === 'left' ? 0 : size.width, label + ': panel reaches screen edge');
+      for (const [fx, fy, fw, fh] of foreground) {
+        assert.ok(fx >= (size.left || 0) - .2 && fx + fw <= size.width - (size.right || 0) + .2, label + ': foreground clears both side insets');
+        assert.ok(fy + fh <= size.height - (size.bottom || 0) + .2, label + ': foreground clears bottom inset');
+      }
     }
     if (layout === 'original' && scene === 'report' && size === portrait) {
       // Verify painted opacity in the top safe area, in addition to DOM bounds.

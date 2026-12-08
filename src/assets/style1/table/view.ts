@@ -2,11 +2,13 @@ import { GameplayTableSettingView } from './components/GameplayTableSettingView/
 import { RecordDialogView } from './components/RecordDialogView/RecordDialogView.js';
 import desktop from './layouts/desktop.json';
 import {desktopScale} from './layouts/landscape-layout.js';
+import { supportsStageZoom } from './layouts/stage-scaling.js';
+import './layouts/stage-scaling.css';
 import { InsuranceRulesView } from './components/InsuranceRulesView/InsuranceRulesView.js';
 import { GameRulesView } from './components/GameRulesView/GameRulesView.js';
 import { TableEffectAnchors } from '../effects/TableEffectAnchors.js';
 import { bindTableAppearance, renderedTableAppearance } from './appearance/TableAppearanceContext.js';
-import { classicFelt, cardBacks } from './appearance/TableSkin.js';
+import { classicFelt } from './appearance/TableSkin.js';
 import { imageReady } from './resources.js';
 import { getBrand } from './appearance/BrandManifest.js';
 import { TableMediaView } from './components/TableMediaView/TableMediaView.js';
@@ -75,6 +77,7 @@ import { PotView } from './components/PotView/PotView.js';
 import { animatePotCollection } from './components/PotView/PotCollection.js';
 import { NavigationView } from './components/NavigationView/NavigationView.js';
 import { SettlementWatchView } from './components/SettlementWatchView/SettlementWatchView.js';
+import { HandVisibilityView } from './components/HandVisibilityView/HandVisibilityView.js';
 import { TableMenuView } from './components/TableMenuView/TableMenuView.js';
 import { TableToastView } from './components/TableToastView/TableToastView.js';
 import { RoomInfoView } from './components/RoomInfoView/RoomInfoView.js';
@@ -159,6 +162,7 @@ export class TableView {
   private media?: TableMediaView;
   private navigation: ReturnType<NonNullable<TableComponents['navigation']>>;
   private settlementWatch: SettlementWatchView;
+  private handVisibility=new HandVisibilityView(covered=>this.coverHand(covered));
   private resize: ResizeObserver;
   private entryFrame=0;
   private appliedDesk = 0;
@@ -244,6 +248,7 @@ export class TableView {
       }
       const card=(event.target as HTMLElement).closest<HTMLElement>('.mx-seat-mine .mx-card-slot');
       if(card){
+        if(card.closest('.mx-seat-hand-covered'))return;
         const index=Number(card.dataset.cardIndex);
         if(Number.isInteger(index))void options.seating?.showdown?.(index).catch(error=>this.toast.show(error));
         return;
@@ -344,7 +349,7 @@ export class TableView {
         const felt = selectedFelt ?? classicFelt;
         const deskId = currentDeskId();
         skinDesk = solid ? undefined : catalog?.image(deskId);
-        const [url]=await Promise.all([solid?imageReady(felt).then(()=>felt):AppearanceResources.desk(deskId, skinDesk),AppearanceResources.cards(this.settings.tableCardType),appearance.cardBack==='original'?Promise.resolve():imageReady(cardBacks[appearance.cardBack]!)]);
+        const [url]=await Promise.all([solid?imageReady(felt).then(()=>felt):AppearanceResources.desk(deskId, skinDesk),AppearanceResources.cards(this.settings.tableCardType)]);
         if(generation!==this.appearanceGeneration)return;
         if (skinDesk) this.root.dataset.skinDesk = String(deskId);
         else delete this.root.dataset.skinDesk;
@@ -396,7 +401,7 @@ export class TableView {
       this.menu.root,
     );
     this.viewport.append(this.stage);
-    this.frame.append(this.viewport, this.controls.root, this.actionBubbles, this.settlementWatch.root, this.navigation.root, this.soundControl.root);
+    this.frame.append(this.viewport, this.controls.root, this.actionBubbles, this.settlementWatch.root, this.handVisibility.root, this.navigation.root, this.soundControl.root);
     this.root.append(this.deskBackground.root, this.frame, this.menu.overlay, this.toast.root, this.buyInView.root, this.personalSettings.root, this.bringOut.root, this.sound.root);
     if (this.mttReport) this.root.append(this.mttReport.dialog.root);
     if (this.report && this.history) this.root.append(this.report.root, this.history.root);
@@ -446,6 +451,9 @@ export class TableView {
     this.resize.observe(this.viewport);
     this.entryObserver.observe(this.info);
     document.addEventListener('visibilitychange', this.onVisible);
+    window.addEventListener('resize', this.onVisible);
+    window.addEventListener('pageshow', this.onVisible);
+    window.addEventListener('h5:viewport-stable', this.onVisible);
   }
   render(state: TableSnapshot): void {
     if (this.data.info.snapshot === state) return;
@@ -484,6 +492,7 @@ export class TableView {
     this.controls.render(state);
     this.centerOwnRingBet(state);
     this.settlementWatch.render(state);
+    this.coverHand(this.handVisibility.render(state));
     this.menu.render(state);
     this.tableTools?.render(state);
     this.allInTest?.update(state);
@@ -538,6 +547,10 @@ export class TableView {
     bet.style.top = (parseFloat(bet.style.top) + (upper.bottom + lower.top - pill.top - pill.bottom) / (2 * scale)) + 'px';
     bet.style.left = (parseFloat(bet.style.left) + (lower.left + lower.right - pill.left - pill.right) / (2 * scale)) + 'px';
   }
+  private coverHand(covered:boolean):void {
+    const mine=this.data.info.snapshot?.mySeat;
+    for(const [id,seat] of this.seatViews)seat.setHandCovered?.(covered&&id===mine);
+  }
   private placePlayersAndControls(state: TableSnapshot, positionMode: SeatPositionMode): void {
     for (const [id, position] of this.layout.positions(state,this.tableAppearance.publicCardSize/100)){
       const seat=this.seatViews.get(id);
@@ -553,9 +566,27 @@ export class TableView {
     // Layout coordinates override the component's scaled default positions.
     this.applyLayoutStyles(this.controls.root,controls.styles,this.controlStyles);
   }
+  private fitVisibleFrame(box: DOMRect): void {
+    const host = window as Window & { __H5_KEYBOARD_OPEN__?: boolean; __H5_KEYBOARD_CLOSING__?: boolean };
+    // H5 deliberately keeps its screen-height surface. Some iOS Home Screen
+    // windows start below an opaque status bar, so only content must be shorter.
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+      window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches;
+    if (!ios || !standalone) {
+      this.frame.style.maxHeight = '';
+      return;
+    }
+    // Keyboard geometry must not move seats or reset the navigation baseline.
+    if (host.__H5_KEYBOARD_OPEN__ || host.__H5_KEYBOARD_CLOSING__) return;
+    if (window.innerHeight > 0 && box.height > 0)
+      this.frame.style.maxHeight = `${Math.max(0, window.innerHeight - box.top)}px`;
+  }
   private resizeTable(): boolean {
     const box = this.root.getBoundingClientRect();
-    const landscape = this.options.layout === 'auto' && box.width > box.height;
+    this.fitVisibleFrame(box);
+    const landscape = this.options.layout === 'auto' && box.width > this.frame.getBoundingClientRect().height;
     const orientation=landscape?'landscape':'portrait';
     const orientationChanged=this.root.dataset.orientation!==orientation;
     this.root.dataset.orientation=orientation;
@@ -606,12 +637,17 @@ export class TableView {
     this.mtt?.resize(l.width,l.height,l.suggest);
     queueMicrotask(()=>this.mushroomBoom?.mushroom.resize());
     this.toast.setScale(l.unit);
+    // Layout zoom lets WebKit allocate composited surfaces at the displayed size.
+    // A transform-only 1440px stage can retain full design-size, device-scale
+    // backings for overlapping seats and feature layers on iOS.
+    const layoutZoom = supportsStageZoom(this.root.ownerDocument);
     Object.assign(this.stage.style, {
       left: '0px',
       top: '0px',
       width: `${l.width}px`,
       height: `${l.height}px`,
-      transform: `scale(${l.unit})`,
+      zoom: layoutZoom ? String(l.unit) : '',
+      transform: layoutZoom ? 'none' : `scale(${l.unit})`,
     });
     const content=l.content({dual:!!this.data.info.snapshot?.secondCommunity?.length,
       boardSize:this.tableAppearance.publicCardSize/100,jackpotHeight:this.jackpot?.extraHeight??0,textSize:this.tableAppearance.tableTextSize/100});
@@ -647,6 +683,16 @@ export class TableView {
         this.queueEntryButtons();
       }
       this.tableTools?.avoidNicknames(this.root);
+      const handObstacles=[...this.seatViews.values()].flatMap(seat=>seat.sideControlsBounds?.()??[]);
+      handObstacles.push(...(this.board instanceof PublicCardsView?this.board.cardBounds():[]),...this.secondBoard.cardBounds());
+      for(const node of [this.tableTools?.root,this.chat?.support,this.chat?.button,this.menu.root,this.pot.total,this.pot.pool,
+        ...this.controls.root.querySelectorAll('button')]){
+        if(node)handObstacles.push(node.getBoundingClientRect());
+      }
+      const frame=this.frame.getBoundingClientRect();
+      const contentFrame=new DOMRect(frame.left+this.frame.clientLeft,frame.top+this.frame.clientTop,this.frame.clientWidth,this.frame.clientHeight);
+      this.handVisibility.place(contentFrame,this.navigation.root.getBoundingClientRect(),
+        this.settlementWatch.root.getBoundingClientRect(),handObstacles);
       const bounds=this.seatViews.get(state.mySeat||1)?.entryActionsBounds?.();
       const info=this.info.getBoundingClientRect(),stage=this.stage.getBoundingClientRect();
       if(!bounds||!info.height||!this.layout.unit)return;
@@ -729,6 +775,9 @@ export class TableView {
     this.bringOut.destroy();
     this.resize.disconnect();
     document.removeEventListener('visibilitychange', this.onVisible);
+    window.removeEventListener('resize', this.onVisible);
+    window.removeEventListener('pageshow', this.onVisible);
+    window.removeEventListener('h5:viewport-stable', this.onVisible);
     this.bindings.destroy();
     this.allInTest?.destroy();
     this.seatViews.forEach((v) => v.destroy());
@@ -739,6 +788,7 @@ export class TableView {
     this.pot.destroy();
     this.controls.destroy();
     this.settlementWatch.destroy();
+    this.handVisibility.destroy();
     this.navigation.destroy?.();
     this.buyIn.destroy();
     this.buyInView.destroy();

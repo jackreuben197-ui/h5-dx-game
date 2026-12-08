@@ -23,11 +23,13 @@
 4. 显示加载页，等共享 UI 预加载 Promise 完成。
 5. 发 `ClientMessageRooms`（202，包头 roomID/matchID 为 0），以唯一 rpcId 匹配回包，按 rid 找目标房间。
 6. 检查房间未关闭、普通德州现金桌、2–9 人、非加密牌。服务端返回的 room record 才是权威信息，不以列表缓存替代。
-7. 发 `ClientMessageEnterRoom`（1002）：room、空 GPS、observer、mttPartialBringIn=0、wantSeat=WST_BOTH，保持 CC 现有默认语义。收到 status=0 的对应 roomID/matchID 快照才进入 table 状态。
+7. 发 `ClientMessageEnterRoom`（1002）：room、空 GPS、observer、mttPartialBringIn=0、wantSeat=WST_BOTH；收到 status=0 的对应 roomID/matchID 快照才进入 table 状态。进入观战不申请或校验定位，避免授权后定位仍不准确、不可用或超时导致进房立即退回列表。IP 由服务端识别连接来源，入桌和坐下协议不另传 IP；服务端 IP/GPS 拒绝状态及 Error(99) 的实际业务错误沿用共享词库显示。
 8. 原始 RoomRecord 和快照留在 `ProtocolRoomData`；Mapper 转为 UI 模型，Presenter 更新 TableData，组件通过装饰器订阅数据。空座、观战 mySeat=0、弃牌、延迟看牌和当前操作者真实手牌按快照恢复。没有手牌轮数据时清空公共牌与底池。
 9. H5 发 `wsReconnected` 后请求 `ClientMessageSyncEnter`（1025），静态替换全量快照；不重播动画。
 
-普通关闭/失败发生在请求链中时显示错误页；取消进房会中止请求订阅，旧异步任务不能写回新房间。无 rpcId 的同桌请求取消/超时后，保留隔离标记，直到旧回包被丢弃或 H5 确认新连接；不把下一条同 code 回包盲当作新请求成功。
+普通现金桌每次新入座或返桌前检查权威 `RoomInfo.limitGps`，并兼容 `RoomRecord.limitGpsOn`，避免列表字段遗漏而跳过定位。开启限制时获取浏览器高精度当前位置（精度不超过 50 米、位置不超过 5 分钟），通过带 GPS 的 EnterRoom 上传，应用完整快照并再次校验座位、会话后才发送 Seated；当前 Seated 协议没有 GPS 字段。定位失败不发送 Seated，带入弹窗显示提示并保留牌桌；补充筹码和普通重连继续走原协议。31027 显示共享词条“IP相同，无法坐下”，31028 显示“GPS位置相近，无法坐下”；旧 H5 宿主缺词时使用 MX 依赖的共享词库回退，保留宿主已有翻译并同步语言。
+
+进房被服务端拒绝等失败会先通过 H5 toast 显示具体原因，再返回来源列表；定位失败只阻止坐下，不触发离桌或退回列表。取消进房会中止请求订阅，旧异步任务不能写回新房间或弹出旧错误。无 rpcId 的同桌请求取消/超时后，保留隔离标记，直到旧回包被丢弃或 H5 确认新连接；不把下一条同 code 回包盲当作新请求成功。
 
 服务端入站包按 H5 当前转发格式读取：无前 4 字节长度，55 字节包头（code 后为 `BQMN`）；出站含长度，59 字节包头，big endian，protobuf version 2。TypedArray 的 byteOffset/byteLength 被保留。64 位 roomID/matchID 超出 JS 安全整数范围会明确报错，不截断成另一个 ID。
 
@@ -86,7 +88,7 @@ mountMxGame(hostDiv, {
 
 ## 外壳与配置边界
 
-`deps/h5-game` 是外部系统，原样使用，不修改源码或 `.env`。`release:web-mobile` 可在临时副本中组合外壳与 MX 为静态发布目录，不改外壳源码；生成的入口在独立 DIV 上调用 `mountMxGame`，双工消息全走 bridge。
+H5 在同级独立 `../h5-game` 仓库维护，开发和发布也可通过 `MX_H5_ROOT` 指定其他工作区。DX 保留历史目录 `deps/h5-game`。开发与发布默认读取同级独立仓库。H5 需求只在其独立仓库提交，MX 适配不修改外壳源码或 `.env`。`release:web-mobile` 在临时副本中组合外壳与 MX 为静态发布目录；生成的入口在独立 DIV 上调用 `mountMxGame`，双工消息全走 bridge。
 
 只有 HTTP 在 MX 内直连。地址和超时放在 `src/config/HttpConfig.ts`，`HttpClient` 默认读取该配置，凭据仍来自外壳同步的登录上下文。WS 不配置地址、不创建连接，发包使用 `wsSend`，回包监听 `wsMessage`，重连恢复监听 `wsReconnected`。
 

@@ -3,11 +3,10 @@
   "files": {
     "classic-felt.webp": "assets/resources/dynamic/table/classic-felt.webp"
   },
-  "figmaCardBacks": {
-    "file": "T8R5QTx2OHl8zCqxoW8FkO",
-    "page": "748:22462",
-    "frame": "公共牌牌背素材 / 100% · 六款",
-    "format": "SVG",
-    "export": "Figma Desktop native Export; original vectors, transparent background"
+  "cardBacks": {
+    "design": "https://www.figma.com/design/T8R5QTx2OHl8zCqxoW8FkO/Game-Design?node-id=12552-43404",
+    "render": "CardView/layout.css: white rounded rim and plain color inset, without a central icon",
+    "previewAspectRatio": "51 / 72",
+    "palette": "Preserves the existing six card-back colors; previews and table cards share CSS artwork without image assets"
   }
 }

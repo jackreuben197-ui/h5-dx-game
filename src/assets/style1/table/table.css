@@ -266,6 +266,9 @@
 .mx-settlement-watch-price{display:flex;align-items:center;justify-content:center;gap:var(--mx-SettlementWatchView-mx-settlement-watch-price-gap);font-size:var(--mx-watch-cost);line-height:var(--mx-SettlementWatchView-mx-settlement-watch-price-line-height)}
 .mx-settlement-watch-diamond{display:inline-block;width:calc(var(--mx-watch-width) * var(--mx-SettlementWatchView-mx-settlement-watch-diamond-width-ratio))}
 .mx-settlement-watch-button:disabled{opacity:.55}
+.mx-hand-visibility{position:absolute;right:var(--mx-HandVisibilityView-right);bottom:var(--mx-side-watch-bottom,var(--mx-watch-bottom,72px));z-index:var(--mx-HandVisibilityView-z-index)}
+.mx-hand-visibility .mx-settlement-watch-title{white-space:normal;overflow-wrap:anywhere;text-align:center}
+.mx-seat-hand-covered .mx-seat-hand-type{visibility:hidden}
 .mx-table:not([data-orientation=landscape]) .mx-operation[data-mode=raise]{inset:0!important;width:auto;height:auto!important;z-index:15;background:rgb(0 0 0 / .118)}
 .mx-table:not([data-orientation=landscape]) .mx-operation[data-mode=raise] .mx-operation-row,.mx-table:not([data-orientation=landscape]) .mx-operation[data-mode=raise] .mx-operation-quick{position:absolute;inset:auto 15% auto 15%;top:var(--mx-operation-row-y,calc(100% - 110px));width:auto;height:56px;opacity:.882;pointer-events:none}
 .mx-table:not([data-orientation=landscape]) .mx-operation[data-mode=raise] .mx-operation-row button,.mx-table:not([data-orientation=landscape]) .mx-operation[data-mode=raise] .mx-quick-bet{pointer-events:none}

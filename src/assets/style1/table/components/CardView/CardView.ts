@@ -1,7 +1,8 @@
 import config from './config.json';
+import './layout.css';
 import { renderedTableAppearance, tableAppearanceFor } from '../../appearance/TableAppearanceContext.js';
-import { cardBacks } from '../../appearance/TableSkin.js';
 import settings from '../../../../../data/TexasGamePersonalSettings.js';
+import type { TableAppearance } from '../../../../../data/TexasGamePersonalSettings.js';
 import { i18nLabel } from '../../../../../i18n/i18nLabel.js';
 import { i18nMgr } from '../../../../../i18n/i18nMgr.js';
 import type { CardEmphasis } from '../../../../../core/Settlement.js';
@@ -11,6 +12,11 @@ export class CardView {
   readonly root = element('span', 'mx-card');
   constructor(value: number, smallBack = false, tableContext?: HTMLElement) { this.root.style.setProperty('--card-width',`${config.w}px`); this.root.style.setProperty('--card-height',`${config.h}px`); this.root.style.aspectRatio=`${config.w}/${config.h}`; CardView.paint(this.root, value, smallBack, undefined, tableContext); }
   static readonly config=config;
+  /** Settings previews and table cards share the same image-free back artwork. */
+  static paintBack(root: HTMLElement, color: Exclude<TableAppearance['cardBack'], 'original'>): void {
+    root.dataset.cardBack=color;
+    root.style.backgroundImage='none';
+  }
   static emphasize(root: HTMLElement, value: number, emphasis: CardEmphasis | undefined, lift: number): void {
     const selected = emphasis?.popup?.includes(value) ?? false;
     root.classList.toggle('mx-card-dimmed', emphasis?.popup !== undefined && !selected);
@@ -26,11 +32,12 @@ export class CardView {
     type=Number(root.dataset.cardPreview)||preferences.tableCardType;
     root.dataset.smallBack = String(smallBack);
     root.dataset.cardValue = String(value);
+    delete root.dataset.cardBack;
     if (value === 0) {
       const back=renderedTableAppearance(tableContext,preferences).cardBack;
       root.dataset.cardBack = back;
       if(back==='original')SpriteAtlas.paint(root, smallBack ? config.paths.smallBack : config.paths.back);
-      else {root.style.backgroundImage=`url("${cardBacks[back]}")`;root.style.backgroundSize='100% 100%';root.style.backgroundPosition='center';}
+      else CardView.paintBack(root,back);
       i18nLabel.bind(root, () => i18nMgr.Get("MX_CardBack", [], "牌背"), 'aria-label');
       return;
     }

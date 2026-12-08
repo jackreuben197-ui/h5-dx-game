@@ -5,6 +5,9 @@ import { RoomPanelCache } from '../logic/RoomPanelCache.js';
 import type { BuyInWallet } from '../core/Seating.js';
 import { MttRoomLifecycle } from '../logic/MttRoomLifecycle.js';
 import { EnterRoomRequest } from '../net/requests/EnterRoomRequest.js';
+import type { GPS } from '@silenthill/agreement-web';
+import { getRoomLocation } from '../logic/RoomLocation.js';
+import { CPErrorCode } from '../i18n/CPErrorCode.js';
 import { TableSettingNewLabels } from '../logic/TableSettingNewLabels.js';
 import { GameplayTableSettingData } from '../data/GameplayTableSettingData.js';
 import { GuestSitdownFlow, SeatLoginRequired } from '../logic/GuestSitdownFlow.js';
@@ -175,7 +178,12 @@ export class MxRoomHost implements RoomHost {
     void this.runtime.load().catch(() => undefined);
     this.http = new HttpClient(() => this.session.token, options.http);
     this.diamonds=new DiamondModel(async type=>{const result=await this.http.request<{data?:unknown}>('/api/config/diamond/config',{config_type:type});return result?.data??result;});
-    this.client = new ProtocolClient(transport, () => this.session.token, options.timeoutMs);
+    this.client = new ProtocolClient(transport, () => this.session.token, options.timeoutMs, body => {
+      const error = this.pb?.ServerMessageError.deserializeBinary(body).toObject();
+      return new Error(error
+        ? CPErrorCode.ServerErrorDescription(error.status) || error.message || `服务端拒绝房间请求（${error.status}）`
+        : '服务端拒绝房间请求（99）');
+    });
     this.off.push(this.client.subscribe((packet) => this.receive(packet)));
     this.off.push(this.client.onError((error) => this.recover(error)));
     this.off.push(
@@ -221,19 +229,19 @@ export class MxRoomHost implements RoomHost {
       this.records=new RoomRecordsService(this.roomData,c.target,this.session.userRID,this.client,this.pb,this.http,c.signal,this.transport,{global:this.globalConfig,diamonds:this.diamonds,privateUc:this.privateUc},this.session);
     return this.records;
   }
-  private warmRoomPanels(context: RoomContext, refreshProps = false): void {
+  private warmRoomPanels(context: RoomContext, refreshPanels = false): void {
     if (this.current !== context || context.signal.aborted || !context.entered) return;
     void this.getRecords()?.jackpotFeature.preload();
-    void this.getRecords()?.preloadPanels(refreshProps);
+    void this.getRecords()?.preloadPanels(refreshPanels);
     if(!context.target.matchID){
-      if(refreshProps)context.panelFunds?.invalidate();
+      if(refreshPanels)context.panelFunds?.invalidate();
       void this.panelFunds(context).get().catch(()=>{});
     }
     const playerIDs = this.roomData.snapshot?.playersList.filter(player => player.seatId > 0).map(player => player.userRid) ?? [];
     void this.getRecords()?.prefetchPlayers(playerIDs).catch(error => {
       if (!(error instanceof Error && error.name === 'AbortError')) console.warn('[MX player profile] Prefetch failed', error);
     });
-    void this.getEmojis()?.refresh(refreshProps).catch(error => {
+    void this.getEmojis()?.refresh().catch(error => {
       if (!(error instanceof Error && error.name === 'AbortError')) console.warn('[MX props] Prefetch failed', error);
     });
   }
@@ -296,7 +304,7 @@ export class MxRoomHost implements RoomHost {
     const pb = (this.pb = await this.runtime.load());
     signal.throwIfAborted();
     this.router = new TexasMessageHandler(pb);
-    const data = await new EnterRoomProcedure(this.client, pb).run(target, signal);
+    const data = await new EnterRoomProcedure(this.client, pb, () => this.current === context).run(target, signal);
     signal.throwIfAborted();
     if (this.current !== context) throw new DOMException('房间会话已更换', 'AbortError');
     data.restoreSpecialOperations(pb.Def.Round.FLOP, pb.Def.Round.TURN);
@@ -454,20 +462,31 @@ export class MxRoomHost implements RoomHost {
     if (context.syncTask) context.resyncRequested = true;
     else void this.sync().catch((error) => this.report(error));
   }
-  sync(): Promise<void> {
+  sync(location?: GPS.AsObject, signal?: AbortSignal): Promise<void> {
     const context = this.current;
     if (!context?.entered || context.signal.aborted) return Promise.resolve();
-    if (context.syncTask) return context.syncTask;
+    signal?.throwIfAborted();
+    if (context.syncTask) return location ? context.syncTask.then(() => {
+      if (this.current !== context || context.signal.aborted) throw new DOMException('房间会话已更换', 'AbortError');
+      return this.sync(location, signal);
+    }) : context.syncTask;
     context.ready = false;
-    context.boundary = this.pb!.Code.MSG_D_SYNC_ENTER;
+    context.boundary = location ? this.pb!.Code.MSG_D_ENTER_ROOM : this.pb!.Code.MSG_D_SYNC_ENTER;
     context.authoritySeen = false;
     context.packets = [];
     this.disableActions(context);
+    const requestController = new AbortController();
+    const cancelRequest = () => requestController.abort();
+    context.signal.addEventListener('abort', cancelRequest, { once: true });
+    signal?.addEventListener('abort', cancelRequest, { once: true });
     const task = (async () => {
-      const snapshot = await new SyncEnterRequest(this.client, this.pb!).execute(
-        context.target,
-        context.signal,
-      );
+      const requestSignal = requestController.signal;
+      // GPS exists only on EnterRoom in the current protocol. Reconcile its full
+      // snapshot before Seated so the server checks this seat attempt's location.
+      const snapshot = location
+        ? await new EnterRoomRequest(this.client, this.pb!).execute(context.target, requestSignal, location)
+        : await new SyncEnterRequest(this.client, this.pb!).execute(context.target, requestSignal);
+      requestSignal.throwIfAborted();
       if (this.current !== context || context.signal.aborted) return;
       const candidate = new ProtocolRoomData();
       candidate.record = this.roomData.record;
@@ -496,6 +515,8 @@ export class MxRoomHost implements RoomHost {
       }
     })();
     context.syncTask = task.finally(() => {
+      context.signal.removeEventListener('abort', cancelRequest);
+      signal?.removeEventListener('abort', cancelRequest);
       context.syncTask = undefined;
       if (context.resyncRequested && this.current === context && !context.signal.aborted) {
         context.resyncRequested = false;
@@ -666,6 +687,14 @@ export class MxRoomHost implements RoomHost {
           catch(error){this.report(new Error('补充筹码已成功，自动充值设置失败：'+(error instanceof Error?error.message:String(error))));}
         }
       } else {
+        if (target.matchID === 0 && (this.roomData.snapshot?.roomInfo?.limitGps || this.roomData.record?.limitGpsOn)) {
+          const location = await getRoomLocation(signal);
+          signal.throwIfAborted();
+          if(this.seatContext(target,q.seat)!==c || c.quote!==q)throw new DOMException('房间会话已更换', 'AbortError');
+          await this.sync(location, signal);
+          signal.throwIfAborted();
+          if(this.seatContext(target,q.seat)!==c || c.quote!==q)throw new DOMException('房间会话已更换', 'AbortError');
+        }
         const data = new SeatedDataBuilder().build(target,this.roomData.snapshot!.roomInfo!,q,selection);
         await new SeatedRequest(this.client,this.pb!).execute(target,data,signal);
       }

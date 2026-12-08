@@ -31,6 +31,7 @@ export class ProtocolClient {
     private transport: HostTransport,
     private token: () => string,
     private timeoutMs = 10000,
+    private decodeError?: (body: Uint8Array) => Error,
   ) {
     this.off = transport.subscribe((message) => {
       if (message.action === 'wsReconnected') {
@@ -161,7 +162,9 @@ export class ProtocolClient {
       });
     }
     if (packet.code === 99) {
-      this.failAll(new Error('服务端拒绝房间请求（99）'));
+      let error = new Error('服务端拒绝房间请求（99）');
+      try { error = this.decodeError?.(packet.body) ?? error; } catch { /* Keep the rejection if the error body is malformed. */ }
+      this.failAll(error);
       return;
     }
     const retiredKey = `${packet.code}:${packet.roomID}:${packet.matchID}:`;

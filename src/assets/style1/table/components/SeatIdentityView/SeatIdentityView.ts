@@ -97,6 +97,10 @@ export class SeatIdentityView {
     this.root.append(this.squid,this.squidMask,this.fallback, this.avatar, this.border, this.countdown.root, this.fold, this.avatarButton, this.action, this.info,this.winPercent,this.handType,this.playStatus,this.autoStatus,this.returnButton);
   }
   getAvatarBounds():DOMRect { return this.fallback.getBoundingClientRect(); }
+  sideControlsBounds():readonly DOMRect[] {
+    return [this.fallback,this.info,this.name,this.win,this.action,this.squid,this.returnButton]
+      .map(node=>node.getBoundingClientRect()).filter(rect=>rect.width>0&&rect.height>0);
+  }
   setActionLayer(layer:HTMLElement|null):void {
     const parent=layer??this.root;
     if(layer)layer.classList.toggle('mx-insurance-buying',this.root.classList.contains('mx-insurance-buying'));

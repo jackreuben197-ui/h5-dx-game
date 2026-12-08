@@ -24,9 +24,10 @@ export class EmojiService implements RoomEmojis {
     constructor(private room: ProtocolRoomData, private target: RoomTarget, private session: HostSessionData, private client: ProtocolClient, private pb: HoldemRuntime, private http: HttpClient, private signal: AbortSignal, readonly config: GlobalConfigStore, private ready: () => boolean) { this.data = room.emoji; }
     seatForUser(userID: number): number | undefined { return this.room.snapshot?.playersList.find(p => p.userRid === userID && p.seatId > 0)?.seatId; }
     canSend(): boolean { return this.ready() && !this.signal.aborted && !!this.room.snapshot?.playersList.some(p => p.userRid === this.session.userRID && p.seatId > 0); }
-    refresh(force = false): Promise<void> {
+    refresh(): Promise<void> {
         if (this.loading) return this.loading;
-        if (this.loaded && !force) return Promise.resolve();
+        // Availability is a room-entry snapshot, including a successful empty list.
+        if (this.loaded) return Promise.resolve();
         return this.loading = this.load().then(() => { this.loaded = true; }).finally(() => { this.loading = undefined; });
     }
     private async load(): Promise<void> {
@@ -62,7 +63,7 @@ export class EmojiService implements RoomEmojis {
         try {
             const task = new BroadcastMsgRequest(this.client, this.pb).execute(this.target, this.signal, this.session, current, config.type);
             // Same inventory consumption as CC; not a second diamond purchase.
-            if (current.propAmount > 0) void this.consume(current.gamePropID).catch(() => undefined);
+            if (current.propAmount > 0) void this.consume(current).catch(() => undefined);
             const result = await task;
             this.signal.throwIfAborted();
             if (result.status !== 0) throw new Error(`${i18nMgr.Get('MX_EmojiSendFailed', [], '表情发送失败')} (${result.status})`);
@@ -84,15 +85,18 @@ export class EmojiService implements RoomEmojis {
         this.data.setPendingThrowProp({type, userID: this.session.userRID, targetUserID: targetUserRID});
         try {
             const task = new BroadcastMsgRequest(this.client, this.pb).executeThrow(this.target, this.signal, this.session, current, type, targetUserRID);
-            if (current && current.propAmount > 0) void this.consume(current.gamePropID).catch(() => undefined);
+            if (current && current.propAmount > 0) void this.consume(current).catch(() => undefined);
             const result = await task;
             this.signal.throwIfAborted();
             if (result.status !== 0) throw new Error(`道具发送失败（${result.status}）`);
         } catch (error) { this.data.cancelPendingThrowProp(); throw error; }
         finally { this.sending = false; }
     }
-    private async consume(gamePropID: number): Promise<void> {
-        await this.http.request('/api/prop/user_prop/used', {prop_id: gamePropID, type: 0, recipient_contact: '', quantity: 1, recipient_name: '', recipient_address: '', prop_bag_id: 0}, {signal: this.signal});
-        await this.refresh(true);
+    private async consume(prop: UserPropData): Promise<void> {
+        await this.http.request('/api/prop/user_prop/used', {prop_id: prop.gamePropID, type: 0, recipient_contact: '', quantity: 1, recipient_name: '', recipient_address: '', prop_bag_id: 0}, {signal: this.signal});
+        this.signal.throwIfAborted();
+        // Only inventory changes in-room; CMS availability applies on the next entry.
+        this.data.propList = this.data.propList.map(item => item.propID === prop.propID && item.propCode === prop.propCode
+            ? {...item, propAmount: Math.max(0, item.propAmount - 1)} : item);
     }
 }

@@ -1,0 +1,19 @@
+/* White rim and a plain colored inset; shared by previews and live table cards. */
+.mx-card[data-card-back]{
+  background-color:#fff;
+  border-radius:var(--mx-CardView-mx-card-back-radius-x) / var(--mx-CardView-mx-card-back-radius-y);
+}
+.mx-card[data-card-back]::before{
+  content:'';position:absolute;
+  inset:var(--mx-CardView-mx-card-back-inset-y) var(--mx-CardView-mx-card-back-inset-x);
+  border-radius:var(--mx-CardView-mx-card-back-inner-radius-x) / var(--mx-CardView-mx-card-back-inner-radius-y);
+  background:var(--mx-card-back-fill);pointer-events:none;
+}
+/* The settlement overlay also needs to shade backs that have no image. */
+.mx-card[data-card-back].mx-card-dimmed::after{background-color:#000}
+.mx-card[data-card-back=red]{--mx-card-back-fill:#A91C37}
+.mx-card[data-card-back=green]{--mx-card-back-fill:#236243}
+.mx-card[data-card-back=blue]{--mx-card-back-fill:#2774A9}
+.mx-card[data-card-back=indigo]{--mx-card-back-fill:#263365}
+.mx-card[data-card-back=black]{--mx-card-back-fill:#25242C}
+.mx-card[data-card-back=gold]{--mx-card-back-fill:#B88C28}

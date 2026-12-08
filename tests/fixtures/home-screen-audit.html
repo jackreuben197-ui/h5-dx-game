@@ -16,6 +16,12 @@
 <body><div id="audit-controls"></div><div id="audit-stage" data-orientation="auto"></div><nav id="audit-switch"></nav>
 <script type="module">
   const nav=document.querySelector('#audit-switch');
+  // Cold-load comparison of WebKit backing sizes using the same real table.
+  if(new URLSearchParams(location.search).get('scaling')==='transform'){
+    const style=document.createElement('style');
+    style.textContent='.mx-stage{zoom:1!important;transform:scale(var(--mx-pc-stage-unit))!important}';
+    document.head.append(style);
+  }
   nav.append(matchMedia('(display-mode: standalone)').matches?'主屏':'Safari');
   for(const [id,name] of Object.entries({original:'初',classic:'经',balanced:'均',oval:'椭'})){
     const a=document.createElement('a'), url=new URL(location.href);

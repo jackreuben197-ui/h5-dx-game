@@ -48,6 +48,7 @@
 .mx-table[data-orientation=landscape] .mx-calltime{left:var(--mx-pc-calltime-x)!important;transform:translate(var(--mx-pc-calltime-translate),-50%)!important}
 .mx-table[data-orientation=landscape] .mx-settlement-watch{width:calc(90.31px * var(--mx-pc-scale));bottom:calc(138px * var(--mx-pc-scale));gap:calc(7.3px * var(--mx-pc-scale))}
 .mx-table[data-orientation=landscape] .mx-settlement-watch-button{width:calc(90.31px * var(--mx-pc-scale));height:calc(65.4px * var(--mx-pc-scale))}
+.mx-table[data-orientation=landscape] .mx-hand-visibility{bottom:calc(138px * var(--mx-pc-scale))}
 
 /* PC changes only the identity region. Its local unit uses the shared 60px
    profile baseline while cards, dealer markers and bets keep their anchors. */

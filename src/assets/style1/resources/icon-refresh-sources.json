@@ -1,0 +1,200 @@
+{
+  "file": "https://www.figma.com/design/T8R5QTx2OHl8zCqxoW8FkO/Game-Design?node-id=12601-45180",
+  "export": "Figma 浏览器原始 PNG 导出与画板 SVG 内嵌的原始 PNG；不使用截图作为界面素材。",
+  "sizing": "保留原 PNG 画布及透明留白，将新图形等比放入旧图形的可见区域；不改组件尺寸、位置、文字或点击范围。",
+  "media": "底栏复用新版 effect / voice / camera 资源，透明度区分开关；保留座位麦克风的原始资源与行为。",
+  "assets": [
+    {
+      "path": "h5-mx-game/src/assets/style1/resources/raw/table-menu/menu.png",
+      "layer": "顶部导航 / 菜单",
+      "nodeId": "12601:45187",
+      "canvas": {
+        "width": 113,
+        "height": 107
+      },
+      "adjustment": "去除导出图混入的紫色桌布，恢复灰色玻璃底的真实半透明 alpha，保留四宫格前景。"
+    },
+    {
+      "path": "h5-mx-game/src/assets/style1/resources/raw/chat/support.png",
+      "layer": "客服 / 耳麦",
+      "sourceSha1": "7767c1a3b16a95f2c73bd6e26a328314aa97cdb3",
+      "canvas": {
+        "width": 69,
+        "height": 73
+      },
+      "region": {
+        "left": 7,
+        "top": 7,
+        "width": 55,
+        "height": 58
+      },
+      "adjustment": "客服图形在原 69×73 画布内居中缩小约 20%，保留按钮几何。"
+    },
+    {
+      "path": "h5-mx-game/src/assets/style1/resources/raw/table-tools/plus.png",
+      "layer": "加筹码 / 圆形加号",
+      "sourceSha1": "49cad5f3c8a8a44881c5acc6084a42cbb06e464d",
+      "canvas": {
+        "width": 42,
+        "height": 42
+      },
+      "region": {
+        "left": 0,
+        "top": 0,
+        "width": 42,
+        "height": 42
+      }
+    },
+    {
+      "path": "h5-mx-game/src/assets/style1/resources/raw/table-tools/chip.png",
+      "layer": "加筹码 / ChatGPT Image Mar 18, 2026, 05_05_30 PM (1) 1",
+      "sourceSha1": "9877ec2c403a1727ddea3af7ada9f621040590c6",
+      "canvas": {
+        "width": 71,
+        "height": 71
+      },
+      "region": {
+        "left": 3,
+        "top": 4,
+        "width": 65,
+        "height": 63
+      }
+    },
+    {
+      "path": "h5-mx-game/src/assets/style1/resources/raw/ui/chip.png",
+      "layer": "本轮下注 / 金色筹码",
+      "sourceSha1": "6073f5000b3708ca553b2919d723e25eb281d243",
+      "canvas": {
+        "width": 77,
+        "height": 77
+      },
+      "region": {
+        "left": 4,
+        "top": 7,
+        "width": 56,
+        "height": 57
+      }
+    },
+    {
+      "path": "h5-game/src/assets/icons/icon_chips.png",
+      "layer": "加筹码 / 金色黑桃筹码",
+      "sourceSha1": "9877ec2c403a1727ddea3af7ada9f621040590c6",
+      "canvas": {
+        "width": 53,
+        "height": 53
+      },
+      "region": {
+        "left": 2,
+        "top": 3,
+        "width": 49,
+        "height": 47
+      }
+    },
+    {
+      "path": "h5-mx-game/src/assets/style1/resources/raw/ui/report.png",
+      "layer": "底部功能栏 / material-symbols:rewarded-ads-rounded",
+      "sourceSha1": "9131bab80a8937b78ef0429d708cbba04b31c6ec",
+      "canvas": {
+        "width": 77,
+        "height": 77
+      },
+      "region": {
+        "left": 9,
+        "top": 9,
+        "width": 58,
+        "height": 58
+      }
+    },
+    {
+      "path": "h5-mx-game/src/assets/style1/resources/raw/ui/replay.png",
+      "layer": "底部功能栏 / streamline-plump:star-medal-solid",
+      "sourceSha1": "cde930aece94f4b3839c8d2aa547ec41829cf674",
+      "canvas": {
+        "width": 75,
+        "height": 75
+      },
+      "region": {
+        "left": 11,
+        "top": 6,
+        "width": 54,
+        "height": 60
+      }
+    },
+    {
+      "path": "h5-mx-game/src/assets/style1/resources/raw/ui/emoji.png",
+      "layer": "底部功能栏 / fluent:emoji-add-16-filled",
+      "sourceSha1": "25538718de67257cfa9f217377fd5b3d39b33066",
+      "canvas": {
+        "width": 75,
+        "height": 75
+      },
+      "region": {
+        "left": 4,
+        "top": 4,
+        "width": 66,
+        "height": 66
+      }
+    },
+    {
+      "path": "h5-mx-game/src/assets/style1/resources/raw/ui/effect.png",
+      "layer": "底部功能栏 / fluent-emoji-high-contrast:star-struck",
+      "sourceSha1": "61aa13b0560128087df7de39e608ec2b78e35602",
+      "canvas": {
+        "width": 75,
+        "height": 75
+      },
+      "region": {
+        "left": 6,
+        "top": 6,
+        "width": 62,
+        "height": 64
+      }
+    },
+    {
+      "path": "h5-mx-game/src/assets/style1/resources/raw/ui/voice.png",
+      "layer": "底部功能栏 / Iconly/Bold/Voice 2",
+      "sourceSha1": "ee02a8ef1d3f774157d918b17b92d7ea3fda2dd1",
+      "canvas": {
+        "width": 75,
+        "height": 76
+      },
+      "region": {
+        "left": 10,
+        "top": 6,
+        "width": 54,
+        "height": 63
+      }
+    },
+    {
+      "path": "h5-mx-game/src/assets/style1/resources/raw/ui/camera.png",
+      "layer": "底部功能栏 / solar:camera-bold",
+      "sourceSha1": "b997868ed70ae0128aaf7e78fd690e81f2c780ce",
+      "canvas": {
+        "width": 75,
+        "height": 75
+      },
+      "region": {
+        "left": 6,
+        "top": 6,
+        "width": 63,
+        "height": 64
+      }
+    },
+    {
+      "path": "h5-mx-game/src/assets/style1/resources/raw/ui/chat.png",
+      "layer": "Frame 1171281453 / Frame 1171281425",
+      "canvas": {
+        "width": 130,
+        "height": 180
+      },
+      "iconRegion": {
+        "left": 14,
+        "top": 13,
+        "width": 111,
+        "height": 103
+      },
+      "labelPlate": "保留原图 y=120..179 的底板形状，底板改为 40% 不透明度；文案继续由现有多语言节点显示。",
+      "adjustment": "气泡内部使用 40% 不透明度的中性玻璃底，文字底板同为半透明，保留描边、圆点和通知标记。"
+    }
+  ]
+}

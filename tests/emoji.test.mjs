@@ -7,10 +7,11 @@ import MagicEmojiConfig from '../.test-build/logic/MagicEmojiConfig.js';
 import {TexasGameRoomDataEmoji} from '../.test-build/data/TexasGameRoomDataEmoji.js';
 const tick=()=>new Promise(r=>setImmediate(r));
 const prop=(overrides={})=>({prop_id:1,prop_type:1,price_id:1,prop_code:'smoke',raw_price:9,pay_price:3,start_time:0,end_time:9999999999,subscription_name:'',prop_amount:0,game_prop_id:0,prop_type_category:1,prop_type_category_name:'分类',prop_type_category_icon:'https://test.invalid/icon.png',...overrides});
-async function setup(t, props=[prop()]) {
+async function setup(t, props=[prop()], useProp=()=>Response.json({code:0,data:{}})) {
  const transport=new FakeTransport(),session=new AbortController(),sent=[],http=[];
  const host=new MxRoomHost(transport,{runtime:pb,timeoutMs:500,http:{baseUrl:'https://test.invalid/api',fetch:async(url,options)=>{
   http.push({url:String(url),body:JSON.parse(options.body)});
+  if(String(url).endsWith('/user_prop/used'))return useProp();
   return Response.json({code:0,data:String(url).endsWith('/misc/combine')?{get_chat_shop_prop_list_resp:{list:props}}:{}});
  }}});
  t.after(()=>{session.abort();host.destroy()});
@@ -20,6 +21,7 @@ async function setup(t, props=[prop()]) {
   const p=outbound(payload.data);sent.push(p);
   if(p.code===pb.Code.MSG_R_ROOMS){const res=new pb.ServerMessageRooms();res.setRpcId(pb.ClientMessageRooms.deserializeBinary(p.body).getRpcId());res.setRoomsList([record()]);transport.frame(p.code,0,0,res)}
   if(p.code===pb.Code.MSG_D_ENTER_ROOM)transport.frame(p.code,1001,0,snapshot());
+  if(p.code===pb.Code.MSG_D_SYNC_ENTER)transport.frame(p.code,1001,0,snapshot(true));
  };
  const updates=[];await host.enter({roomID:1001,matchID:0,roomType:0},session.signal,u=>updates.push(u));
  const service=host.getEmojis();await service.refresh();
@@ -107,4 +109,67 @@ test('throw prop keeps CC eligibility, target and 1019/1121 deduplication',async
  msg.setExtra(new TextEncoder().encode(JSON.stringify({code:1000,data:JSON.stringify({user_id:105,target_user_id:104,type:600})})));
  c.transport.frame(pb.Code.MSG_S_GET_MSG,1001,0,msg);await tick();assert.deepEqual(events[1],{type:600,userID:105,targetUserID:104});
  assert.equal(c.http.filter(x=>x.url.endsWith('/user_prop/used')).length,1);
+});
+test('CMS prop availability stays cached through panels, seating and resync until the next room entry',async t=>{
+ const tomato=prop({prop_id:7,prop_type:4,prop_code:'tomato_Button'});
+ const flower=prop({prop_id:8,prop_type:4,prop_code:'flower_Button'});
+ const available=[tomato],c=await setup(t,available);
+ const calls=()=>c.http.filter(call=>call.body.api_list?.includes(62)).length;
+ assert.equal(calls(),1,'entry prefetch loads props before any panel opens');
+ available.splice(0,available.length,flower);
+ await Promise.all([c.service.refresh(),c.service.refresh()]);
+ const seated=new pb.ServerMessageSeated();seated.setRecvSeatId(4);seated.setChips(1000);
+ c.transport.frame(pb.Code.MSG_D_SEATED,1001,0,seated);await tick();
+ await c.host.sync();await c.service.refresh();
+ assert.deepEqual(c.service.data.propList.map(item=>item.propCode),['tomato_Button']);
+ assert.equal(calls(),1,'CMS changes do not apply while the room remains open');
+ let session=c.session;
+ const reenter=async()=>{
+  session.abort();session=new AbortController();const nextSession=session;t.after(()=>nextSession.abort());
+  await c.host.enter({roomID:1001,matchID:0,roomType:0},session.signal,()=>{});
+  const service=c.host.getEmojis();await service.refresh();return service;
+ };
+ let service=await reenter();
+ assert.deepEqual(service.data.propList.map(item=>item.propCode),['flower_Button']);
+ assert.equal(calls(),2,'reentering the same room gets the latest CMS list');
+ available.splice(0);await service.refresh();
+ assert.equal(service.data.propList.length,1);
+ service=await reenter();assert.deepEqual(service.data.propList,[]);assert.equal(calls(),3);
+ available.push(tomato);await service.refresh();await service.refresh();
+ assert.deepEqual(service.data.propList,[],'a successful empty list is also cached');assert.equal(calls(),3);
+ service=await reenter();
+ assert.deepEqual(service.data.propList.map(item=>item.propCode),['tomato_Button']);assert.equal(calls(),4);
+});
+test('owned throw prop updates inventory locally without applying CMS changes or refetching the list',async t=>{
+ const available=[prop({prop_id:7,prop_type:4,prop_code:'tomato_Button',prop_amount:2,game_prop_id:88})];
+ const c=await setup(t,available),events=[];
+ c.service.data.on(TexasGameRoomDataEmoji.PROP_LIST_CHANGE,list=>events.push(list));
+ available.splice(0);
+ for(const amount of [1,0]){
+  const pending=c.service.throwProp(105,c.service.data.propList[0],600);await tick();reply(c);await pending;await tick();
+  assert.equal(c.service.data.propList.length,1,'CMS-hidden props stay visible in the current room');
+  assert.equal(c.service.data.propList[0].propAmount,amount);
+ }
+ assert.equal(events.length,2,'inventory changes notify the room-local panel');
+ assert.equal(c.http.filter(call=>call.body.api_list?.includes(62)).length,1);
+ const pending=c.service.throwProp(105,c.service.data.propList[0],600);await tick();reply(c);await pending;
+ const sends=c.sent.filter(p=>p.code===pb.Code.MSG_D_BROADCAST_MSG).map(p=>pb.ClientMessageBroadcastMsg.deserializeBinary(p.body).getConsume());
+ assert.deepEqual(sends,[pb.Def.ConsumeType.CT_NONE,pb.Def.ConsumeType.CT_NONE,1]);
+ assert.equal(c.http.filter(call=>call.url.endsWith('/user_prop/used')).length,2);
+});
+test('failed inventory consumption keeps the cached quantity and never reloads availability',async t=>{
+ const c=await setup(t,[prop({prop_amount:1,game_prop_id:88})],()=>Response.json({code:17,message:'failed'}));
+ const pending=c.service.send(c.service.data.propList[0]);await tick();reply(c);await pending;await tick();
+ assert.equal(c.service.data.propList[0].propAmount,1);
+ assert.equal(c.http.filter(call=>call.body.api_list?.includes(62)).length,1);
+});
+test('late inventory consumption cannot update props after leaving the room',async t=>{
+ let finish;
+ const c=await setup(t,[prop({prop_amount:1,game_prop_id:88})],()=>new Promise(resolve=>{finish=resolve}));
+ let changes=0;c.service.data.on(TexasGameRoomDataEmoji.PROP_LIST_CHANGE,()=>changes++);
+ const pending=c.service.send(c.service.data.propList[0]);await tick();reply(c);await pending;
+ c.session.abort();const afterLeave=changes;
+ finish(Response.json({code:0,data:{}}));await tick();
+ assert.deepEqual(c.service.data.propList,[]);assert.equal(changes,afterLeave);
+ assert.equal(c.http.filter(call=>call.body.api_list?.includes(62)).length,1);
 });

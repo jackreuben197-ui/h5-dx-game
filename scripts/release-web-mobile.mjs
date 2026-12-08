@@ -7,15 +7,13 @@ import { createHash } from 'node:crypto';
 import { releaseSource } from './release-source.mjs';
 import { runtimeHttpSetup } from './h5-http-options.mjs';
 import { prepareReleaseI18n } from './release-i18n.mjs';
+import { resolveH5Workspace } from './h5-workspace.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const run = (file, args, cwd = root) => execFileSync(file, args, { cwd, stdio: 'inherit', env: process.env });
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const exists = async path => { try { await access(path); return true; } catch { return false; } };
-const explicit = process.env.MX_H5_ROOT;
-const candidates = explicit ? [resolve(explicit)] : [resolve(root, 'deps/h5-game')];
-const shell = (await Promise.all(candidates.map(async path => await exists(join(path, 'node_modules/vite/dist/node/index.js')) ? path : null))).find(Boolean);
-if (!shell) throw new Error('未找到已安装依赖的 H5。请设置 MX_H5_ROOT 指向原 H5 项目，并按其锁文件安装依赖。');
+const shell = resolveH5Workspace(root);
 const mode = process.env.MX_RELEASE_MODE || 'production';
 if (['development', 'h5'].includes(mode)) throw new Error('release:web-mobile 不允许依赖开发代理的 development/h5 模式。');
 const workspace = await realpath(await mkdtemp(join(tmpdir(), 'mx-web-mobile-')));

@@ -227,11 +227,12 @@ export class LayoutOriginal implements TableLayout {
       };
       for(const [count,points] of Object.entries(quickPoints))for(const [index,[x,y]] of points.entries()){
         originalStyles[`--mx-quick-${count}-${index}-x`]=`${x*quickScale}px`;
-        const designY=y*quickScale+quickLift;
-        // On wide portrait screens the central raise button scales with width before the seat does.
-        originalStyles[`--mx-quick-${count}-${index}-y`]=x===0
-          ? `max(${designY}px, calc(var(--mx-op-upper-y) + var(--mx-op-button-height) / 2 + var(--mx-op-quick-height) / 2 + 2px))`
-          : `${designY}px`;
+        // Wide portrait and short split windows shrink seats independently of
+        // the main buttons. Keep central quick bets above the raise hit area.
+        const halfWidths=(137*scale+144*quickScale)/2;
+        const clearRaise=Math.abs(x*quickScale)<halfWidths
+          ? 200*scale+(137*scale+143*quickScale)/2+4 : 0;
+        originalStyles[`--mx-quick-${count}-${index}-y`]=`${Math.max(y*quickScale+quickLift,clearRaise)}px`;
       }
     }
     return {scale,styles:{

@@ -85,7 +85,13 @@ export class RoomRecordsService implements RoomRecords {
             this.safetyUpdated=now;
         }).finally(()=>{this.safetyTask=undefined;});
     }
-    safetyGuard():void{const tribeId=this.data.record?.tribeId??0;if(tribeId>0&&!this.signal.aborted)this.transport.send('showPanel',{panelType:'safetyGuard',props:{tribeId}});}
+    safetyGuard():void{
+        const tribeId=this.data.record?.tribeId??0;
+        if(tribeId<=0||this.signal.aborted)return;
+        const canReport=!!this.data.snapshot?.playersList.some(player=>player.userRid===this.userRID&&player.seatId>0);
+        // Open immediately; the H5 report tab loads eligible opponents from the candidates API.
+        this.transport.send('showPanel',{panelType:'safetyGuard',props:{tribeId,roomId:this.target.roomID,selfRandomId:this.userRID,canReport}});
+    }
     async supportChat():Promise<void>{
         let clubId=this.data.record?.clubId??0;
         if(this.data.record?.goldType===1){

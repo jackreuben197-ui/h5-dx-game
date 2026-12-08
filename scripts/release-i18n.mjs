@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 
 async function officialKeys(directory, keys = new Set()) {
@@ -19,7 +19,9 @@ async function officialKeys(directory, keys = new Set()) {
 export async function prepareReleaseI18n(shell, stage) {
   const local = resolve(shell, '../h5-cc-i18n/dist/h5-cc-i18n.min.js');
   const installed = join(shell, 'node_modules/@silenthill/h5-cc-i18n/dist/h5-cc-i18n.min.js');
-  const source = existsSync(local) ? local : installed;
+  const workspace = basename(dirname(shell)) === 'deps'
+    ? resolve(shell, '../../../h5-cc-i18n/dist/h5-cc-i18n.min.js') : '';
+  const source = [local, workspace, installed].find(file => file && existsSync(file)) || installed;
   if (!existsSync(source)) throw new Error(`缺少共享语言包，请构建同级 h5-cc-i18n 或安装 H5 依赖：${source}`);
   const content = await readFile(source, 'utf8');
   const context = {};

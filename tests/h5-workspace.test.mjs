@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { resolveH5Workspace } from '../scripts/h5-workspace.mjs';
+
+function fixture(t) {
+  const workspace = mkdtempSync(join(tmpdir(), 'mx-h5-workspace-'));
+  t.after(() => rmSync(workspace, { recursive: true, force: true }));
+  const mx = join(workspace, 'h5-mx-game');
+  mkdirSync(mx);
+  const install = (shell) => {
+    const vite = join(shell, 'node_modules/vite/dist/node/index.js');
+    mkdirSync(dirname(vite), { recursive: true });
+    writeFileSync(vite, '');
+    return shell;
+  };
+  return { workspace, mx, install };
+}
+
+test('dev and release default to the same independent sibling H5 even when an old copy exists', t => {
+  const { workspace, mx, install } = fixture(t);
+  const sibling = install(join(workspace, 'h5-game'));
+  install(join(mx, 'deps/h5-game'));
+  assert.equal(resolveH5Workspace(mx, ''), sibling);
+});
+
+test('an old embedded H5 cannot silently replace a missing independent checkout', t => {
+  const { mx, install } = fixture(t);
+  install(join(mx, 'deps/h5-game'));
+  assert.throws(() => resolveH5Workspace(mx, ''), /H5 依赖未安装.*h5-game/);
+});
+
+test('MX_H5_ROOT can select another installed H5 with absolute or MX-relative paths', t => {
+  const { workspace, mx, install } = fixture(t);
+  const explicit = install(join(workspace, 'custom-h5'));
+  install(join(workspace, 'h5-game'));
+  assert.equal(resolveH5Workspace(mx, explicit), explicit);
+  assert.equal(resolveH5Workspace(mx, '../custom-h5'), explicit);
+});
+
+test('a missing explicit workspace fails instead of falling back to a different H5', t => {
+  const { workspace, mx, install } = fixture(t);
+  install(join(workspace, 'h5-game'));
+  assert.throws(() => resolveH5Workspace(mx, '../missing-h5'), /missing-h5/);
+});

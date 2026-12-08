@@ -1,7 +1,8 @@
 import type { ServerMessageSeated } from '@silenthill/agreement-web';
 import { MessageContext } from '../MessageContext.js';
+import { CPErrorCode } from '../../../i18n/CPErrorCode.js';
 export function Seated(body: ServerMessageSeated.AsObject, context: MessageContext): boolean {
-  if (body.status !== 0) throw new Error(`坐下失败（${body.status}）`);
+  if (body.status !== 0) throw new Error(CPErrorCode.ServerErrorDescription(body.status) || `坐下失败（${body.status}）`);
   const mine = context.state.myInfo ?? new context.pb.MyGameInfo().toObject();
   mine.seatId = body.recvSeatId;
   mine.chip = body.chips;

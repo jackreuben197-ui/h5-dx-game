@@ -190,7 +190,7 @@ export class TexasGamePersonalSettings extends EventSource {
         const limitedDesk = typeof p.limitedDeskId === 'number' && Number.isSafeInteger(p.limitedDeskId) && p.limitedDeskId >= 0
             ? {limitedDeskId: p.limitedDeskId} : {};
         const originalLayoutCardBack = p.originalLayoutCardBack === 'original' || TABLE_CARD_BACKS.includes(p.originalLayoutCardBack as 'red') ? p.originalLayoutCardBack : undefined;
-        return {...limitedDesk,originalLayoutCardBack,chipStyle:p.chipStyle==='classic'?'classic':'professional',layout,style:p.style==='solid'?'solid':'legacy',feltColor:known ? color : this.initialFelt,cardBack:p.cardBack==='original'||TABLE_CARD_BACKS.includes(p.cardBack as 'red')?p.cardBack!:'original',publicCardSize:size(p.publicCardSize),tableTextSize:size(p.tableTextSize),betButtonSize:size(p.betButtonSize)};
+        return {...limitedDesk,...(originalLayoutCardBack ? {originalLayoutCardBack} : {}),chipStyle:p.chipStyle==='classic'?'classic':'professional',layout,style:p.style==='solid'?'solid':'legacy',feltColor:known ? color : this.initialFelt,cardBack:p.cardBack==='original'||TABLE_CARD_BACKS.includes(p.cardBack as 'red')?p.cardBack!:'original',publicCardSize:size(p.publicCardSize),tableTextSize:size(p.tableTextSize),betButtonSize:size(p.betButtonSize)};
     }
     public static readonly SLIDER_SUBMIT_CHANGE = 'SLIDER_SUBMIT_CHANGE';
     @observable(TexasGamePersonalSettings.SLIDER_SUBMIT_CHANGE)

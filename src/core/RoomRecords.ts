@@ -28,7 +28,7 @@ export interface RoomRecords {
     sendChat?(text:string,danmu:boolean):Promise<void>;
     chatQuickMessages?():Promise<unknown>;
     diamondPurchase?: import('./DiamondPurchase.js').DiamondPurchase;
-    safetyGuard?():void;
+    safetyGuard?():void | Promise<void>;
     supportChat?():Promise<void>;
     playerStats(userRID: number): Promise<Record<string, number> | null>;
     playerProfile(userRID: number): Promise<PlayerProfile | null>;

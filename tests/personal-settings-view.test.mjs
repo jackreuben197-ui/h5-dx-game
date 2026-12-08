@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-import { TexasGamePersonalSettings, TABLE_FELT_COLORS } from '../.test-build/data/TexasGamePersonalSettings.js';
+import { TexasGamePersonalSettings, TABLE_FELT_COLORS, TABLE_CARD_BACKS } from '../.test-build/data/TexasGamePersonalSettings.js';
 
 // Exercise the real event-driven view and settings with deferred asset loading.
 const mocks={
@@ -17,23 +17,38 @@ const mocks={
   export function element(...args){return new Node(...args)}`,
   box:'export const componentBox=node=>node;',
   previews:`import {element} from 'qa:dom'; export class LayoutPreview{root=element('img','mx-layout-preview')} export class DeskPreview{root=element('img','mx-settings-desk-thumb')}`,
-  skin:'export const cardBacks={red:"red.svg",green:"green.svg",blue:"blue.svg",indigo:"indigo.svg",black:"black.svg",gold:"gold.svg"};',
   sprites:'export const SpriteAtlas={paint(){}};',
-  cards:'export const CardView={paint(){}};',
   resources:'export const AppearanceResources={desk:async()=>{},cards:async()=>{}};',
   i18n:'export const i18nMgr={language:"zh_CN",Get:key=>key};',
   labels:'export const i18nLabel={bind(){}};',
 };
-const aliases={ComponentBox:'box',dom:'dom',LayoutPreview:'previews',DeskPreview:'previews',TableSkin:'skin',SpriteAtlas:'sprites',CardView:'cards',AppearanceResources:'resources',i18nMgr:'i18n',i18nLabel:'labels'};
-const built=await build({stdin:{contents:`export {PersonalSettingsView} from './src/assets/style1/table/components/PersonalSettingsView/PersonalSettingsView.ts';export {AppearanceResources} from 'qa:resources';`,resolveDir:process.cwd()},bundle:true,write:false,format:'esm',plugins:[{name:'settings-assets',setup(b){
+const aliases={ComponentBox:'box',dom:'dom',LayoutPreview:'previews',DeskPreview:'previews',SpriteAtlas:'sprites',AppearanceResources:'resources',i18nMgr:'i18n',i18nLabel:'labels'};
+const built=await build({stdin:{contents:`export {PersonalSettingsView} from './src/assets/style1/table/components/PersonalSettingsView/PersonalSettingsView.ts';export {AppearanceResources} from 'qa:resources';`,resolveDir:process.cwd()},bundle:true,write:false,format:'esm',loader:{'.css':'empty'},plugins:[{name:'settings-assets',setup(b){
   b.onResolve({filter:/TexasGamePersonalSettings\.js$/},()=>({path:new URL('../.test-build/data/TexasGamePersonalSettings.js',import.meta.url).href,external:true}));
-  b.onResolve({filter:/^qa:|(?:ComponentBox|dom|LayoutPreview|DeskPreview|TableSkin|SpriteAtlas|CardView|AppearanceResources|i18nMgr|i18nLabel)\.js$/},args=>({path:args.path.startsWith('qa:')?args.path.slice(3):aliases[args.path.split('/').at(-1).replace('.js','')],namespace:'settings-test'}));
+  b.onResolve({filter:/^qa:|(?:ComponentBox|dom|LayoutPreview|DeskPreview|SpriteAtlas|AppearanceResources|i18nMgr|i18nLabel)\.js$/},args=>({path:args.path.startsWith('qa:')?args.path.slice(3):aliases[args.path.split('/').at(-1).replace('.js','')],namespace:'settings-test'}));
   b.onLoad({filter:/.*/,namespace:'settings-test'},args=>({contents:mocks[args.path]}));
 }}]});
 const {PersonalSettingsView,AppearanceResources}=await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64'));
 const next=()=>new Promise(resolve=>setImmediate(resolve));
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no});return{promise,resolve,reject}};
 const find=(view,cls)=>view.root.querySelector('.'+cls);
+
+test('each plain card-back choice updates selection while retaining the rest of the table appearance',()=>{
+  const settings=new TexasGamePersonalSettings('settings-plain-backs');
+  settings.updateAppearance({layout:'balanced',feltColor:'#3296d2',publicCardSize:110,tableTextSize:90,betButtonSize:105});
+  const initial={...settings.appearance},view=new PersonalSettingsView(settings),options=find(view,'mx-settings-backs');
+  for(const color of TABLE_CARD_BACKS){
+    const option=options.children.find(node=>node.getAttribute('aria-label')===color);
+    option.onclick();
+    assert.deepEqual(settings.appearance,{...initial,cardBack:color});
+    assert.equal(option.getAttribute('aria-pressed'),'true');
+    assert.equal(options.children.filter(node=>node.getAttribute('aria-pressed')==='true').length,1);
+    const previews=options.children.map(node=>node.querySelector('.mx-card'));
+    assert.deepEqual(previews.map(node=>node.dataset.cardBack),TABLE_CARD_BACKS);
+    assert.ok(previews.every(node=>node.dataset.cardValue===undefined),'back previews must stay out of live table repaint queries');
+  }
+  view.destroy();
+});
 
 test('table settings show colors with numbered cloths and apply every color in every layout',async()=>{
   AppearanceResources.desk=async()=>{};

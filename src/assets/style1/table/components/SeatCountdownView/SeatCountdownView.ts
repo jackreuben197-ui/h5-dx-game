@@ -25,6 +25,7 @@ export class SeatCountdownView {
   private timer?: SeatCountdown;
   private keep = false;
   private frame = 0;
+  private maskStep = -1;
   constructor(private readonly rounded=false) {
     this.root.classList.toggle('mx-seat-timer-rounded',rounded);
     this.root.hidden = true; i18nLabel.bind(this.root, () => i18nMgr.Get("MX_ActionCountdown", [], "操作倒计时"), 'aria-label');
@@ -71,7 +72,14 @@ export class SeatCountdownView {
     const timeProgress = Math.min(1, remaining / this.timer.totalTime);
     const ballProgress = 1 - timeProgress;
     // CC fill shrinks clockwise from twelve o'clock; original ring texture supplies the glow.
-    this.ring.style.maskImage = `conic-gradient(from 0deg, transparent 0deg ${ballProgress * 360}deg, #000 ${ballProgress * 360}deg 360deg)`;
+    // Bound gradient variants: sub-degree changes are invisible at avatar size but
+    // would otherwise allocate a new CSS mask on every animation frame in WebKit.
+    const step = Math.floor(ballProgress * config.layout.progressSteps);
+    if (step !== this.maskStep) {
+      this.maskStep = step;
+      const angle = step / config.layout.progressSteps * 360;
+      this.ring.style.maskImage = `conic-gradient(from 0deg, transparent 0deg ${angle}deg, #000 ${angle}deg 360deg)`;
+    }
     let target = ballProgress * this.totalLength;
     for (let i = 0; i < this.lengths.length; i++) {
       const length = this.lengths[i]!;
@@ -101,10 +109,11 @@ export class SeatCountdownView {
       }
       this.handle.style.transform=`translate(${dx*distance}px, ${dy*distance}px)`;
     }
-    this.root.dataset.remaining = String(Math.ceil(remaining));
-    if (this.keep) this.keepSeconds.textContent = `${Math.ceil(remaining)}s`;
+    const seconds = String(Math.ceil(remaining));
+    if (this.root.dataset.remaining !== seconds) this.root.dataset.remaining = seconds;
+    if (this.keep && this.keepSeconds.textContent !== `${seconds}s`) this.keepSeconds.textContent = `${seconds}s`;
     this.frame = requestAnimationFrame(this.update);
   };
-  stop(): void { cancelAnimationFrame(this.frame); this.frame = 0; this.timer = undefined; this.root.hidden = true; }
+  stop(): void { cancelAnimationFrame(this.frame); this.frame = 0; this.maskStep = -1; this.timer = undefined; this.root.hidden = true; }
   destroy(): void { this.stop(); this.root.remove(); }
 }

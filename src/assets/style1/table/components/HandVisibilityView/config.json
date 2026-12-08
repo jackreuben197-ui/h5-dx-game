@@ -1,0 +1,12 @@
+{
+  "w": "auto",
+  "h": "auto",
+  "anchor": { "x": 0, "y": 0 },
+  "paths": { "background": "raw/ui/operationExtra.png" },
+  "layout": {
+    "css": { "right": "0", "z-index": "5" },
+    "gap": 6,
+    "lowerBy": 0
+  },
+  "sizing": { "mode": "responsive", "root": ".mx-hand-visibility" }
+}

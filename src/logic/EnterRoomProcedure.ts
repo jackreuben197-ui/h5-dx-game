@@ -12,12 +12,16 @@ export class EnterRoomProcedure {
   constructor(
     private client: ProtocolClient,
     private pb: HoldemRuntime,
+    private isCurrent: () => boolean = () => true,
   ) {}
   async run(target: RoomTarget, signal: AbortSignal): Promise<ProtocolRoomData> {
     if (target.matchID > 0) return this.enterMtt(target, signal);
     const record = await new RoomsRequest(this.client, this.pb).execute(target.roomID, signal);
     signal.throwIfAborted();
+    if (!this.isCurrent()) throw new DOMException('房间会话已更换', 'AbortError');
     new RoomEntryPolicy().check(target, record);
+    // Location gates taking a seat, not entering to observe. A browser location
+    // failure must stay in the table's buy-in flow instead of closing the room.
     const snapshot = await new EnterRoomRequest(this.client, this.pb).execute(target, signal);
     signal.throwIfAborted();
     const data = new ProtocolRoomData();

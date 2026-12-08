@@ -21,7 +21,7 @@ test('new config paths are discovered without a manifest; duplicate paths share 
  const c=scanConfigs(root);assert.equal(c.images.size,1);assert.equal(c.references.length,2);
  const packed=await packImages(c.images,resource,join(resource,'generated'),{width:32,maxHeight:32});
  assert.deepEqual(Object.keys(packed.frames),['new.png']);assert.equal(packed.pages.length,1);
- const f=packed.frames['new.png'];const pixel=await sharp(join(resource,'generated',packed.pages[0].file)).extract({left:f.x,top:f.y,width:1,height:1}).raw().toBuffer();assert.deepEqual([...pixel],[255,18,52,255]);
+ const f=packed.frames['new.png'];const pixel=await sharp(await readFile(join(resource,'generated',packed.pages[0].file))).extract({left:f.x,top:f.y,width:1,height:1}).raw().toBuffer();assert.deepEqual([...pixel],[255,18,52,255]);
  await writeFile(join(root,'Button/config.json'),JSON.stringify({paths:{fold:'missing.png'}}));assert.throws(()=>scanConfigs(root),/Button.*paths.fold/);
  assert.throws(()=>resourcePath(resource,'../escape.png'),/relative path/);
 });

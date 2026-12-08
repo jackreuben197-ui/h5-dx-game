@@ -44,7 +44,7 @@ async function snapshot(page) {
   });
 }
 const outer = [382, 580], inner = [951, 585];
-const sequence = [outer, inner, [669, 867], [669, 902], [594, 368], [382, 618], outer];
+const sequence = [outer, inner, [669, 867], [669, 902], [720, 720], [512, 700], [320, 500], [594, 368], [382, 618], outer];
 try {
   for (const layout of layouts) {
     await size(page, ...outer);

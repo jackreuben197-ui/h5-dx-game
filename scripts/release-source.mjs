@@ -21,7 +21,7 @@ export function releaseSource(directory, mxRoot) {
   if (path && path !== '..' && !path.startsWith('..' + sep) && !isAbsolute(path)) {
     const tracked = git(root, 'ls-files', '--stage', '--', path);
     if (tracked.split('\n').some(line => /^(100644|100755|120000) /.test(line))) return {
-      kind: 'vendored', path, commit: git(root, 'rev-parse', 'HEAD'),
+      kind: 'vendored', path: path.split(sep).join('/'), commit: git(root, 'rev-parse', 'HEAD'),
       dirty: !!git(root, 'status', '--porcelain', '--', path),
     };
   }

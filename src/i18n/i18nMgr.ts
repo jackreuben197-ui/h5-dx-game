@@ -16,8 +16,8 @@ export class i18nMgr {
   }
   static async initLanguage(): Promise<void> {
     if (!this.pending) this.pending = (async () => {
-      // H5 owns its page runtime. Standalone preview loads the same official runtime once.
-      if (!i18n._instance) this.fallback = (await import('@silenthill/h5-cc-i18n/runtime')).default;
+      // Prefer H5 translations, but keep the packaged shared vocabulary for older hosts.
+      this.fallback = (await import('@silenthill/h5-cc-i18n/runtime')).default;
       this.setLanguage(i18n.currentLocale || this.language);
     })();
     return this.pending;
@@ -33,13 +33,15 @@ export class i18nMgr {
     else if (['pt','br'].includes(normalized) || normalized.startsWith('pt-')) { code='pt'; locale=i18n.LANG_PT; }
     else return false;
     this.language = code;
-    (i18n._instance ? i18n : this.fallback)?.setLocale(locale);
+    if (i18n._instance) i18n.setLocale(locale);
+    this.fallback?.setLocale(locale);
     this.refreshAllLabel();
     return true;
   }
   static Get(key: string, params: readonly (string | number)[] = [], fallback = key): string {
     const local = supplement[key]?.[this.language];
-    let value = local ?? (i18n._instance ? i18n : this.fallback)?.get(key, fallback) ?? fallback;
+    const hosted = local === undefined && i18n._instance ? i18n.get(key, '') : '';
+    let value = local ?? (hosted && hosted !== key ? hosted : this.fallback?.get(key, fallback)) ?? fallback;
     value = value.replace(/\\n/g, '\n');
     params.forEach((param, index) => { value = value.split(`{${index}}`).join(String(param)).replace('##', String(param)); });
     return value;

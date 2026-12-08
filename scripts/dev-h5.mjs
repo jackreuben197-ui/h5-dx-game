@@ -3,10 +3,10 @@ import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createServer as createMxServer } from 'vite';
 import { runtimeHttpSetup } from './h5-http-options.mjs';
+import { resolveH5Workspace } from './h5-workspace.mjs';
 
 const mxRoot = fileURLToPath(new URL('..', import.meta.url));
-const siblingH5 = resolve(mxRoot, '../h5-game');
-const h5Root = resolve(mxRoot, process.env.MX_H5_ROOT || (existsSync(resolve(siblingH5,'node_modules/vite/dist/node/index.js')) ? siblingH5 : 'deps/h5-game'));
+const h5Root = resolveH5Workspace(mxRoot);
 const h5Vite = resolve(h5Root, 'node_modules/vite/dist/node/index.js');
 const host = '127.0.0.1';
 const port = Number(process.env.MX_H5_PORT || 5175);
@@ -15,9 +15,6 @@ if (!Number.isInteger(port) || port < 1024 || port > 65535) {
 }
 // 保留双终端流程使用的 MX 源码端口 4179，无论先启动哪套流程。
 const mxPort = port === 4180 ? 4181 : 4180;
-if (!existsSync(h5Vite)) {
-  throw new Error(`H5 依赖未安装：${h5Root}。请在该目录安装依赖，或使用 MX_H5_ROOT 指定已有的 H5 工作区。`);
-}
 
 const h5Origins = [`http://${host}:${port}`, `http://localhost:${port}`];
 const h5Entry = '/src/entry/cocos-h5-entry.ts';
