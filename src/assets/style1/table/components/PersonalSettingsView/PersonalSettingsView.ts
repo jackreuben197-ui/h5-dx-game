@@ -126,10 +126,9 @@ export class PersonalSettingsView {
     }
     options.append(backHeading,backs,deckHeading,decks,sizeHeading,sizes,this.heading('MX_TableStyle'));
     appearance.append(fixed,options);
-    // 这组控件只出现在经典、均衡环形和竞技椭圆，初代仍可切换布局与编号桌布。
     this.appearanceRefresh.push(()=>{
       backHeading.hidden=backs.hidden=!this.settings.supportsLayoutCustomization && !this.settings.usesOriginalCardBackChoice;
-      sizeHeading.hidden=sizes.hidden=!this.settings.supportsLayoutCustomization;
+      sizeHeading.hidden=sizes.hidden=!this.settings.supportsDisplaySizes;
     });
     // 桌布类型和图片共用同一选择序号，切换类型后忽略在途图片的旧选择。
     const colors=element('div','mx-settings-colors');

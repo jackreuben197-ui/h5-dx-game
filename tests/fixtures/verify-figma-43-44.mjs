@@ -11,7 +11,7 @@ try{
   assert.deepEqual(await page.locator('.mx-settings-layouts button').evaluateAll(es=>es.map(e=>e.dataset.layout)),['original','classic','balanced','oval']);
   assert.ok(await page.locator('.mx-layout-preview').evaluateAll(es=>es.every(e=>e.complete&&e.naturalWidth===88&&e.naturalHeight===146)));
   const fixed=await page.locator('.mx-settings-fixed').boundingBox();
-  assert.equal(await page.locator('.mx-settings-sizes').isVisible(),layout!=='original');
+  assert.equal(await page.locator('.mx-settings-sizes').isVisible(),true);
   assert.equal(await page.locator('.mx-settings-backs').isVisible(),layout!=='original');
   if(layout==='original')assert.equal(await page.locator('.mx-settings-desks').evaluate(e=>new Set([...e.children].filter(n=>!n.hidden).map(n=>n.offsetTop)).size),3);
   await page.locator('#audit-stage').screenshot({path:`${out}/settings-${layout}-${width}.png`});

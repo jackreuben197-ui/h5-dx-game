@@ -9,7 +9,7 @@ try{
   const load=async(scene,width=440,height=782)=>{await page.goto('http://127.0.0.1:5173/tests/fixtures/layout-audit.html?'+new URLSearchParams({layout,scene,width,height}));await page.locator('#audit-stage[data-ready=true]').waitFor();};
   const save=async(check)=>{await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect?.getComputedTiming().endTime<=1500).map(a=>a.finished.catch(()=>{}))));await page.locator('#audit-stage').screenshot({path:`${out}/${layout}-${check}.png`});results.push({layout,check,result:'pass'});};
   await load('settings');assert.equal(await page.locator('.mx-settings-professional').count(),0);
-  assert.equal(await page.locator('.mx-settings-decks').isVisible(),true);assert.equal(await page.locator('.mx-settings-sizes').isVisible(),layout!=='original');
+  assert.equal(await page.locator('.mx-settings-decks').isVisible(),true);assert.equal(await page.locator('.mx-settings-sizes').isVisible(),true);
   const fixed=await page.locator('.mx-settings-fixed').boundingBox();await page.locator('.mx-settings-appearance-options').evaluate(e=>e.scrollTop=e.scrollHeight);assert.deepEqual(await page.locator('.mx-settings-fixed').boundingBox(),fixed);
   assert.equal(await page.locator('.mx-settings-desks .mx-settings-desk').count(),15);await save('settings');
   await load('actions');await page.locator('.mx-room-info').click();assert.equal(await page.locator('.mx-room-details').isVisible(),true);assert.ok(await page.locator('.mx-room-details .mx-room-settings').isVisible());await save('room-details');

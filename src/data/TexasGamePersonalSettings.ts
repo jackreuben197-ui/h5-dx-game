@@ -104,6 +104,8 @@ export class TexasGamePersonalSettings extends EventSource {
     @observable(TexasGamePersonalSettings.APPEARANCE_CHANGE)
     appearance: Readonly<TableAppearance> = defaultAppearance();
     get supportsLayoutCustomization(): boolean { return this.appearance.layout !== 'original'; }
+    allowOriginalDisplaySizes = false;
+    get supportsDisplaySizes(): boolean { return this.supportsLayoutCustomization || this.allowOriginalDisplaySizes; }
     originalCardBackPreview?: string;
     get usesOriginalCardBackChoice(): boolean { return !!this.originalCardBackPreview && this.appearance.layout === 'original'; }
     get selectedCardBack(): TableAppearance['cardBack'] {
@@ -111,7 +113,9 @@ export class TexasGamePersonalSettings extends EventSource {
     }
     get tableAppearance(): Readonly<TableAppearance> {
         if (this.supportsLayoutCustomization) return this.appearance;
-        return {...this.appearance, cardBack:this.usesOriginalCardBackChoice ? this.selectedCardBack : 'original', publicCardSize:100, tableTextSize:100, betButtonSize:100};
+        const cardBack = this.usesOriginalCardBackChoice ? this.selectedCardBack : 'original';
+        if (this.supportsDisplaySizes) return {...this.appearance, cardBack};
+        return {...this.appearance, cardBack, publicCardSize:100, tableTextSize:100, betButtonSize:100};
     }
     get tableCardType(): PokerCardType { return this.pokerCardType; }
     get tableSliderSubmit(): 'release' | 'confirm' { return this.supportsLayoutCustomization || this.usesOriginalCardBackChoice ? this.sliderSubmit : 'confirm'; }

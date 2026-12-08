@@ -14,7 +14,7 @@ import { BringOutRules } from '../.test-build/logic/BringOutRules.js';
 import { ShortcutBet } from '../.test-build/logic/ShortcutBet.js';
 import { TexasGamePersonalSettings } from '../.test-build/data/TexasGamePersonalSettings.js';
 const target={roomID:1001,matchID:0,roomType:0};
-test('original keeps fixed sizes but shares card faces and the chosen quick-bet mode',()=>{
+test('skins without original display sizes keep fixed sizes but share card faces and the chosen quick-bet mode',()=>{
   const settings=new TexasGamePersonalSettings('layout-test');
   settings.updateAppearance({layout:'classic',cardBack:'gold',publicCardSize:110,tableTextSize:90,betButtonSize:105});
   settings.setPokerCardTypeToStorage(2);
@@ -36,6 +36,23 @@ test('original keeps fixed sizes but shares card faces and the chosen quick-bet 
     assert.equal(settings.tableShortcuts.length,5);
     assert.equal(settings.tableShortcuts[1].name,'79%');
     assert.deepEqual([settings.tableAppearance.cardBack,settings.tableAppearance.publicCardSize,settings.tableAppearance.tableTextSize,settings.tableAppearance.betButtonSize],['gold',110,90,105]);
+  }
+});
+test('fishbase original uses shared sizes in both directions and keeps its separate card back',()=>{
+  const settings=new TexasGamePersonalSettings('original-display-sizes');
+  settings.allowOriginalDisplaySizes=true;
+  settings.originalCardBackPreview='original.png';
+  const sizes=()=>{const a=settings.tableAppearance;return [a.publicCardSize,a.tableTextSize,a.betButtonSize];};
+  settings.updateAppearance({layout:'classic',cardBack:'gold',publicCardSize:110,tableTextSize:90,betButtonSize:105});
+  settings.updateAppearance({layout:'original',originalLayoutCardBack:'red'});
+  assert.equal(settings.supportsDisplaySizes,true);
+  assert.deepEqual(sizes(),[110,90,105]);
+  assert.equal(settings.tableAppearance.cardBack,'red');
+  settings.updateAppearance({publicCardSize:95,tableTextSize:105,betButtonSize:90});
+  for(const layout of ['balanced','oval','classic']){
+    settings.updateAppearance({layout});
+    assert.deepEqual(sizes(),[95,105,90]);
+    assert.equal(settings.tableAppearance.cardBack,'gold');
   }
 });
 test('all layouts apply numbered and solid cloth choices without losing the selected color',()=>{
