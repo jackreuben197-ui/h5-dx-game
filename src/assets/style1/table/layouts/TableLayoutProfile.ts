@@ -10,6 +10,8 @@ export interface TableLayoutProfile {
   opponentAvatar?: number;
   /** Place the whole bet pill next to the avatar rather than an overhanging atlas sprite. */
   insetSideBets?: boolean;
+  /** Own bet center below the avatar center, in fractions of avatar height. */
+  heroBetDropRatio?: number;
   emptyAvatar?: number;
   spectatorBottomHand?: boolean;
   landscapeAvatar: number;

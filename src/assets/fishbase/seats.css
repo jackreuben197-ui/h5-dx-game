@@ -1,3 +1,7 @@
+.mx-game[data-skin-family="fishbase"] .mx-stack > .mx-seat-info-text {
+  display: block;
+  transform-origin: left center;
+}
 .mx-game[data-skin-family="fishbase"] .mx-player-name {
   overflow: hidden;
   white-space: nowrap;

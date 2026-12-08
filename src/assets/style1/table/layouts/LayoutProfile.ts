@@ -14,6 +14,7 @@ const ringBackWidth=Number(handCardsConfig.layout.css['ring-back-card-width']);
 const ringBackSpread=2*handCardsConfig.layout.ringBackCardPitch*localBackWidth/ringBackWidth;
 /** Shared geometry for the default profile-based skins. */
 export class LayoutProfile extends LayoutOriginal {
+  protected readonly anchorLowerBetsToAvatar: boolean = false;
   override readonly id: string;
   override get compactRoomInfo(): boolean { return true; }
   constructor(protected readonly profile: TableLayoutProfile, private readonly metrics: {
@@ -100,9 +101,16 @@ export class LayoutProfile extends LayoutOriginal {
           p.betY = -6 * local;
         }
         if (profile.insetSideBets && mine) {
-          // The outer quick-raise amount sits level with the avatar center.
           p.betX = 199 / 2 + 3 * local;
-          p.betY = 199 / 4;
+        }
+        if (mine && profile.heroBetDropRatio !== undefined) p.betY = 199 * profile.heroBetDropRatio;
+        // Six to nine seats have a dedicated lower pair, adjacent to the bottom slot.
+        const lowerSide = this.anchorLowerBetsToAvatar && sideSeat && state.seatCount >= 6 &&
+          (slot === 1 || slot === state.seatCount - 1);
+        if (lowerSide) {
+          p.lowerSideBet = true;
+          p.betX = x < 220 ? 78 : -78;
+          p.betY = -194 - Math.min(15, Math.max(0, (690 - this.viewportHeight) / 8)) / (this.unit * p.scale);
         }
         if(topSeat){
           const clearance=betGap(p.scale,this.unit)*(profile.id==='classic'?1/3:1);
@@ -129,7 +137,7 @@ export class LayoutProfile extends LayoutOriginal {
           const [left,right]=betEdges(p);
           if(bx+right*p.scale>this.width/2-halfWidth&&bx+left*p.scale<this.width/2+halfWidth&&by+halfBet>boardTop-clearance&&by-halfBet<boardBottom+clearance){
             const above=boardTop-halfBet-clearance,below=boardBottom+halfBet+clearance;
-            p.betY=((Math.abs(by-above)<Math.abs(by-below)?above:below)-p.y)/p.scale;
+            p.betY=((!lowerSide && Math.abs(by-above)<Math.abs(by-below)?above:below)-p.y)/p.scale;
           }
         }
         p.dealerX=(mine?profile.heroDealer[0]:profile.id==='classic'?profile.otherDealerX:(x<220?1:-1)*profile.otherDealerX)*local;

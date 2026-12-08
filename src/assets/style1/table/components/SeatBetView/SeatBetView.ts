@@ -36,7 +36,8 @@ export class SeatBetView {
       this.lastBlind = smallBlind;
     }
     // Set the new amount before revealing a reused bet node.
-    chipLabel(this.label,player?.roundBet ? ChipFormatter.tableAmount(player.roundBet, state.smallBlind, state.showBB) : '');
+    const amount = player?.roundBet ? ChipFormatter.tableAmount(player.roundBet, state.smallBlind, state.showBB) : '';
+    chipLabel(this.label, amount);
     this.root.hidden = !player?.roundBet || !!player.folded || !!state.handEnded;
   }
   place(x: number, y: number, iconX: number, anchor:'left'|'right'|'center'='center'): void {

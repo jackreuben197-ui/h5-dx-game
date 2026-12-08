@@ -110,6 +110,7 @@ export class SeatView implements SeatComponent {
     }
     this.cards.root.style.setProperty('--card-scale', String(p.cardScale));
     place(this.dealer, config.identity.x+p.dealerX, config.identity.y+p.dealerY);
+    this.bet.root.toggleAttribute('data-lower-side', !!p.lowerSideBet);
     this.bet.place(config.identity.x+p.betX, config.identity.y+p.betY, p.betIconX, p.betAnchor);
     this.identity.refreshInfoLayout();
   }

@@ -84,6 +84,10 @@
   overflow: visible;
 }
 .mx-game[data-skin-family="fishbase"] [data-chip-style="professional"] .mx-seat-bet-value { flex: none; }
+.mx-game[data-skin-family="fishbase"] .mx-table[data-table-layout="classic"][data-chip-style="professional"] .mx-seat-bet[data-lower-side] {
+  padding-inline: calc(.12 * var(--mx-SeatBetView-mx-seat-bet-chip-width));
+  gap: calc(.25 * var(--mx-SeatBetView-mx-seat-bet-chip-width));
+}
 .mx-game[data-skin-family="fishbase"] .mx-table[data-chip-style="professional"][data-orientation="portrait"][data-table-layout="balanced"] .mx-seat-bet {
   --chip: var(--mx-SeatBetView-mx-seat-bet-chip-width);
   flex-direction: row;

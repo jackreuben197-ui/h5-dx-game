@@ -11,6 +11,7 @@ import { tableLayouts } from '../style1/table/layouts/TableLayoutProfile.js';
 const eightSeats = [[220,596],[30,438],[30,324],[30,214],[220,166],[410,214],[410,324],[410,438]] as const;
 
 class FishbaseClassicLayout extends LayoutClassic {
+  protected override readonly anchorLowerBetsToAvatar = true;
   override positions(state: TableSnapshot, publicCardScale = 1) {
     const seats = super.positions(state, publicCardScale);
     if (this.landscape || state.mySeat) return seats;
@@ -47,6 +48,7 @@ export function createFishbaseLayout(id: TableLayoutId, chipStyle: 'classic' | '
     avatar: id === 'balanced' ? 67 : 53,
     opponentAvatar: id === 'balanced' ? 66 : 65,
     insetSideBets: id === 'balanced' && chipStyle === 'professional',
+    heroBetDropRatio: 0.25,
     emptyAvatar: base.opponentAvatar,
   };
   return id === 'balanced' ? new LayoutBalanced(profile) : new LayoutOval(profile);

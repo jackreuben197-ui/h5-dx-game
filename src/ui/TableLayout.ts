@@ -15,6 +15,7 @@ export interface SeatPlacement {
   /** With a custom spread, the back-card group ends at (cardsX, cardsY). */
   backHandSpread?: number;
   betX: number;
+  lowerSideBet?: boolean;
   betY: number;
   betIconX: number;
   /** Side rows grow toward the felt, keeping their avatar-facing edge fixed. */

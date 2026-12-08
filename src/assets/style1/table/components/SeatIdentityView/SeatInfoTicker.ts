@@ -13,7 +13,7 @@ export class SeatInfoTicker {
   private distance = 0;
   private destroyed = false;
 
-  constructor(private viewport: HTMLElement, private enabled = () => true) {
+  constructor(private viewport: HTMLElement, private enabled = () => true, private fit = () => false) {
     viewport.append(this.text);
     this.observer.observe(viewport);
     this.observer.observe(this.text);
@@ -35,6 +35,11 @@ export class SeatInfoTicker {
       this.frame = 0;
       const width = this.viewport.clientWidth;
       const textWidth = this.text.offsetWidth;
+      if (this.fit()) {
+        this.stop();
+        this.text.style.transform = width > 0 && textWidth > width ? `scale(${width / textWidth})` : '';
+        return;
+      }
       if (!width || textWidth - width <= 1 || !this.enabled()) { this.stop(); return; }
       const distance = textWidth + config.layout.infoScrollGap;
       if (this.animation && Math.abs(this.distance - distance) < 1) return;

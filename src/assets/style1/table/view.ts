@@ -482,6 +482,7 @@ export class TableView {
     this.navigation.render?.(state);
     this.media?.render();
     this.controls.render(state);
+    this.centerOwnRingBet(state);
     this.settlementWatch.render(state);
     this.menu.render(state);
     this.tableTools?.render(state);
@@ -514,7 +515,28 @@ export class TableView {
     if (!this.resizeTable()) return;
     this.controls.cancelDrag?.();
     const state = this.data.info.snapshot;
-    if (state) this.placePlayersAndControls(state, 'static');
+    if (state) {
+      this.placePlayersAndControls(state, 'static');
+      this.centerOwnRingBet(state);
+    }
+  }
+  private centerOwnRingBet(state: TableSnapshot): void {
+    if (!state.mySeat || this.layout.landscape || !['balanced', 'oval'].includes(this.layout.id) ||
+        !this.root.closest('[data-skin-family="fishbase"]')) return;
+    const seat = this.seatViews.get(state.mySeat)?.root;
+    const bet = seat?.querySelector<HTMLElement>('.mx-seat-bet');
+    const quick = this.controls.root.querySelector('.mx-quick-bet:last-child .mx-quick-value');
+    const call = this.controls.root.querySelector('.mx-operation-call:not([hidden]), .mx-operation-check:not([hidden])');
+    if (!bet || !quick || !call || !seat) return;
+    const upper = quick.getBoundingClientRect(), lower = call.getBoundingClientRect();
+    const pill = bet.getBoundingClientRect();
+    if (!upper.height || !lower.height || !pill.height || lower.top <= upper.bottom) return;
+    const scale = this.layout.unit * Number(seat.dataset.scale);
+    if (!(scale > 0)) return;
+    // Seat placement restores the base coordinates each render. Measure the actual
+    // controls so three/five shortcuts and the player's button size use the same rule.
+    bet.style.top = (parseFloat(bet.style.top) + (upper.bottom + lower.top - pill.top - pill.bottom) / (2 * scale)) + 'px';
+    bet.style.left = (parseFloat(bet.style.left) + (lower.left + lower.right - pill.left - pill.right) / (2 * scale)) + 'px';
   }
   private placePlayersAndControls(state: TableSnapshot, positionMode: SeatPositionMode): void {
     for (const [id, position] of this.layout.positions(state,this.tableAppearance.publicCardSize/100)){
