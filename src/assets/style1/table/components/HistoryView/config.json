@@ -8,6 +8,7 @@
   "paths": {
     "recordDetails": "raw/ui/recordDetails.png",
     "recordDiamond": "raw/ui/recordDiamond.png",
+    "emojiUc": "raw/ui/emojiUc.png",
     "recordFavorite": "raw/ui/recordFavorite.png",
     "recordRoom": "raw/ui/recordRoom.png",
     "recordPeople": "raw/ui/recordPeople.png"

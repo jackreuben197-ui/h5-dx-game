@@ -7,7 +7,8 @@
   },
   "paths": {
     "operationExtra": "raw/ui/operationExtra.png",
-    "recordDiamond": "raw/ui/recordDiamond.png"
+    "recordDiamond": "raw/ui/recordDiamond.png",
+    "emojiUc": "raw/ui/emojiUc.png"
   },
   "layout": {
     "css": {

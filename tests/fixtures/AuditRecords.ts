@@ -28,7 +28,11 @@ export function auditRecords(features:DemoFeatures,pb:HoldemRuntime,current:()=>
    data.report.setSquidRound(mode,selected,{totalRound:total,startHand:(selected-1)*10+1,endHand:selected*10,records:current().players.map(p=>({name:p.name,in_num:2,in_amount:100*selected,out_num:1,out_amount:200*selected,user_random_id:p.userRid!}))});
    return selected;
   },
-  async replay(hand){const value=replay(current(),hand);data.replay.pendingHandNum=hand;data.replay.applyReplay(value);return value;},async historyQuote(){return {canPeek:true,canReveal:true,privateUc:false,peekPrice:10,revealPrice:10,collectPrice:10,freeCount:1,revealRound:1,balance:100000};},
+  async replay(hand){const value=replay(current(),hand);data.replay.pendingHandNum=hand;data.replay.applyReplay(value);return value;},
+  async historyQuote(){
+   const privateUc=!!current().privateUc;
+   return {canPeek:true,canReveal:true,privateUc,peekPrice:10,revealPrice:10,collectPrice:10,freeCount:privateUc?0:1,revealRound:1,balance:privateUc?undefined:100000};
+  },
   async peek(d){data.replay.mergeWatchedHands(d.s.hand,current().players.map(p=>({user_rid:p.userRid!,data:'14,29'})));},async reveal(d){data.replay.mergeViewedPublicCards(d.s.hand,{pub_cards:'18,35,52,37,22'});},async collected(d){return saved.has(d.s.hand);},async collect(d,remove){remove?saved.delete(d.s.hand):saved.add(d.s.hand);},
   async chatHistory(){for(let i=0;i<12;i++)data.chat.addMessage({id:i+1,userID:100+i%2,name:i%2?'对手':'本人',content:`离线聊天 ${i+1}：长消息滚动与换行测试`,headUrl:'',sex:0,timestamp:Date.now()-i*1000,time:'12:00'});},
   async sendChat(text,danmu){data.chat.addMessage({id:Date.now(),userID:100,name:'本人',content:text,headUrl:'',sex:0,timestamp:Date.now(),time:'12:00'});if(danmu)data.chat.addDanmu({name:'本人',content:text});},async chatQuickMessages(){return ['你好','打得不错','下一手'];},

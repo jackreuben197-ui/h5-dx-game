@@ -77,7 +77,10 @@ export class AuditHost implements RoomHost {
  later(run:()=>void,ms:number){const h=setTimeout(()=>{this.timers.delete(h);if(!this.signal?.aborted)run();},ms);this.timers.add(h);}
  async activate(){const scene=this.options.scene,d=this.features.data;
   if(scene==='flow')this.reset();
-  if(scene==='watch')this.features.settlement();
+  if(scene==='watch'||scene==='watch-private'){
+   this.features.settlement();
+   if(scene==='watch-private'&&this.state.watch)this.publish({privateUc:true,watch:{...this.state.watch,privateUc:true}});
+  }
   if(scene==='insurance-single')this.features.insurance(1);if(scene==='insurance-multi')this.features.insurance(2);if(scene==='insurance-force')this.features.insurance(1,true);
   if(scene==='second-board')this.features.secondBoard();if(scene==='mushroom')this.features.mushroomPool();if(scene==='critical')this.features.criticalHit();if(scene==='jackpot')this.features.jackpot();if(scene==='calltime')this.features.callTime();
   if(scene==='jackpot-calltime'){

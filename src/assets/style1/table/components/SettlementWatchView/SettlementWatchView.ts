@@ -22,8 +22,8 @@ export class SettlementWatchView {
     const title=element('span','mx-settlement-watch-title');
     title.textContent=i18nMgr.Get(key,[],fallback);
     const cost=element('span','mx-settlement-watch-price');
-    const diamond=element('span','mx-settlement-watch-diamond');SpriteAtlas.paint(diamond,config.paths.recordDiamond);
-    const amount=element('span','mx-settlement-watch-amount');cost.append(diamond,amount);
+    const currencyIcon=element('span','mx-settlement-watch-diamond');
+    const amount=element('span','mx-settlement-watch-amount');cost.append(currencyIcon,amount);
     button.append(background,title,cost);
     button.onclick=async()=>{
       if(this.busy)return;
@@ -37,7 +37,11 @@ export class SettlementWatchView {
     this.peek.hidden=!watch?.peek||watch.peekCost===undefined;
     this.reveal.hidden=!watch?.reveal||watch.revealCost===undefined;
     this.root.hidden=this.peek.hidden&&this.reveal.hidden;
+    if(this.root.hidden)return;
+    const currencyPath=watch?.privateUc?config.paths.emojiUc:config.paths.recordDiamond;
     const price=(button:HTMLButtonElement,cost:number|undefined,free:boolean|undefined)=>{
+      const icon=button.querySelector<HTMLElement>('.mx-settlement-watch-diamond')!;
+      if(icon.dataset.sprite!==currencyPath)SpriteAtlas.paint(icon,currencyPath);
       const line=button.querySelector<HTMLElement>('.mx-settlement-watch-price')!;
       line.hidden=!!watch?.privateUc&&(cost??0)===0;
       const value=button.querySelector<HTMLElement>('.mx-settlement-watch-amount')!;

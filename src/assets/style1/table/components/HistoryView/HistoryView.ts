@@ -95,11 +95,24 @@ export class HistoryView {
         this.collect.disabled = !model?.hasMe || !state.collectReady || busy || !!state.quoteLoading;
         this.collect.hidden = !model?.hasMe;
         const quote = state.quote;
-        const price = (value: number | undefined) => value === undefined ? '…' : quote?.privateUc ? (value > 0 ? `UC ${value}` : '') : `◆ ${value}`;
+        const showPrice = (button: HTMLButtonElement, label: string, value?: number) => {
+            button.textContent = label;
+            if (value === undefined) {
+                button.append(' …');
+            } else if (!quote?.privateUc || value > 0) {
+                const icon = element('span', 'mx-record-icon');
+                SpriteAtlas.paint(icon, quote?.privateUc ? config.paths.emojiUc : config.paths.recordDiamond);
+                button.append(' ', icon, ` ${value}`);
+            }
+        };
         if (quote?.privateUc && !state.collected && quote.collectPrice)
             this.collect.append(` · UC ${quote.collectPrice}`);
-        this.peek.textContent = `${t('UITexas_payLookHandCard', '偷偷看')} ${price(quote?.peekPrice)}`;
-        this.reveal.textContent = `${t('UIViewAllPublicCards', '发发看')} ${quote?.freeCount ? t('UIMIneVIPFreeTip', '免费') + ' ' + quote.freeCount : price(quote?.revealPrice)}`;
+        showPrice(this.peek, t('UITexas_payLookHandCard', '偷偷看'), quote?.peekPrice);
+        const revealLabel = t('UIViewAllPublicCards', '发发看');
+        if (quote?.freeCount)
+            this.reveal.textContent = `${revealLabel} ${t('UIMIneVIPFreeTip', '免费')} ${quote.freeCount}`;
+        else
+            showPrice(this.reveal, revealLabel, quote?.revealPrice);
         this.peek.hidden = !quote?.canPeek;
         this.reveal.hidden = !quote?.canReveal;
         this.peek.disabled = busy || !!state.quoteLoading;
@@ -110,15 +123,6 @@ export class HistoryView {
             this.balanceValue.textContent = quote.balance !== undefined ? quote.balance.toLocaleString('en-US') : '';
         }
         this.balanceLabel.textContent = t('UITexasRecord_DiamondTotalCount', '钻石总数');
-        for (const button of [this.peek, this.reveal]) {
-            if (!quote?.privateUc) {
-                const [label, cost] = (button.textContent ?? '').split('◆');
-                if (cost !== undefined) {
-                    const icon = element('span', 'mx-record-icon'); SpriteAtlas.paint(icon, config.paths.recordDiamond);
-                    button.replaceChildren(document.createTextNode(label!), icon, document.createTextNode(cost));
-                }
-            }
-        }
         this.retry.textContent = t('MX_Retry', '重试');
         this.retry.hidden = !state.error;
         this.dialog.status.textContent = state.error || (state.loading ? t('MX_Loading', '加载中…') : '');
