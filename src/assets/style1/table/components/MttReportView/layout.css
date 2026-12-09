@@ -22,9 +22,9 @@
 .mx-mtt-report .mx-record-body{padding:0 calc(var(--mx-MttReportView-side-padding) * var(--mtt-unit)) calc(var(--mx-MttReportView-body-bottom) * var(--mtt-unit));min-height:0;overflow-x:hidden;overflow-y:auto}
 .mx-mtt-content{min-width:0}
 .mx-mtt-table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0 calc(var(--mx-MttReportView-table-row-gap) * var(--mtt-unit));color:#fff;font-size:calc(var(--mx-MttReportView-body-font) * var(--mtt-unit));line-height:var(--mx-MttReportView-body-line-height);text-align:center}
-.mx-mtt-table thead{position:sticky;top:0;z-index:1}
-.mx-mtt-table thead::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:var(--mx-RecordDialogView-mx-record-panel-border-radius-4);background:#00af83;box-shadow:inset 0 0 calc(var(--mx-MttReportView-table-head-glow) * var(--mtt-unit)) #ffffff80}
-.mx-mtt-table th{box-sizing:border-box;height:calc(var(--mx-MttReportView-header-height) * var(--mtt-unit));padding:calc(var(--mx-MttReportView-table-head-padding) * var(--mtt-unit));background:none;font-size:calc(var(--mx-MttReportView-body-font) * var(--mtt-unit));font-weight:400;overflow-wrap:anywhere;text-wrap:balance}
+.mx-mtt-table th{position:sticky;top:0;z-index:1;box-sizing:border-box;height:calc(var(--mx-MttReportView-header-height) * var(--mtt-unit));padding:calc(var(--mx-MttReportView-table-head-padding) * var(--mtt-unit));background:#00af83;font-size:calc(var(--mx-MttReportView-body-font) * var(--mtt-unit));font-weight:400;overflow-wrap:anywhere;text-wrap:balance}
+.mx-mtt-table th:first-child{border-top-left-radius:var(--mx-RecordDialogView-mx-record-panel-border-radius-4);border-bottom-left-radius:var(--mx-RecordDialogView-mx-record-panel-border-radius-4)}
+.mx-mtt-table th:last-child{border-top-right-radius:var(--mx-RecordDialogView-mx-record-panel-border-radius-4);border-bottom-right-radius:var(--mx-RecordDialogView-mx-record-panel-border-radius-4)}
 .mx-mtt-table td{box-sizing:border-box;height:calc(var(--mx-MttReportView-row-height) * var(--mtt-unit));padding:calc(var(--mx-MttReportView-table-cell-padding) * var(--mtt-unit));background:#0000001a;overflow-wrap:anywhere;vertical-align:middle}
 .mx-mtt-table th .mx-report-value{line-height:var(--mx-MttReportView-control-line-height)}
 .mx-mtt-table td:first-child{border-radius:var(--mx-RecordDialogView-mx-record-panel-border-radius-4) 0 0 var(--mx-RecordDialogView-mx-record-panel-border-radius-4)}
