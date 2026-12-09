@@ -22,6 +22,7 @@ export class ActionControls {
   private row = node('div', 'mx-operation-row');
   private editor = node('div', 'mx-raise-editor');
   private addTime = node('button','mx-add-time',()=>i18nMgr.Get('MX_AddTime',[],'加时'));
+  private addTimeCurrency = node('span','mx-add-time-diamond');
   private auto: AutoOperationView;
   private amount = node('output', 'mx-raise-amount');
   private percent = node('span', 'mx-raise-percent');
@@ -131,11 +132,10 @@ export class ActionControls {
     SpriteAtlas.paint(this.addTime,'operationExtra');
     const clock=node('span','mx-add-time-clock');SpriteAtlas.paint(clock,'addTimeClock');
     const duration=node('span','mx-add-time-duration','+30s');
-    const costIcon=node('span','mx-add-time-diamond');SpriteAtlas.paint(costIcon,'recordDiamond');
     const cost=node('span','mx-add-time-cost');
     this.addTime.replaceChildren(node('span','mx-add-time-line'),node('span','mx-add-time-line'));
     this.addTime.children[0]!.append(clock,duration);
-    this.addTime.children[1]!.append(costIcon,cost);
+    this.addTime.children[1]!.append(this.addTimeCurrency,cost);
     this.addTime.onclick=()=>{if(!this.busy&&this.state?.canAddTime&&this.addTimeCommand)void this.addTimeCommand();};
     this.root.append(this.auto.root,this.quick,this.row, this.editor, this.addTime);
     this.root.onkeydown = (e) => {
@@ -306,6 +306,8 @@ export class ActionControls {
     this.editor.hidden = this.mode !== 'raise';
     this.addTime.hidden=!s?.canAddTime||!actions.length||!this.addTimeCommand;
     if(s?.canAddTime){
+      const currencyPath=SpriteAtlas.sourcePath(s.privateUc?'emojiUc':'recordDiamond');
+      if(this.addTimeCurrency.dataset.sprite!==currencyPath)SpriteAtlas.paint(this.addTimeCurrency,currencyPath);
       this.addTime.setAttribute('aria-label',`${i18nMgr.Get('MX_AddTime',[],'加时')} +30s ${s.addTimeCost??0}`);
       const price=this.addTime.querySelector('.mx-add-time-cost');if(price)price.textContent=String(s.addTimeCost??0);
       const line=this.addTime.children[1] as HTMLElement;line.hidden=!!s.privateUc&&(s.addTimeCost??0)===0;

@@ -9,6 +9,7 @@
     "insuranceOption": "raw/ui/insuranceOption.png",
     "insuranceOptionSelected": "raw/ui/insuranceOptionSelected.png",
     "recordDiamond": "raw/ui/recordDiamond.png",
+    "emojiUc": "raw/ui/emojiUc.png",
     "dialogConfirm": "raw/ui/dialogConfirm.png"
   },
   "layout": {

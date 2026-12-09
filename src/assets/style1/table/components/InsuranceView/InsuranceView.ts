@@ -31,6 +31,7 @@ export class InsuranceView {
   private options = element('div', 'mx-insurance-options');
   private delay = element('button', 'mx-insurance-delay');
   private delayRing = element('span', 'mx-insurance-delay-ring');
+  private delayCurrency = element('span', 'mx-insurance-delay-diamond');
   private delayCost = element('span', 'mx-insurance-delay-cost');
   private delayTotal = 0;
   private lastDelay = 0;
@@ -46,8 +47,7 @@ export class InsuranceView {
   private timer: ReturnType<typeof setInterval>;
   constructor(private records: SpecialOperations, private actions: SeatingActions, private failed: (error: unknown) => void) {
     const footer = element('footer', 'mx-insurance-footer');
-    const diamond=element('span','mx-insurance-delay-diamond');SpriteAtlas.paint(diamond,config.paths.recordDiamond);
-    this.delay.append(this.delayRing,diamond,this.delayCost);
+    this.delay.append(this.delayRing,this.delayCurrency,this.delayCost);
     this.cancel.style.backgroundImage = `url("${normal}")`;
     SpriteAtlas.paint(this.buy, config.paths.dialogConfirm);
     i18nLabel.bind(this.buy, () => i18nMgr.Get('adaptation10326', [], '购买'));
@@ -183,9 +183,13 @@ export class InsuranceView {
     const { global, diamonds } = this.records.config, room = this.records.data.record;
     this.delay.disabled = this.delayPending || operator.delayTimes >= global.resolveGameDelayTimes(room?.limitDelayTimes);
     const ext = diamonds.getDiamondConfigTypeExt(room?.originType ?? 0, room?.shareTable ?? 0, false, Math.min(5, operator.delayTimes + 1));
-    const cost = diamonds.getPrice(2, ext, this.records.data.snapshot?.roomInfo?.smallBlind ?? 0, global.isChannelDiamondFreeMode);
+    const privateUc = global.isChannelDiamondFreeMode;
+    const cost = diamonds.getPrice(2, ext, this.records.data.snapshot?.roomInfo?.smallBlind ?? 0, privateUc);
     if(operator.delayTimes!==this.lastDelay){this.delayTotal+=this.lastDelay===0?30:20;this.lastDelay=operator.delayTimes;}
-    this.delayCost.textContent=global.isChannelDiamondFreeMode&&!cost?'':String(cost);
+    const currencyPath=privateUc?config.paths.emojiUc:config.paths.recordDiamond;
+    if(this.delayCurrency.dataset.sprite!==currencyPath)SpriteAtlas.paint(this.delayCurrency,currencyPath);
+    this.delayCurrency.hidden=this.delayCost.hidden=privateUc&&!cost;
+    this.delayCost.textContent=String(cost);
     this.delayRing.style.maskImage=`conic-gradient(#000 ${Math.min(1,left/this.delayTotal)*360}deg,transparent 0deg)`;
     this.delay.dataset.remaining=String(left);
     this.delay.setAttribute('aria-label', i18nMgr.Get('UIInsurance_delay'));
