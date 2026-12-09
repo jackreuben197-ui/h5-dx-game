@@ -8,6 +8,9 @@
 .mx-game[data-skin-family="fishbase"] [data-sprite="raw/ui/recordClose.png"] {
   background: transparent url('./dialogs/close.svg') center / contain no-repeat !important;
 }
+.mx-game[data-skin-family="fishbase"] .mx-buyin-panel[data-step="security"] .mx-room-settings-warning {
+  display: none;
+}
 .mx-game[data-skin-family="fishbase"] .mx-room-setting-detail {
   color: var(--mx-rule-highlight);
 }
