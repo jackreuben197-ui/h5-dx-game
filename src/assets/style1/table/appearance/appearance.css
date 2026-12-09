@@ -3,7 +3,8 @@
 .mx-table[data-felt=solid]{background-size:100% 100%;background-repeat:no-repeat}
 .mx-table .mx-player-name{font-size:calc(var(--mx-SeatIdentityView-mx-player-name-font-size) * var(--mx-table-text-scale));line-height:calc(var(--mx-SeatIdentityView-mx-player-name-line-height) * var(--mx-table-text-scale))}
 .mx-table:is([data-table-layout=classic],[data-table-layout=balanced],[data-table-layout=oval]) .mx-seat-has-mushroom .mx-player-name{visibility:hidden}
-.mx-table .mx-stack{font-size:calc(var(--mx-SeatIdentityView-mx-stack-font-size) * var(--mx-table-text-scale));line-height:calc(var(--mx-SeatIdentityView-mx-stack-line-height) * var(--mx-table-text-scale))}
+.mx-table :is(.mx-stack,.fish-winner-amount){font-size:calc(var(--mx-SeatIdentityView-mx-stack-font-size) * var(--mx-table-text-scale))}
+.mx-table .mx-stack{line-height:calc(var(--mx-SeatIdentityView-mx-stack-line-height) * var(--mx-table-text-scale))}
 .mx-table .mx-player-action{font-size:calc(var(--mx-SeatIdentityView-mx-player-action-font-size) * var(--mx-table-text-scale))}
 .mx-table .mx-pot{font-size:calc(var(--mx-PotView-mx-pot-font-size) * var(--mx-table-text-scale))}
 .mx-table .mx-room-info{font-size:calc(38px * var(--mx-table-text-scale))}
@@ -189,8 +190,11 @@
   width:calc(var(--mx-SeatIdentityView-mx-player-info-width) * var(--mx-classic-seat-unit));min-height:calc(var(--mx-SeatIdentityView-mx-player-info-min-height-2) * var(--mx-classic-seat-unit));
   justify-content:center;padding:var(--mx-SeatIdentityView-mx-player-info-padding-3) calc(var(--mx-SeatIdentityView-mx-player-info-padding-4) * var(--mx-classic-seat-unit));border-radius:calc(var(--mx-SeatIdentityView-mx-player-info-border-radius-2) * var(--mx-classic-seat-unit));
 }
+.mx-table:not([data-table-layout=original]):not([data-orientation=landscape]) :is(.mx-stack,.fish-winner-amount){
+  font-size:calc(var(--mx-SeatIdentityView-mx-stack-font-size-2) * var(--mx-classic-seat-unit) * var(--mx-table-text-scale));
+}
 .mx-table:not([data-table-layout=original]):not([data-orientation=landscape]) .mx-stack{
-  width:var(--mx-SeatIdentityView-mx-stack-width);font-size:calc(var(--mx-SeatIdentityView-mx-stack-font-size-2) * var(--mx-classic-seat-unit) * var(--mx-table-text-scale));
+  width:var(--mx-SeatIdentityView-mx-stack-width);
   line-height:calc(var(--mx-SeatIdentityView-mx-stack-line-height-2) * var(--mx-classic-seat-unit));overflow:hidden;text-overflow:clip;
 }
 .mx-table:not([data-table-layout=original]):not([data-orientation=landscape]) .mx-player-name{
@@ -229,7 +233,7 @@
 
 .mx-table:not([data-table-layout=original]) :is(.mx-seat,.mx-seat-action){--mx-classic-seat-unit:calc(199px / var(--mx-profile-avatar,58))}
 .mx-table:is([data-table-layout=balanced],[data-table-layout=oval]):not([data-orientation=landscape]) .mx-stack{line-height:calc(14 * var(--mx-classic-seat-unit))}
-.mx-table[data-table-layout=original]:not([data-orientation=landscape]) :is(.mx-player-name,.mx-stack){font-size:calc(44px * var(--mx-table-text-scale))}
+.mx-table[data-table-layout=original]:not([data-orientation=landscape]) :is(.mx-player-name,.mx-stack,.fish-winner-amount){font-size:calc(44px * var(--mx-table-text-scale))}
 .mx-table[data-table-layout=original]:not([data-orientation=landscape]) .mx-player-action{font-size:calc(40px * var(--mx-table-text-scale))}
 .mx-quick-ratio,.mx-quick-value{font-weight:600}
 .mx-table .mx-seat-play-status{font-weight:700}

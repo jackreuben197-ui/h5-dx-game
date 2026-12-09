@@ -109,10 +109,9 @@
 .fish-winner-amount:not([hidden]) { display: block; }
 .fish-winner-amount {
   border-radius: 999px;
-  padding: .08em .34em;
+  padding: .16em .34em 0;
   background: #ffd05c;
   color: #302009;
-  font-size: 19cqw;
   line-height: 1.15;
   font-weight: 700;
   white-space: nowrap;
