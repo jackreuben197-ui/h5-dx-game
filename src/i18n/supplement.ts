@@ -1,5 +1,11 @@
 // MX-only UI strings missing from the shared CC language package.
 export const supplement: Record<string, Record<string, string>> = {
+  DX_TableRulesAntiCheatEnabled: {
+    cn: '请注意，本牌桌重要防作弊功能已开启',
+    zh: '請注意，本牌桌重要防作弊功能已開啟',
+    en: 'Please note: key anti-cheat features are enabled at this table.',
+    pt: 'Atenção: os principais recursos antitrapaça estão ativados nesta mesa.',
+  },
   Fishbase_MuteAll: {cn:'一键静音', zh:'一鍵靜音', en:'Mute all players', pt:'Silenciar jogadores'},
   Fishbase_SavePower: {cn:'一键省电', zh:'一鍵省電', en:'Power saving', pt:'Economia de energia'},
   Fishbase_ChatOverlay: {cn:'聊天弹幕', zh:'聊天彈幕', en:'Chat overlay', pt:'Chat sobreposto'},

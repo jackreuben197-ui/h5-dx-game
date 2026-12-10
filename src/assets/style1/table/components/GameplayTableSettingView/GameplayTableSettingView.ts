@@ -49,8 +49,9 @@ export class GameplayTableSettingView {
   private refresh():void {
     const b=this.data.basicInfo;if(!b || this.root.hidden)return;
     const L=(key:string)=>i18nMgr.Get(key);
-    this.warning.hidden=b.randomSeated&&b.delaySeeCard&&b.limitIP&&b.limitGPS&&b.antiCheatType>1&&b.seatedMessage;
-    this.warningLabel.textContent=L('UITableSetting_tips');
+    const rules = this.mode === 'rules';
+    this.warning.hidden = !rules && b.randomSeated && b.delaySeeCard && b.limitIP && b.limitGPS && b.antiCheatType > 1 && b.seatedMessage;
+    this.warningLabel.textContent = L(rules ? 'DX_TableRulesAntiCheatEnabled' : 'UITableSetting_tips');
     this.callTime.hidden=this.mode!=='security'||!b.hasCallTime;
     this.callTime.textContent=b.hasCallTime?StringHelper.Format(L('UICreateCallTimeTips'),[b.callTimeWinline,b.callTimeLimit,b.callTimeWinline]):'';
     const rows:TableSettingRow[]=[];

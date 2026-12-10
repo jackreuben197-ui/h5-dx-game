@@ -98,7 +98,7 @@ try {
               await root.locator('.mx-room-settings-tip-close').click();
             }
             const banner = root.locator('.mx-room-settings-warning');
-            assert.equal(await banner.isVisible(), !enabled);
+            assert.equal(await banner.isVisible(), mode === 'rules' || !enabled);
             if (process.env.MX_WARNING_SCREENSHOT && layout === 'balanced' && width === 440 && storage === 'raw' && !enabled && mode === 'rules') {
               await page.locator('.mx-buyin-body').evaluate(node => { node.scrollTop = 0; });
               await page.locator('#audit-stage').screenshot({ path: process.env.MX_WARNING_SCREENSHOT });
