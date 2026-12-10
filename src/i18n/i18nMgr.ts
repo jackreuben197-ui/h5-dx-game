@@ -1,5 +1,6 @@
 import i18n from '@silenthill/h5-cc-i18n';
 import { supplement } from './supplement.js';
+import { formatClubCoinText } from './clubCoinText.js';
 type Refreshable = { refreshLanguage(): void };
 /** CC i18nMgr: same locale aliases and shared package; DOM listeners replace cc.Label. */
 export class i18nMgr {
@@ -7,6 +8,12 @@ export class i18nMgr {
   private static fallback?: typeof import('@silenthill/h5-cc-i18n/runtime').default;
   private static pending?: Promise<void>;
   private static labels = new Set<WeakRef<Refreshable>>();
+  private static clubLinkMode?: boolean;
+  static setClubLinkMode(enabled: boolean): void {
+    if (this.clubLinkMode === enabled) return;
+    this.clubLinkMode = enabled;
+    this.refreshAllLabel();
+  }
   static register(label: Refreshable): void { this.labels.add(new WeakRef(label)); }
   static refreshAllLabel(): void {
     for (const ref of [...this.labels]) {
@@ -42,6 +49,8 @@ export class i18nMgr {
     const local = supplement[key]?.[this.language];
     const hosted = local === undefined && i18n._instance ? i18n.get(key, '') : '';
     let value = local ?? (hosted && hosted !== key ? hosted : this.fallback?.get(key, fallback)) ?? fallback;
+    const clubLink = this.clubLinkMode === true || (typeof document !== 'undefined' && document.documentElement.hasAttribute('data-channel-package'));
+    if (clubLink && key !== 'UICommon_Coin' && value !== key) value = formatClubCoinText(value, this.Get('UICommon_Coin'));
     value = value.replace(/\\n/g, '\n');
     params.forEach((param, index) => { value = value.split(`{${index}}`).join(String(param)).replace('##', String(param)); });
     return value;

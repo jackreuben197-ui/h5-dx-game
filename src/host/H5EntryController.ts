@@ -102,6 +102,10 @@ export class H5EntryController {
       this.restore();
     }
     if (message.action === 'syncLanguage' && typeof p.locale === 'string') i18nMgr.setLanguage(p.locale);
+    if (message.action === 'syncGlobalConfig' && p.raw && typeof p.raw === 'object') {
+      const channel = (p.raw as Record<string, unknown>).channel_package_diamond_free_mode;
+      if (typeof channel === 'boolean') i18nMgr.setClubLinkMode(channel);
+    }
     if (message.action === 'h5Ready') {
       this.ready=true;this.restore();
       this.transport.send('ccAck', { ok: true, message: 'MX ready' });

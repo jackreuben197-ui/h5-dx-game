@@ -22,6 +22,7 @@ import type { ProtocolClient } from '../net/ProtocolClient.js';
 import type { HoldemRuntime } from '../net/ProtocolRuntime.js';
 import type { HttpClient } from '../net/http/HttpClient.js';
 import { RoomersRequest } from '../net/requests/RoomersRequest.js';
+import { ObserversRequest } from '../net/requests/ObserversRequest.js';
 import { PlayerJackpotSummaryRequest } from '../net/requests/PlayerJackpotSummaryRequest.js';
 import { PublicReplayRequest } from '../net/requests/PublicReplayRequest.js';
 import { ReplayStorage } from '../host/ReplayStorage.js';
@@ -131,10 +132,18 @@ export class RoomRecordsService implements RoomRecords {
         if (this.roomersTask)
             return this.roomersTask;
         this.data.report.roomersLoading = true;
-        return this.roomersTask = new RoomersRequest(this.client, this.pb).execute(this.target, this.signal).then(result => {
+        const players = new RoomersRequest(this.client, this.pb).execute(this.target, this.signal).then(result => {
             this.signal.throwIfAborted();
             if (result.status !== 0)
                 throw new Error(`战绩请求失败（${result.status}）`);
+        });
+        const observers = new ObserversRequest(this.client, this.pb).execute(this.target, this.signal).then(result => {
+            this.signal.throwIfAborted();
+            this.data.report.applyObservers(result);
+        });
+        return this.roomersTask = Promise.allSettled([players, observers]).then(results => {
+            for (const result of results)
+                if (result.status === 'rejected') throw result.reason;
         }).finally(() => { this.roomersTask = undefined; this.data.report.roomersLoading = false; });
     }
     async jackpot(): Promise<void> {

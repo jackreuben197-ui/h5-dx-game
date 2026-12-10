@@ -112,7 +112,7 @@ export default class TexasGameRoomDataReport extends EventSource {
     /** 玩家战绩列表 —— 数组实例每次刷新都会替换，触发 @observable emit。*/
     @observable(TexasGameRoomDataReport.PLAYERS_CHANGE)
     public players: TexasReportPlayerInfo[] = [];
-    /** 观众列表 */
+    /** 独立 Observers 接口返回的完整观众列表，包含已离桌记录。 */
     @observable(TexasGameRoomDataReport.OBSERVERS_CHANGE)
     public observers: TexasReportObserver[] = [];
     /** 牌桌总览数据（总底池/总带入/总手数/保险池/开桌时间）—— 公共区域。 */
@@ -151,7 +151,6 @@ export default class TexasGameRoomDataReport extends EventSource {
         const mushroomBase = this._roomData.snapshot?.roomInfo?.mushroomBase || 0;
         const next: TexasReportPlayerInfo[] = (data.playersList || []).map(p => this._fromSummary(p, mushroomBase));
         this.players = next;
-        this.observers = (data.observersList || []).slice();
         this.summary = {
             totalPot: Number(data.totalPot || 0),
             totalBringin: Number(data.totalBringin || 0),
@@ -159,6 +158,11 @@ export default class TexasGameRoomDataReport extends EventSource {
             insurance: Number(data.insurance || 0),
             startTime: Number(data.startTime || 0)
         };
+    }
+
+    /** 分页收齐后整表覆盖，Roomers 回包不覆盖观众历史。 */
+    public applyObservers(observers: TexasReportObserver[]): void {
+        this.observers = observers.slice();
     }
 
     /** 用 PlayerJackpotSummary 整表覆盖 Jackpot 列表。 */

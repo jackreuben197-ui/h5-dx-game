@@ -1,4 +1,4 @@
-import type { IAgoraRTCClient, IAgoraRTCRemoteUser, ILocalAudioTrack, ILocalVideoTrack, IRemoteVideoTrack } from 'agora-rtc-sdk-ng';
+import type { IAgoraRTCClient, IAgoraRTCRemoteUser, ILocalAudioTrack, ILocalVideoTrack, IRemoteAudioTrack, IRemoteVideoTrack } from 'agora-rtc-sdk-ng';
 import { EventSource } from '../binding/EventSource.js';
 import type { ProtocolRoomData } from '../data/ProtocolRoomData.js';
 import type { GlobalConfigStore } from '../data/GlobalConfigStore.js';
@@ -26,7 +26,7 @@ export class TableMedia extends EventSource {
   private audioInterrupted = false;
   get microphoneActive(): boolean {
     const track=this.audio?.getMediaStreamTrack();
-    return this.microphone && !this.audioInterrupted && !!track && track.readyState==='live' && !track.muted;
+    return this.microphone && !!this.audio?.enabled && !this.audioInterrupted && !!track && track.readyState==='live' && !track.muted;
   }
   private generation = 0;
   private identity = '';
@@ -42,7 +42,8 @@ export class TableMedia extends EventSource {
   private blockedAudio = new Set<number>();
   private lastOrder = false;
   private volumeTimer?: ReturnType<typeof setInterval>;
-  private resumeAudio=()=>{for(const user of this.client?.remoteUsers??[])if(user.audioTrack&&!user.audioTrack.isPlaying)user.audioTrack.play();};
+  private playbackVolumes=new WeakMap<IRemoteAudioTrack,number>();
+  private resumeAudio=()=>{for(const user of this.client?.remoteUsers??[])if(this.remoteMicrophone&&!this.blockedAudio.has(Number(user.uid))&&user.audioTrack&&!user.audioTrack.isPlaying)user.audioTrack.play();};
   constructor(readonly data: ProtocolRoomData, readonly uid: number, private http: HttpClient,
     private global: GlobalConfigStore, private signal: AbortSignal, private notify: (message: string) => void,
     private matchID: number) {
@@ -60,6 +61,51 @@ export class TableMedia extends EventSource {
   private changed() { if(!this.disposed)this.emit(TableMedia.CHANGE); }
   private fail(error: unknown) { if(!this.disposed&&!this.signal.aborted)this.notify(error instanceof Error?error.message:String(error)); }
   private run(task:()=>Promise<void>) { const result=this.queue.then(task);this.queue=result.catch(error=>this.fail(error));return result; }
+  private loadSdk() { return import('agora-rtc-sdk-ng'); }
+  /** Muting only stops transmission; disabling also releases microphone capture on iOS. */
+  private async setMicrophone(enabled:boolean,generation:number):Promise<void> {
+    const client=this.client;
+    const valid=()=>!this.disposed&&generation===this.generation&&this.client===client&&this.seated;
+    if(!client||!valid())return;
+    if(this.audio){
+      const audio=this.audio;
+      try{if(audio.enabled!==enabled)await audio.setEnabled(enabled);}
+      catch(error){
+        audio.close();
+        if(this.audio===audio){this.audio=undefined;this.microphone=false;this.changed();}
+        await client.unpublish(audio).catch(()=>{});
+        throw error;
+      }
+      if(!valid()){audio.close();return;}
+      const native=audio.getMediaStreamTrack();
+      this.audioInterrupted=native.muted||native.readyState!=='live';
+      return;
+    }
+    // Listening and joining with the microphone off must not acquire a capture track.
+    if(!enabled)return;
+    const {default:AgoraRTC}=await this.loadSdk();
+    if(!valid())return;
+    const audio=await AgoraRTC.createMicrophoneAudioTrack({encoderConfig:AgoraConfig.audioEncoder});
+    if(!valid()){audio.close();return;}
+    this.audio=audio;this.audioInterrupted=false;
+    const refresh=()=>{
+      if(valid()&&this.audio===audio){
+        const native=audio.getMediaStreamTrack();
+        this.audioInterrupted=native.muted||native.readyState!=='live';this.changed();
+      }
+    };
+    let native:MediaStreamTrack;
+    const watch=()=>{
+      native?.removeEventListener('mute',refresh);native?.removeEventListener('unmute',refresh);
+      native=audio.getMediaStreamTrack();
+      native.addEventListener('mute',refresh);native.addEventListener('unmute',refresh);refresh();
+    };
+    audio.on('track-ended',refresh);audio.on('track-updated',watch);watch();
+    try{await client.publish(audio);}
+    catch(error){audio.close();if(this.audio===audio)this.audio=undefined;await client.unpublish(audio).catch(()=>{});throw error;}
+    if(!valid()){audio.close();return;}
+    refresh();
+  }
   /** Permission check before Seated, as in CC. Never keep this temporary stream alive. */
   async prepareSeat():Promise<void> {
     if(!this.config.isInVideoRoom)return;
@@ -102,13 +148,13 @@ export class TableMedia extends EventSource {
     this.busy=true;this.changed();
     const valid=()=>!this.disposed&&generation===this.generation&&this.seated;
     try {
-      const {default:AgoraRTC}=await import('agora-rtc-sdk-ng');
+      const {default:AgoraRTC}=await this.loadSdk();
       if(!valid())return;
       AgoraRTC.setLogLevel(3);
       const client=this.client=AgoraRTC.createClient({mode:'rtc',codec:'vp8'});
       const channel=`rtc_d_1-${this.matchID}-${this.data.record!.rid}`;
       client.on('token-privilege-will-expire',()=>{void this.token(channel).then(token=>{if(valid())return client.renewToken(token);}).catch(error=>this.fail(error));});
-      client.on('user-published',user=>{if(valid())void this.subscribe(user).catch(error=>this.fail(error));});
+      client.on('user-published',user=>{if(valid())void this.subscribe(user).then(()=>{if(valid())this.changed();}).catch(error=>this.fail(error));});
       client.on('user-unpublished',(user,kind)=>{if(kind==='video')user.videoTrack?.stop();else user.audioTrack?.stop();this.changed();});
       client.on('user-left',user=>{user.videoTrack?.stop();user.audioTrack?.stop();this.speaking.delete(Number(user.uid));this.changed();});
       client.on('connection-state-change',()=>this.changed());
@@ -116,20 +162,13 @@ export class TableMedia extends EventSource {
 
       await client.join(AgoraConfig.appId,channel,await this.token(channel),this.uid);
       if(!valid()){await this.leave();return;}
-      // Sequential creation ensures a failed camera cannot leak a concurrently acquired microphone.
-      this.audio=await AgoraRTC.createMicrophoneAudioTrack();
-      this.audioInterrupted=false;
-      const audio=this.audio, native=audio.getMediaStreamTrack();
-      const refresh=()=>{if(valid()&&this.audio===audio){this.audioInterrupted=native.muted||native.readyState!=='live';this.changed();}};
-      native.addEventListener('mute',refresh);native.addEventListener('unmute',refresh);
-      audio.on('track-ended',refresh);
+      const setting=this.setting;
+      await this.setMicrophone(setting.openMicrophone,generation);
       if(!valid()){await this.leave();return;}
       if(this.setting.enableCamera)this.video=await AgoraRTC.createCameraVideoTrack({encoderConfig:{...AgoraConfig.encoder}});
       if(!valid()){await this.leave();return;}
-      const setting=this.setting;
-      await this.audio.setMuted(!setting.openMicrophone);
       await this.video?.setMuted(!setting.openCamera);
-      await client.publish([this.audio,...(this.video?[this.video]:[])]);
+      if(this.video)await client.publish(this.video);
       if(!valid()){await this.leave();return;}
       this.joined=true;this.camera=setting.openCamera;this.microphone=setting.openMicrophone;
       const mine=this.data.snapshot!.playersList.find(p=>p.userRid===this.uid)!;
@@ -137,7 +176,10 @@ export class TableMedia extends EventSource {
       if(this.config.isOptionalVideoMaskMode&&mine.videoMaskId!==this.maskId)await this.saveMask(this.maskId);
       this.volumeTimer=setInterval(()=>{
         let uid=0,volume=0;
-        for(const user of client.remoteUsers){const level=user.audioTrack?.getVolumeLevel()??0;if(level>volume){volume=level;uid=Number(user.uid);}}
+        for(const user of client.remoteUsers){
+          if(!this.remoteMicrophone||this.blockedAudio.has(Number(user.uid))||!user.hasAudio)continue;
+          const level=user.audioTrack?.getVolumeLevel()??0;if(level>volume){volume=level;uid=Number(user.uid);}
+        }
         if(this.audio?.enabled&&!this.audio.muted){const level=this.audio.getVolumeLevel();if(level>volume){volume=level;uid=this.uid;}}
         if(volume<0.6)uid=0;
         const interrupted=!!this.audio&&(this.audio.getMediaStreamTrack().muted||this.audio.getMediaStreamTrack().readyState!=='live');
@@ -157,12 +199,17 @@ export class TableMedia extends EventSource {
     const existing=this.subscribing.get(key);if(existing)return existing;
     const valid=()=>!this.disposed&&this.client===client&&generation===this.generation&&this.data.snapshot?.playersList.some(p=>p.userRid===uid);
     const task=(async()=>{
+      const video=user.videoTrack,audio=user.audioTrack;
       if(user.hasVideo&&this.remoteCamera&&!this.blockedVideo.has(uid)&&!user.videoTrack)await client.subscribe(user,'video');
       if(!valid()){user.videoTrack?.stop();return;}
       if(user.hasAudio&&!user.audioTrack)await client.subscribe(user,'audio');
       if(!valid()){user.audioTrack?.stop();return;}
-      if(user.audioTrack){user.audioTrack.setVolume(this.remoteMicrophone&&!this.blockedAudio.has(uid)?100:0);if(!user.audioTrack.isPlaying)user.audioTrack.play();}
-      this.changed();
+      if(user.audioTrack){
+        const volume=this.remoteMicrophone&&!this.blockedAudio.has(uid)?100:0;
+        if(this.playbackVolumes.get(user.audioTrack)!==volume){user.audioTrack.setVolume(volume);this.playbackVolumes.set(user.audioTrack,volume);}
+        if(volume&&!user.audioTrack.isPlaying)user.audioTrack.play();
+      }
+      if(video!==user.videoTrack||audio!==user.audioTrack)this.changed();
     })().finally(()=>this.subscribing.delete(key));
     this.subscribing.set(key,task);return task;
   }
@@ -182,8 +229,8 @@ export class TableMedia extends EventSource {
     const generation=this.generation;
     return this.run(async()=>{
       if(!this.joined||generation!==this.generation)return;
-      await this.video?.setMuted(!camera);await this.audio?.setMuted(!microphone);
-      if(generation!==this.generation)return;
+      await this.video?.setMuted(!camera);await this.setMicrophone(microphone,generation);
+      if(this.disposed||generation!==this.generation)return;
       this.camera=camera;this.microphone=microphone;this.changed();
     });
   }

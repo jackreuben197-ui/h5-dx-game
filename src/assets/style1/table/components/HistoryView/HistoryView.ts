@@ -105,8 +105,11 @@ export class HistoryView {
                 button.append(' ', icon, ` ${value}`);
             }
         };
-        if (quote?.privateUc && !state.collected && quote.collectPrice)
-            this.collect.append(` · UC ${quote.collectPrice}`);
+        if (quote?.privateUc && !state.collected && quote.collectPrice) {
+            const icon = element('span', 'mx-record-icon');
+            SpriteAtlas.paint(icon, config.paths.emojiUc);
+            this.collect.append(' · ', icon, ` ${quote.collectPrice}`);
+        }
         showPrice(this.peek, t('UITexas_payLookHandCard', '偷偷看'), quote?.peekPrice);
         const revealLabel = t('UIViewAllPublicCards', '发发看');
         if (quote?.freeCount)

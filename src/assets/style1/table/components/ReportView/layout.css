@@ -24,3 +24,11 @@
 .mx-report-overlay > .mx-record-panel > .mx-record-body > .mx-report-summary > div > span:first-child {
   flex: none;
 }
+.mx-report-observer-rail > .mx-record-person.mx-record-offline img {
+  filter: grayscale(1);
+  opacity: .55;
+}
+.mx-report-observer-rail > .mx-record-person.mx-record-offline span {
+  color: #d0d2d8;
+  opacity: .55;
+}

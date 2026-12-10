@@ -18,6 +18,9 @@ function hand(n=24){return {d:[14,29],u:104,s:{rid:1001,mid:0,unique:'room-one',
  table:{btn:4,sb:{sn:4,bet:10},bb:{sn:5,bet:20},seatcount:9,ante:0,pl:[{sn:4,c:1000,uid:104,name:'自己',avatar:''},{sn:5,c:1000,uid:105,name:'玩家',avatar:''}]},
  procedure:{ante:{pl:[]},preflop:{pl:[{sn:4,act:'bet',act_amt:100,c:900,pot_out:100,ins:0},{sn:5,act:'call',act_amt:100,c:900,pot_out:200,ins:0}]},flop:{pl:[],card:[2,18,36]},turn:{pl:[],card:[45]},river:{pl:[],card:[57],scard:[]}},
  result:[{sn:4,win:100,ins:0,fee:0,card:[14,29],card_type:2,maxcard_idx:[0,1,2,5,6],maxcard_idx2:[],sp_detail:[]},{sn:5,win:-100,ins:0,fee:0,card:[],card_type:0,maxcard_idx:[],maxcard_idx2:[],sp_detail:[]}]}};}
+function observer(userRID, online) {
+ const p=new pb.Roomer();p.setUserRid(userRID);p.setName(online?'在场观众':'离桌观众');p.setAvatar('avatar.png');p.setIsOnline(online);return p;
+}
 async function setup(t, combineValue){
  const transport=new FakeTransport(),session=new AbortController(),requests=[],httpCalls=[];
  const host=new MxRoomHost(transport,{runtime:pb,timeoutMs:250,http:{baseUrl:'https://test.invalid/api',fetch:async(url,options)=>{
@@ -36,6 +39,7 @@ async function setup(t, combineValue){
    else if(p.code===pb.Code.MSG_D_ENTER_ROOM)transport.frame(p.code,1001,0,snapshot());
    else if(p.code===pb.Code.MSG_D_SYNC_ENTER)transport.frame(p.code,1001,0,snapshot(true));
    else if(p.code===pb.Code.MSG_D_ROOMERS){const res=new pb.ServerMessageRoomers(),player=new pb.PlayerSummary();player.setUserRid(104);player.setName('自己');player.setHandNum(10);player.setPoolCount(3);player.setBringInTotal(10000);player.setWin(123);player.setStoreChips(20);player.setIsOnline(true);res.setPlayersList([player]);res.setTotalPot(555);res.setTotalHand(24);transport.frame(p.code,1001,0,res);}
+   else if(p.code===pb.Code.MSG_D_OBSERVERS){const res=new pb.ServerMessageObservers();res.setObserversList([observer(901,true),observer(902,false)]);res.setTotal(2);transport.frame(p.code,1001,0,res);}
    else if(p.code===pb.Code.MSG_D_PUBLIC_REPLAY){const request=pb.ClientMessagePublicReplay.deserializeBinary(p.body),res=new pb.ServerMessagePublicReplay();res.setData(new TextEncoder().encode(JSON.stringify(hand(request.getHandNum()))));transport.frame(p.code,1001,0,res);}
  };
  const updates=[];await host.enter({roomID:1001,matchID:0,roomType:0},session.signal,e=>updates.push(e));
@@ -137,6 +141,72 @@ test('Roomers travels through H5 bridge and updates only room-scoped report even
  const p=c.records.data.report.players[0];assert.equal(p.poolRate,300);assert.equal(p.win,123);assert.equal(p.storeChips,20);
  assert.equal(c.records.data.report.summary.totalPot,555);
  const data=c.host.roomData;await c.host.sync();assert.equal(c.host.roomData,data);assert.equal(c.host.getRecords(),c.records);assert.equal(data.report.roomersFetched,false);
+});
+test('report fetches departed spectators from Observers and Roomers never overwrites them',async t=>{
+ const c=await setup(t),other=new ProtocolRoomData();let own=0,foreign=0;
+ c.records.data.report.on(ReportData.OBSERVERS_CHANGE,()=>own++);other.report.on(ReportData.OBSERVERS_CHANGE,()=>foreign++);
+ await Promise.all([c.records.refreshReport(),c.records.refreshReport()]);
+ const sent=c.requests.filter(p=>p.code===pb.Code.MSG_D_OBSERVERS);assert.equal(sent.length,1);
+ const req=pb.ClientMessageObservers.deserializeBinary(sent[0].body).toObject();
+ assert.deepEqual(req,{room:{roomId:1001,matchId:0},offset:0,limit:1000});
+ const report=c.records.data.report;
+ assert.deepEqual(report.observers.map(p=>[p.userRid,p.isOnline]),[[901,true],[902,false]]);
+ assert.equal(own,1);assert.equal(foreign,0);assert.equal(c.updates.length,0);
+ const late=new pb.ServerMessageRoomers();late.setObserversList([observer(999,true)]);
+ c.transport.frame(pb.Code.MSG_D_ROOMERS,1001,0,late);await tick();
+ assert.deepEqual(report.observers.map(p=>p.userRid),[901,902]);assert.equal(own,1);
+ // Reopening replaces the full list, including returned viewers and a genuinely empty result.
+ const send=c.transport.onSend;let rows=[observer(902,true)];
+ c.transport.onSend=(action,payload)=>{
+  if(action==='wsSend'&&outbound(payload.data).code===pb.Code.MSG_D_OBSERVERS){const res=new pb.ServerMessageObservers();res.setObserversList(rows);res.setTotal(rows.length);c.transport.frame(pb.Code.MSG_D_OBSERVERS,1001,0,res);}
+  else send(action,payload);
+ };
+ await c.records.refreshReport();assert.deepEqual(report.observers.map(p=>[p.userRid,p.isOnline]),[[902,true]]);
+ rows=[];await c.records.refreshReport();assert.deepEqual(report.observers,[]);
+});
+test('Observers follows server pagination and publishes a complete list only once',async t=>{
+ const c=await setup(t),send=c.transport.onSend,offsets=[];let finish;
+ const report=c.records.data.report;report.applyObservers([observer(800,false).toObject()]);let changes=0;
+ report.on(ReportData.OBSERVERS_CHANGE,()=>changes++);
+ c.transport.onSend=(action,payload)=>{
+  if(action!=='wsSend'||outbound(payload.data).code!==pb.Code.MSG_D_OBSERVERS){send(action,payload);return;}
+  const req=pb.ClientMessageObservers.deserializeBinary(outbound(payload.data).body);offsets.push(req.getOffset());
+  const res=new pb.ServerMessageObservers();res.setOffset(req.getOffset());res.setLimit(2);res.setTotal(3);
+  res.setObserversList(req.getOffset()===0?[observer(901,true),observer(902,false)]:[observer(903,false)]);
+  if(req.getOffset()===0)c.transport.frame(pb.Code.MSG_D_OBSERVERS,1001,0,res);
+  else finish=()=>c.transport.frame(pb.Code.MSG_D_OBSERVERS,1001,0,res);
+ };
+ const pending=c.records.refreshReport();await tick();
+ assert.deepEqual(offsets,[0,2]);assert.equal(changes,0);assert.deepEqual(report.observers.map(p=>p.userRid),[800]);
+ const duplicate=c.records.refreshReport();assert.equal(duplicate,pending);
+ finish();await pending;
+ assert.deepEqual(report.observers.map(p=>[p.userRid,p.isOnline]),[[901,true],[902,false],[903,false]]);
+ assert.equal(changes,1);assert.equal(c.updates.length,0);
+});
+test('failed spectator pages preserve the previous list and allow a full retry',async t=>{
+ const c=await setup(t),send=c.transport.onSend,offsets=[];let fail=true;
+ const report=c.records.data.report;report.applyObservers([observer(800,false).toObject()]);
+ c.transport.onSend=(action,payload)=>{
+  if(action!=='wsSend'||outbound(payload.data).code!==pb.Code.MSG_D_OBSERVERS){send(action,payload);return;}
+  const offset=pb.ClientMessageObservers.deserializeBinary(outbound(payload.data).body).getOffset();offsets.push(offset);
+  const res=new pb.ServerMessageObservers();res.setOffset(offset);res.setTotal(2);
+  if(offset===1&&fail)res.setStatus(6);else res.setObserversList([observer(901+offset,offset===0)]);
+  c.transport.frame(pb.Code.MSG_D_OBSERVERS,1001,0,res);
+ };
+ await assert.rejects(c.records.refreshReport(),/观众请求失败（6）/);
+ assert.deepEqual(report.observers.map(p=>p.userRid),[800]);assert.equal(report.roomersLoading,false);
+ fail=false;await c.records.refreshReport();
+ assert.deepEqual(offsets,[0,1,0,1]);assert.deepEqual(report.observers.map(p=>p.userRid),[901,902]);
+});
+test('departing a room discards a pending spectator response',async t=>{
+ const c=await setup(t),send=c.transport.onSend;let finish;
+ c.transport.onSend=(action,payload)=>{
+  if(action!=='wsSend'||outbound(payload.data).code!==pb.Code.MSG_D_OBSERVERS){send(action,payload);return;}
+  finish=()=>{const res=new pb.ServerMessageObservers();res.setObserversList([observer(901,false)]);res.setTotal(1);c.transport.frame(pb.Code.MSG_D_OBSERVERS,1001,0,res);};
+ };
+ const pending=c.records.refreshReport(),rejected=assert.rejects(pending);await tick();
+ c.session.abort();finish();await rejected;await tick();
+ assert.deepEqual(c.records.data.report.observers,[]);
 });
 test('history reads latest completed hand, decodes Chinese, reopens cached data and does not redraw table',async t=>{
  const c=await setup(t),controller=new HistoryController(c.records);t.after(()=>controller.destroy());

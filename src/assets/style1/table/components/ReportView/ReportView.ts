@@ -186,6 +186,7 @@ export class ReportView {
         const rail = element('div', 'mx-report-observer-rail');
         rail.append(...report.observers.map(p => {
             const item = element('button', 'mx-record-person');
+            item.classList.toggle('mx-record-offline', !p.isOnline);
             item.type = 'button'; item.onclick = () => void this.playerInfo.open(p);
             const img = element('img', ''); img.src = p.avatar; img.alt = ''; img.loading = 'lazy';
             img.onerror = () => img.style.visibility = 'hidden';

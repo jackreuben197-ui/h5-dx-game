@@ -6,7 +6,7 @@ import type { BuyInWallet } from '../core/Seating.js';
 import { MttRoomLifecycle } from '../logic/MttRoomLifecycle.js';
 import { EnterRoomRequest } from '../net/requests/EnterRoomRequest.js';
 import type { GPS } from '@silenthill/agreement-web';
-import { getRoomLocation } from '../logic/RoomLocation.js';
+import { getRoomLocation, RoomLocationError } from '../logic/RoomLocation.js';
 import { CPErrorCode } from '../i18n/CPErrorCode.js';
 import { TableSettingNewLabels } from '../logic/TableSettingNewLabels.js';
 import { GameplayTableSettingData } from '../data/GameplayTableSettingData.js';
@@ -709,7 +709,9 @@ export class MxRoomHost implements RoomHost {
         }
       }
     } catch(error) {
-      if(this.current === c && !signal.aborted) { c.quote = undefined; void this.sync().catch(e=>this.report(e)); }
+      // A local GPS failure sent no room/seat request. Keep the quote so the same
+      // Confirm button can retry after the user grants permission or acquisition recovers.
+      if(this.current === c && !signal.aborted && !(error instanceof RoomLocationError)) { c.quote = undefined; void this.sync().catch(e=>this.report(e)); }
       throw error;
     } finally { c.seatingBusy = false; }
   }

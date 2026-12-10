@@ -68,3 +68,42 @@ test('H5 syncLanguage refreshes existing labels without entering or leaving the 
   entry.destroy();
   i18nMgr.setLanguage('cn');
 });
+
+test('club currency follows H5 config and refreshes existing labels in all languages', async () => {
+  await i18nMgr.initLanguage();
+  const transport = new FakeTransport();
+  const entry = new H5EntryController(transport, {});
+  const node = element();
+  i18nLabel.bind(node, () => i18nMgr.Get('Wallet_Balance'));
+  try {
+    for (const [locale, coin] of [['cn', '币'], ['zh', '幣'], ['en', 'Coins'], ['pt', 'Moedas']]) {
+      i18nMgr.setLanguage(locale);
+      const officialBalance = i18nMgr.Get('Wallet_Balance');
+      transport.emit('syncGlobalConfig', { raw: { channel_package_diamond_free_mode: true } });
+      assert.ok(node.children[0].nodeValue.includes(coin));
+      assert.equal(i18nMgr.Get('UICommon_Coin'), coin);
+      const name = 'UC 联盟币 Union Coins Moedas da União';
+      assert.equal(i18nMgr.Get('missing', [name, 10], '{0}: {1}UC / 2UC币 / SUCCESS'), `${name}: 10${coin} / 2${coin} / SUCCESS`);
+      transport.emit('syncGlobalConfig', { raw: { channel_package_diamond_free_mode: false } });
+      assert.equal(node.children[0].nodeValue, officialBalance);
+    }
+  } finally {
+    entry.destroy();
+    i18nMgr.setClubLinkMode(false);
+    i18nMgr.setLanguage('cn');
+  }
+});
+
+test('the club entry marker keeps coin labels when the diamond-free feature is disabled', async () => {
+  await i18nMgr.initLanguage();
+  const previous = globalThis.document;
+  try {
+    globalThis.document = { documentElement: { hasAttribute: name => name === 'data-channel-package' } };
+    i18nMgr.setClubLinkMode(false);
+    i18nMgr.setLanguage('cn');
+    assert.equal(i18nMgr.Get('Wallet_Balance'), '币余额');
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+});
