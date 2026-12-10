@@ -43,8 +43,9 @@ export class ReportView {
         this.filter.onchange = () => controller.filter(this.filter.checked);
         const label = element('label', 'mx-report-filter');
         label.append(this.filter, this.filterLabel);
-        this.dialog.header.append(this.room, label, this.deposit, this.remaining);
-        this.dialog.body.append(this.list, this.summary, this.observers);
+        const details = element('div', 'mx-report-details');
+        details.append(this.room, label, this.deposit, this.remaining);
+        this.dialog.body.append(details, this.dialog.status, this.list, this.summary, this.observers);
         this.pagination = new RecordPaginationView(round => void controller.select('mode', round));
         this.dialog.footer.append(this.pagination.root, this.tabs);
         this.bindings.bind({ panel: controller, report: controller.records.data.report });
@@ -184,7 +185,9 @@ export class ReportView {
             return cell;
         }));
         const rail = element('div', 'mx-report-observer-rail');
-        rail.append(...report.observers.map(p => {
+        const observers = [...report.observers].sort((a, b) =>
+            Number(b.isOnline) - Number(a.isOnline) || a.userRid - b.userRid);
+        rail.append(...observers.map(p => {
             const item = element('button', 'mx-record-person');
             item.classList.toggle('mx-record-offline', !p.isOnline);
             item.type = 'button'; item.onclick = () => void this.playerInfo.open(p);
