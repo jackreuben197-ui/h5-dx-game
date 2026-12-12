@@ -10,6 +10,30 @@ function storage(t) {
   return values;
 }
 
+test('all layouts start red, migrate hidden defaults and preserve explicit choices', t => {
+  const values = storage(t);
+  const settings = new TexasGamePersonalSettings('fishbase');
+  settings.originalCardBackPreview = 'original.png';
+  settings.setAccount(1);
+  for (const layout of ['balanced', 'classic', 'oval', 'original']) {
+    settings.updateAppearance({layout});
+    assert.equal(settings.selectedCardBack, 'red');
+    assert.equal(settings.tableAppearance.cardBack, 'red');
+  }
+  values.set('moyu_TABLE_PREFERENCES:v1:fishbase:2', JSON.stringify({
+    TABLE_APPEARANCE: {layout:'classic', cardBack:'original'}
+  }));
+  settings.setAccount(2);
+  assert.equal(settings.selectedCardBack, 'red');
+  settings.updateAppearance({cardBack:'blue', originalLayoutCardBack:'original'});
+  settings.setAccount(1);
+  assert.equal(settings.selectedCardBack, 'red');
+  settings.setAccount(2);
+  assert.equal(settings.tableAppearance.cardBack, 'blue');
+  settings.updateAppearance({layout:'original'});
+  assert.equal(settings.tableAppearance.cardBack, 'original');
+});
+
 test('remote playback choices default off and persist separately per account',t=>{
   storage(t);
   const prefs=new TexasGamePersonalSettings('fishbase');
