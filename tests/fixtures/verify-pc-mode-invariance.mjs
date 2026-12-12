@@ -19,7 +19,7 @@ try{
  };
  const measure=()=>page.evaluate(()=>{
   const frame=document.querySelector('#audit-stage').getBoundingClientRect();
-  const nodes=['.mx-viewport','.mx-board','.mx-public-slot','.mx-board .mx-card','.mx-pot','.mx-pool-item','.mx-pot-chip','.mx-room-info','.mx-operation','.mx-operation-button','.mx-quick-bet','.mx-navigation','.mx-nav-button','.mx-menu-back','.mx-menu','.mx-chat-button','.mx-support-button','.mx-table-add-chips','.mx-seat','.mx-hole-cards','.mx-card-slot','.mx-hole-cards .mx-card','.mx-seat-bet','.mx-seat-bet-chip','.mx-dealer','.mx-player-action'];
+  const nodes=['.mx-viewport','.mx-board','.mx-public-slot','.mx-board .mx-card','.mx-pot','.mx-pool-item','.mx-pot-chip','.mx-room-info','.mx-operation','.mx-operation-button','.mx-quick-bet','.mx-navigation','.mx-nav-button','.mx-menu','.mx-chat-button','.mx-support-button','.mx-table-add-chips','.mx-seat','.mx-hole-cards','.mx-card-slot','.mx-hole-cards .mx-card','.mx-seat-bet','.mx-seat-bet-chip','.mx-dealer','.mx-player-action'];
   const geometry={};
   for(const selector of nodes)geometry[selector]=[...document.querySelectorAll(selector)].filter(node=>node.checkVisibility()).map(node=>{
    const r=node.getBoundingClientRect(),s=getComputedStyle(node);

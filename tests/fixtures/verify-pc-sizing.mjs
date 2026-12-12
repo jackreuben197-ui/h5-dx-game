@@ -33,7 +33,7 @@ try{
    const centers=await page.locator('.mx-seat').evaluateAll(nodes=>nodes.map(n=>[n.dataset.seat,parseFloat(n.style.left),parseFloat(n.style.top)]));
    if(anchors)assert.deepEqual(centers,anchors,'PC layouts must share seat positions');else anchors=centers;
    assert.ok((await rect('.mx-support-button')).width<110,'support entry must keep its PC design size');
-   near((await rect('.mx-menu-back')).width,41.5459,'PC back button');
+   assert.equal(await page.locator('.mx-menu-back').count(),0,'No standalone leave button');
    near((await rect('.mx-menu')).width,41.5459,'PC settings button');
    near((await rect('.mx-support-button')).width,86.7463,'PC support button');
    await page.locator('.mx-table-safety').evaluate(node=>{node.hidden=false;});

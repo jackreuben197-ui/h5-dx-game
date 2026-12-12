@@ -72,9 +72,8 @@
 .mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-navigation .mx-nav-logo{width:58px;height:15px;margin:0}
 .mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-avatar-border{border:0!important;outline:0;box-shadow:none!important;left:-132px;top:-132px;width:264px;height:264px;background:url('./art/sprites.png') 33.333% 100%/400% 400% no-repeat!important}
 .mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-avatar-border::after{content:none}
-.mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-menu,.mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-menu-back{position:absolute;top:8px;left:60px;width:44px;height:44px;transform:none;background:url('./art/sprites.png') 33.333% 66.667%/400% 400% no-repeat!important;border:0;box-shadow:none}
-.mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-menu-back{left:8px;background-position:0 66.667%!important}
-.mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] :is(.mx-menu,.mx-menu-back)::before{content:none}
+.mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-menu{position:absolute;top:8px;left:8px;width:44px;height:44px;transform:none;background:url('./art/sprites.png') 33.333% 66.667%/400% 400% no-repeat!important;border:0;box-shadow:none}
+.mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-menu::before{content:none}
 .mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-support-button{width:44px;height:44px;top:8px;right:8px;background:url('./art/sprites.png') 66.667% 66.667%/400% 400% no-repeat!important}
 .mx-game[data-skin=style2] .mx-support-button>*{visibility:hidden}
 .mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-table-add-chips{top:8px;right:62px;width:56px;height:44px;background:#fff0d3!important;border:2px solid #d9ab76;border-radius:15px}
@@ -94,8 +93,7 @@
 .mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-navigation{background:#fff0d4!important;background-blend-mode:normal;opacity:1;backdrop-filter:none;border-radius:20px 20px 0 0!important}
 
 .mx-game[data-skin=style2]{container-type:size}
-.mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-menu{left:196px;top:26px;width:144px;height:144px}
-.mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-menu-back{left:26px;top:26px;width:144px;height:144px}
+.mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-menu{left:26px;top:26px;width:144px;height:144px}
 .mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-navigation .mx-nav-icon{width:30px;height:30px;flex-shrink:0}
 .mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-navigation .mx-nav-button{flex:1;width:auto;height:50px;max-width:96px;gap:0;font-size:11px!important}
 .mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-operation[data-mode=raise] .mx-operation-cancel{display:block;position:absolute;z-index:3}
@@ -120,7 +118,7 @@
 .mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-pot{font-size:56px;line-height:74px;padding:0 16px;border-radius:40px}
 .mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-pools{width:320px}
 .mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-add-time{width:48px!important;height:44px!important;font-size:10px!important}
-.mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-menu,.mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-menu-back{top:0}
+.mx-game[data-skin=style2] .mx-table[data-table-layout][data-orientation] .mx-menu{top:0}
 }
 
 @container (height < 734px) and (aspect-ratio < 1){

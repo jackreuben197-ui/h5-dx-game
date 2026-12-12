@@ -86,10 +86,10 @@
 /* All layouts share the original Figma glass buttons, including their icon effects. */
 .mx-table-menu{
   --mx-menu-unit:calc(var(--mx-menu-size) / var(--mx-TableMenuView-mx-menu-design-width));
-  position:absolute;top:var(--mx-TableMenuView-mx-table-menu-top);left:var(--mx-TableMenuView-mx-table-menu-left);display:flex;gap:var(--mx-TableMenuView-mx-table-menu-gap);z-index:5;pointer-events:none;
+  position:absolute;top:var(--mx-TableMenuView-mx-table-menu-top);left:var(--mx-TableMenuView-mx-table-menu-left);display:flex;z-index:5;pointer-events:none;
   transform-origin:var(--mx-TableMenuView-mx-table-menu-transform-origin) var(--mx-TableMenuView-mx-table-menu-transform-origin-2);transform:scale(var(--mx-menu-scale,1)) translate(var(--mx-menu-left),var(--mx-menu-top));
 }
-.mx-menu-back,.mx-menu{
+.mx-menu{
   position:relative;inset:auto;display:block;flex:none;width:var(--mx-menu-size);height:calc(var(--mx-TableMenuView-mx-menu-design-height) * var(--mx-menu-unit));padding:var(--mx-TableMenuView-mx-menu-padding);
   border:0;background-color:transparent;color:white;pointer-events:auto;
   border-radius:calc(var(--mx-TableMenuView-mx-menu-border-radius) * var(--mx-menu-unit));
@@ -101,7 +101,7 @@
   width:calc(var(--mx-TableMenuView-mx-menu-art-width) * var(--mx-menu-unit));height:calc(var(--mx-TableMenuView-mx-menu-art-height) * var(--mx-menu-unit));
   background-repeat:no-repeat;pointer-events:none;
 }
-:is(.mx-menu-back,.mx-menu):focus-visible{outline:2px solid #fff;outline-offset:2px}
+.mx-menu:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .mx-menu-label{display:none}
 .mx-game:has(.mx-settings-overlay:not([hidden]))~.mx-test-menu{visibility:hidden}
 /* Keep the exported foreground in its original bottom slice; the source art removes the inner arc. */

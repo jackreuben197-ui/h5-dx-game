@@ -6,7 +6,6 @@
     "y": 0
   },
   "paths": {
-    "back": "raw/table-menu/back.png",
     "menu": "raw/table-menu/menu.png",
     "switchTrack": "raw/ui/switchTrack.png",
     "switchKnob": "raw/ui/switchKnob.png",
@@ -19,14 +18,12 @@
     "menuKeepSeat": "raw/ui/menuKeepSeat.png"
   },
   "images": {
-    "back": { "pack": false },
     "menu": { "pack": false }
   },
   "layout": {
     "css": {
       "mx-table-menu-top": "0",
       "mx-table-menu-left": "0",
-      "mx-table-menu-gap": "58px",
       "mx-table-menu-transform-origin": "0",
       "mx-table-menu-transform-origin-2": "0",
       "mx-menu-padding": "0",
