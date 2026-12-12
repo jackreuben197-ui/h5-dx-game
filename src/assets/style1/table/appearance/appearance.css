@@ -1,3 +1,5 @@
+.mx-game{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.mx-game :is(input,textarea,[contenteditable=''],[contenteditable='true'],[contenteditable='plaintext-only']){-webkit-touch-callout:default;-webkit-user-select:text;user-select:text}
 .mx-table{--mx-table-text-scale:1;--mx-accent:#00b98b;--mx-avatar-radius:50%}
 .mx-table[data-table-layout=balanced]{--mx-avatar-radius:28%}
 .mx-table[data-felt=solid]{background-size:100% 100%;background-repeat:no-repeat}

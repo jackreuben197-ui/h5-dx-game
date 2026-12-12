@@ -24,6 +24,11 @@ export class TableMedia extends EventSource {
   private audio?: ILocalAudioTrack;
   private disposed = false;
   private audioInterrupted = false;
+  private audioChanging = false;
+  private captureLost = false;
+  private unwatchAudio?: () => void;
+  private permission?: PermissionStatus;
+  private unwatchPermission?: () => void;
   get microphoneActive(): boolean {
     const track=this.audio?.getMediaStreamTrack();
     return this.microphone && !!this.audio?.enabled && !this.audioInterrupted && !!track && track.readyState==='live' && !track.muted;
@@ -43,66 +48,140 @@ export class TableMedia extends EventSource {
   private lastOrder = false;
   private volumeTimer?: ReturnType<typeof setInterval>;
   private playbackVolumes=new WeakMap<IRemoteAudioTrack,number>();
-  private resumeAudio=()=>{for(const user of this.client?.remoteUsers??[])if(this.remoteMicrophone&&!this.blockedAudio.has(Number(user.uid))&&user.audioTrack&&!user.audioTrack.isPlaying)user.audioTrack.play();};
+  private resumeAudio=()=>{
+    for(const user of this.client?.remoteUsers??[])if(this.remoteMicrophone&&!this.blockedAudio.has(Number(user.uid))&&user.audioTrack&&!user.audioTrack.isPlaying){
+      try{user.audioTrack.play();}catch(error){this.diagnose('playback-resume-failed',error);}
+    }
+  };
+  private resumeMedia=()=>{if(document.visibilityState!=='hidden'){this.inspectMicrophone();this.resumeAudio();}};
   constructor(readonly data: ProtocolRoomData, readonly uid: number, private http: HttpClient,
     private global: GlobalConfigStore, private signal: AbortSignal, private notify: (message: string) => void,
-    private matchID: number) {
+    private matchID: number, private standupForMicrophone: () => Promise<unknown> = async()=>{}) {
     super();
     const r = data.record!;
     this.config = new VideoAntiCheatConfig(r.antiCheatType,r.antiCheatTimelimit,r.antiCheatVideoType,
       r.micSeatSwitch===1,r.micMiddleSwitch===1,r.videoSeatSwitch===1,r.videoMiddleSwitch===1,
       r.powerSaving===1,r.powerSavingSeatSwitch===1,r.powerSavingMiddleSwitch===1,r.antiCheatOrderType,r.videoVerifyType);
     this.remoteCamera = this.setting.enableCamera;
-    if(typeof document!=='undefined')document.addEventListener('pointerdown',this.resumeAudio);
+    if(typeof document!=='undefined'){
+      document.addEventListener('pointerdown',this.resumeAudio);
+      document.addEventListener('visibilitychange',this.resumeMedia);
+    }
     signal.addEventListener('abort',()=>this.destroy(),{once:true});
   }
   get setting() { return this.config.getSeatedSetting(); }
   get seated() { return !!this.data.snapshot?.playersList.some(p=>p.userRid===this.uid&&p.seatId===this.data.snapshot?.myInfo?.seatId); }
   private changed() { if(!this.disposed)this.emit(TableMedia.CHANGE); }
-  private fail(error: unknown) { if(!this.disposed&&!this.signal.aborted)this.notify(error instanceof Error?error.message:String(error)); }
+  private diagnose(event:string,error?:unknown) {
+    // Codes and media state only: never log tokens, channel names or user IDs.
+    try{console.warn('[MX RTC]',{event,code:(error as {code?:unknown;name?:unknown}|undefined)?.code??(error as {name?:unknown}|undefined)?.name,
+      type:this.config.antiCheatType,joined:this.joined,seated:this.seated,microphone:this.microphone,
+      visibility:typeof document==='undefined'?'unknown':document.visibilityState});}catch{}
+  }
+  private fail(error: unknown) { if(!this.disposed&&!this.signal.aborted){this.diagnose('error',error);this.notify(error instanceof Error?error.message:String(error));} }
   private run(task:()=>Promise<void>) { const result=this.queue.then(task);this.queue=result.catch(error=>this.fail(error));return result; }
   private loadSdk() { return import('agora-rtc-sdk-ng'); }
+  private releaseAudio():void {
+    this.unwatchAudio?.();this.unwatchAudio=undefined;
+    const audio=this.audio;this.audio=undefined;this.audioInterrupted=false;
+    audio?.stop();audio?.close();
+  }
+  private inspectMicrophone():void {
+    if(this.permission?.state==='denied')this.microphoneUnavailable('permission-denied');
+    else if(this.audio?.enabled&&!this.audioChanging&&this.audio.getMediaStreamTrack().readyState==='ended')
+      this.microphoneUnavailable('track-ended');
+  }
+  private async watchMicrophonePermission(generation:number):Promise<void> {
+    if(typeof navigator==='undefined'||!navigator.permissions?.query)return;
+    try{
+      const permission=await navigator.permissions.query({name:'microphone' as PermissionName});
+      if(this.disposed||this.signal.aborted||generation!==this.generation||!this.seated)return;
+      const changed=()=>{if(generation===this.generation)this.inspectMicrophone();};
+      this.permission=permission;permission.addEventListener('change',changed);
+      this.unwatchPermission=()=>{permission.removeEventListener('change',changed);this.permission=undefined;};
+      changed();
+    }catch{} // Older WebKit versions do not support querying microphone permission.
+  }
+  private microphoneUnavailable(reason:'permission-denied'|'track-ended'):void {
+    if(this.disposed||this.signal.aborted||!this.seated||this.captureLost)return;
+    this.diagnose(reason);this.captureLost=true;
+    const generation=++this.generation;
+    this.unwatchPermission?.();this.unwatchPermission=undefined;
+    this.cancelRandom();this.randomActivated=false;
+    this.microphone=false;this.camera=false;this.joined=false;this.speaking.clear();
+    this.releaseAudio();this.video?.stop();this.video?.close();this.video=undefined;
+    this.changed();
+    this.notify(i18nMgr.Get(reason==='permission-denied'?'MX_MicrophonePermissionRevoked':'MX_MicrophoneCaptureEnded'));
+    // Room membership belongs to the host. Only leave RTC; the server decides when the seat is released.
+    void this.run(()=>this.leave()).catch(()=>{});
+    void Promise.resolve().then(()=>{
+      if(!this.disposed&&!this.signal.aborted&&generation===this.generation&&this.seated)return this.standupForMicrophone();
+    }).catch(error=>{
+      if(!this.disposed&&!this.signal.aborted&&generation===this.generation&&this.seated){
+        this.diagnose('standup-failed',error);this.notify(i18nMgr.Get('MX_MicrophoneStandupFailed'));
+      }
+    });
+  }
+  private microphoneDenied(error:unknown,generation:number):boolean {
+    const value=error as {code?:string;name?:string};
+    if(!['PERMISSION_DENIED','NotAllowedError','PermissionDeniedError'].includes(value?.code??value?.name??''))return false;
+    if(generation===this.generation)this.microphoneUnavailable('permission-denied');
+    return true;
+  }
   /** Muting only stops transmission; disabling also releases microphone capture on iOS. */
   private async setMicrophone(enabled:boolean,generation:number):Promise<void> {
     const client=this.client;
-    const valid=()=>!this.disposed&&generation===this.generation&&this.client===client&&this.seated;
+    const valid=()=>!this.disposed&&!this.captureLost&&generation===this.generation&&this.client===client&&this.seated;
     if(!client||!valid())return;
     if(this.audio){
       const audio=this.audio;
+      this.audioChanging=true;
       try{if(audio.enabled!==enabled)await audio.setEnabled(enabled);}
       catch(error){
-        audio.close();
-        if(this.audio===audio){this.audio=undefined;this.microphone=false;this.changed();}
+        if(this.audio===audio){this.releaseAudio();this.microphone=false;this.changed();}else audio.close();
+        if(this.microphoneDenied(error,generation)){void client.unpublish(audio).catch(()=>{});return;}
         await client.unpublish(audio).catch(()=>{});
         throw error;
-      }
+      }finally{this.audioChanging=false;}
       if(!valid()){audio.close();return;}
       const native=audio.getMediaStreamTrack();
       this.audioInterrupted=native.muted||native.readyState!=='live';
+      if(enabled)this.inspectMicrophone();
       return;
     }
     // Listening and joining with the microphone off must not acquire a capture track.
     if(!enabled)return;
     const {default:AgoraRTC}=await this.loadSdk();
     if(!valid())return;
-    const audio=await AgoraRTC.createMicrophoneAudioTrack({encoderConfig:AgoraConfig.audioEncoder});
+    let audio:ILocalAudioTrack;
+    try{audio=await AgoraRTC.createMicrophoneAudioTrack({encoderConfig:AgoraConfig.audioEncoder});}
+    catch(error){if(this.microphoneDenied(error,generation))return;throw error;}
     if(!valid()){audio.close();return;}
     this.audio=audio;this.audioInterrupted=false;
     const refresh=()=>{
       if(valid()&&this.audio===audio){
         const native=audio.getMediaStreamTrack();
-        this.audioInterrupted=native.muted||native.readyState!=='live';this.changed();
+        this.audioInterrupted=native.muted||native.readyState!=='live';this.inspectMicrophone();this.changed();
       }
     };
     let native:MediaStreamTrack;
-    const watch=()=>{
-      native?.removeEventListener('mute',refresh);native?.removeEventListener('unmute',refresh);
-      native=audio.getMediaStreamTrack();
-      native.addEventListener('mute',refresh);native.addEventListener('unmute',refresh);refresh();
+    const ended=()=>{if(valid()&&this.audio===audio&&audio.enabled&&!this.audioChanging)this.microphoneUnavailable('track-ended');};
+    const interrupted=()=>{if(valid()){this.diagnose('track-muted');refresh();}};
+    const resumed=()=>{if(valid()){this.diagnose('track-unmuted');refresh();}};
+    const unwatch=()=>{
+      native?.removeEventListener('mute',interrupted);native?.removeEventListener('unmute',resumed);native?.removeEventListener('ended',ended);
     };
-    audio.on('track-ended',refresh);audio.on('track-updated',watch);watch();
+    const watch=()=>{
+      unwatch();
+      if(!valid()||this.audio!==audio)return;
+      native=audio.getMediaStreamTrack();
+      native.addEventListener('mute',interrupted);native.addEventListener('unmute',resumed);native.addEventListener('ended',ended);refresh();
+    };
+    audio.on('track-ended',ended);audio.on('track-updated',watch);
+    this.unwatchAudio=()=>{unwatch();audio.off('track-ended',ended);audio.off('track-updated',watch);};watch();
+    if(!valid())return;
     try{await client.publish(audio);}
-    catch(error){audio.close();if(this.audio===audio)this.audio=undefined;await client.unpublish(audio).catch(()=>{});throw error;}
+    catch(error){if(this.audio===audio)this.releaseAudio();else audio.close();await client.unpublish(audio).catch(()=>{});throw error;}
     if(!valid()){audio.close();return;}
     refresh();
   }
@@ -124,9 +203,11 @@ export class TableMedia extends EventSource {
     if(this.disposed)return;
     const identity=this.config.isInVideoRoom&&this.seated?`${this.data.record?.rid}:${this.matchID}:${this.data.snapshot?.myInfo?.seatId}`:'';
     if(identity!==this.identity){
-      this.video?.stop();this.video?.close();this.audio?.stop();this.audio?.close();
       this.identity=identity;const generation=++this.generation;
+      this.unwatchPermission?.();this.unwatchPermission=undefined;this.captureLost=false;
+      this.video?.stop();this.video?.close();this.releaseAudio();
       this.cancelRandom();this.randomActivated=false;this.camera=false;this.microphone=false;this.joined=false;this.changed();
+      if(identity)void this.watchMicrophonePermission(generation);
       void this.run(async()=>{await this.leave();if(identity&&generation===this.generation&&!this.disposed)await this.join(generation);}).catch(()=>{});
     }
     const ids=new Set(this.data.snapshot?.playersList.map(p=>p.userRid));
@@ -146,7 +227,7 @@ export class TableMedia extends EventSource {
   }
   private async join(generation:number):Promise<void> {
     this.busy=true;this.changed();
-    const valid=()=>!this.disposed&&generation===this.generation&&this.seated;
+    const valid=()=>!this.disposed&&!this.captureLost&&generation===this.generation&&this.seated;
     try {
       const {default:AgoraRTC}=await this.loadSdk();
       if(!valid())return;
@@ -157,7 +238,7 @@ export class TableMedia extends EventSource {
       client.on('user-published',user=>{if(valid())void this.subscribe(user).then(()=>{if(valid())this.changed();}).catch(error=>this.fail(error));});
       client.on('user-unpublished',(user,kind)=>{if(kind==='video')user.videoTrack?.stop();else user.audioTrack?.stop();this.changed();});
       client.on('user-left',user=>{user.videoTrack?.stop();user.audioTrack?.stop();this.speaking.delete(Number(user.uid));this.changed();});
-      client.on('connection-state-change',()=>this.changed());
+      client.on('connection-state-change',(state,previous,reason)=>{if(valid()){this.diagnose(`connection:${previous}->${state}`,{code:reason});this.changed();}});
       client.on('user-info-updated',()=>this.changed());
 
       await client.join(AgoraConfig.appId,channel,await this.token(channel),this.uid);
@@ -175,12 +256,13 @@ export class TableMedia extends EventSource {
       this.maskId=setting.openPowerSaving?this.config.getVisibleVideoMaskId(mine.videoMaskId||1):0;
       if(this.config.isOptionalVideoMaskMode&&mine.videoMaskId!==this.maskId)await this.saveMask(this.maskId);
       this.volumeTimer=setInterval(()=>{
+        this.inspectMicrophone();if(!valid())return;
         let uid=0,volume=0;
         for(const user of client.remoteUsers){
           if(!this.remoteMicrophone||this.blockedAudio.has(Number(user.uid))||!user.hasAudio)continue;
           const level=user.audioTrack?.getVolumeLevel()??0;if(level>volume){volume=level;uid=Number(user.uid);}
         }
-        if(this.audio?.enabled&&!this.audio.muted){const level=this.audio.getVolumeLevel();if(level>volume){volume=level;uid=this.uid;}}
+        if(this.microphoneActive){const level=this.audio!.getVolumeLevel();if(level>volume){volume=level;uid=this.uid;}}
         if(volume<0.6)uid=0;
         const interrupted=!!this.audio&&(this.audio.getMediaStreamTrack().muted||this.audio.getMediaStreamTrack().readyState!=='live');
         if(interrupted!==this.audioInterrupted){this.audioInterrupted=interrupted;this.changed();}
@@ -228,7 +310,7 @@ export class TableMedia extends EventSource {
   private async setLocal(camera:boolean,microphone:boolean):Promise<void> {
     const generation=this.generation;
     return this.run(async()=>{
-      if(!this.joined||generation!==this.generation)return;
+      if(!this.joined||this.captureLost||generation!==this.generation)return;
       await this.video?.setMuted(!camera);await this.setMicrophone(microphone,generation);
       if(this.disposed||generation!==this.generation)return;
       this.camera=camera;this.microphone=microphone;this.changed();
@@ -289,7 +371,7 @@ export class TableMedia extends EventSource {
   }
   /** CC 902 random verification; 1132 remains the old empty ForceVideo message. */
   randomVerify():void {
-    if(this.config.mode!==VideoModel.RANDOM||!this.seated||this.randomStart)return;
+    if(this.captureLost||this.config.mode!==VideoModel.RANDOM||!this.seated||this.randomStart)return;
     let raw=this.global.get<unknown>(this.matchID?'anti_cheat_video_config_mtt':'anti_cheat_video_config')??this.global.get('anti_cheat_video_config');
     if(typeof raw==='string'){try{raw=JSON.parse(raw);}catch{raw={};}}
     const value=(raw??{}) as {random_countdown?:number;time_limit?:number};
@@ -303,10 +385,17 @@ export class TableMedia extends EventSource {
   private async leave():Promise<void> {
     clearInterval(this.volumeTimer);this.volumeTimer=undefined;
     this.joined=false;this.camera=false;this.microphone=false;this.maskId=0;this.speaking.clear();this.blockedAudio.clear();this.blockedVideo.clear();
-    this.video?.stop();this.video?.close();this.video=undefined;this.audio?.stop();this.audio?.close();this.audio=undefined;
+    this.video?.stop();this.video?.close();this.video=undefined;this.releaseAudio();
     const client=this.client;this.client=undefined;
     client?.remoteUsers.forEach(user=>{user.videoTrack?.stop();user.audioTrack?.stop();});
     client?.removeAllListeners();if(client)await client.leave();this.changed();
   }
-  destroy():void {if(this.disposed)return;this.disposed=true;if(typeof document!=='undefined')document.removeEventListener('pointerdown',this.resumeAudio);++this.generation;this.cancelRandom();this.video?.close();this.audio?.close();void this.run(()=>this.leave()).catch(()=>{});this.clear();}
+  destroy():void {
+    if(this.disposed)return;this.disposed=true;++this.generation;
+    if(typeof document!=='undefined'){
+      document.removeEventListener('pointerdown',this.resumeAudio);document.removeEventListener('visibilitychange',this.resumeMedia);
+    }
+    this.unwatchPermission?.();this.unwatchPermission=undefined;
+    this.cancelRandom();this.video?.close();this.releaseAudio();void this.run(()=>this.leave()).catch(()=>{});this.clear();
+  }
 }

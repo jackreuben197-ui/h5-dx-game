@@ -266,7 +266,7 @@ export class ActionControls {
       const valueBg=node('span','mx-quick-value-bg');SpriteAtlas.paint(valueBg,'betValue');
       const value=node('span','mx-quick-value');
       i18nLabel.bind(ratio,()=>item.label);
-      chipLabel(value,()=>ChipFormatter.format(item.amount,this.state?.smallBlind,this.state?.showBB));
+      chipLabel(value,()=>item.action==='allin'?'allin':ChipFormatter.format(item.amount,this.state?.smallBlind,this.state?.showBB));
       button.append(bg,title,ratio,valueBg,value);
       const point=layout[items.length]?.[index];
       if(point){

@@ -10,7 +10,8 @@ import {pb} from './helpers/protocol-fixture.mjs';
 const config=(type,mode,...switches)=>new VideoAntiCheatConfig(type,30,mode,...(switches.length?switches:[true,true,true,true,true,true,true]),1,1);
 // Run the room lifecycle against SDK/device boundaries; count live capture, not just UI flags.
 function mediaFixture(t,type=2,mode=0,record={}){
- const data=new ProtocolRoomData(),abort=new AbortController(),global=new GlobalConfigStore(),errors=[],tracks=[],clients=[],audioConfigs=[],subscriptions=[];
+ const data=new ProtocolRoomData(),abort=new AbortController(),global=new GlobalConfigStore(),errors=[],tracks=[],clients=[],audioConfigs=[],subscriptions=[],standups=[];
+ const diagnostics=[];t.mock.method(console,'warn',(...args)=>diagnostics.push(args));
  data.record={...new pb.RoomRecord().toObject(),rid:42,antiCheatType:type,antiCheatVideoType:mode,...record};
  data.snapshot={playersList:[{seatId:1,userRid:8},{seatId:2,userRid:9}],myInfo:{seatId:1},operatorList:[]};
  function createTrack(kind){
@@ -19,6 +20,8 @@ function mediaFixture(t,type=2,mode=0,record={}){
   let current=native();
   const track={kind,enabled:true,muted:false,closed:false,
    on(event,callback){listeners.set(event,callback);},
+   off(event,callback){if(listeners.get(event)===callback)listeners.delete(event);},
+   emit(event){listeners.get(event)?.();},
    stop(){},close(){this.closed=true;current.stop();},
    getMediaStreamTrack:()=>current,getVolumeLevel:()=>1,
    async setMuted(muted){this.muted=muted;},
@@ -48,10 +51,10 @@ function mediaFixture(t,type=2,mode=0,record={}){
   async createMicrophoneAudioTrack(config){audioConfigs.push(config);return createTrack('audio');},
   async createCameraVideoTrack(){return createTrack('video');}
  };
- const media=new TableMedia(data,8,{async request(){return 'test-token';}},global,abort.signal,error=>errors.push(error),0);
+ const media=new TableMedia(data,8,{async request(){return 'test-token';}},global,abort.signal,error=>errors.push(error),0,async()=>{standups.push(data.snapshot.myInfo.seatId);});
  media.loadSdk=async()=>({default:sdk});
  t.after(async()=>{abort.abort();await media.queue;});
- return {media,data,global,abort,errors,tracks,clients,sdk,createTrack,audioConfigs,subscriptions,
+ return {media,data,global,abort,errors,tracks,clients,sdk,createTrack,audioConfigs,subscriptions,standups,diagnostics,
   get captures(){return tracks.filter(track=>track.kind==='audio'&&track.getMediaStreamTrack().readyState==='live').length;},
   async join(){media.sync();await media.queue;assert.equal(media.joined,true);}
  };
@@ -148,6 +151,7 @@ test('voice room listens without capture; repeated mic toggles stop and restart 
  f.data.snapshot.myInfo.seatId=1;await f.join();
  assert.equal(f.captures,0);assert.equal(media.audio,undefined);assert.equal(media.microphone,false);
  assert.deepEqual(f.errors,[]);
+ assert.deepEqual(f.standups,[],'normal mic toggles and standing must not be treated as permission loss');
 });
 
 test('forced video room still starts audio and abort releases all capture',async(t)=>{
@@ -223,4 +227,96 @@ test('republishing a retained remote track still notifies the microphone view',a
  await f.media.subscribe(user);await Promise.resolve();
  assert.equal(f.media.audioEnabled(9),true);assert.ok(changes>0);
  assert.equal(f.subscriptions.length,1,'an existing track does not need a duplicate subscription');
+});
+
+function mockPermission(t,query){
+ const original=Object.getOwnPropertyDescriptor(globalThis,'navigator');
+ Object.defineProperty(globalThis,'navigator',{configurable:true,value:{permissions:{query}}});
+ t.after(()=>{if(original)Object.defineProperty(globalThis,'navigator',original);else delete globalThis.navigator;});
+}
+
+for(const source of ['native','sdk','poll'])test(`${source} recording end requests one standup, releases capture and retains the room`,async(t)=>{
+ t.mock.timers.enable({apis:['setInterval']});
+ const f=mediaFixture(t);await f.join();await f.media.toggle('voice');
+ const audio=f.media.audio,native=audio.getMediaStreamTrack();
+ if(source==='sdk')audio.emit('track-ended');
+ else{native.readyState='ended';if(source==='native')native.dispatchEvent(new Event('ended'));else t.mock.timers.tick(300);}
+ native.dispatchEvent(new Event('ended'));audio.emit('track-ended');
+ await f.media.queue;
+ assert.deepEqual(f.standups,[1]);assert.equal(f.errors.length,1);assert.match(f.errors[0],/麦克风录音已停止/);
+ assert.equal(audio.closed,true);assert.equal(f.captures,0);assert.equal(f.media.joined,false);assert.equal(f.clients[0].left,true);
+ assert.equal(f.data.snapshot.myInfo.seatId,1,'only the authoritative server message may release the seat');
+ f.media.sync();await f.media.queue;await f.media.toggle('voice');
+ assert.equal(f.clients.length,1,'room updates must not reopen capture while waiting for standup');
+ assert.equal(f.captures,0);
+ f.data.snapshot.myInfo.seatId=0;f.media.sync();await f.media.queue;
+ f.data.snapshot.myInfo.seatId=1;await f.join();await f.media.toggle('voice');
+ assert.equal(f.media.microphoneActive,true,'a later seat session can acquire capture again');
+});
+
+test('temporary native mute and RTC reconnect do not stand up; muted local audio is not shown as speaking',async(t)=>{
+ t.mock.timers.enable({apis:['setInterval']});
+ const f=mediaFixture(t);await f.join();await f.media.toggle('voice');
+ const native=f.media.audio.getMediaStreamTrack();
+ native.muted=true;native.dispatchEvent(new Event('mute'));t.mock.timers.tick(900);
+ assert.equal(f.media.microphoneActive,false);assert.deepEqual([...f.media.speaking],[]);
+ f.clients[0].handlers.get('connection-state-change')('RECONNECTING','CONNECTED','NETWORK_ERROR');
+ native.muted=false;native.dispatchEvent(new Event('unmute'));t.mock.timers.tick(300);
+ assert.equal(f.media.microphoneActive,true);assert.deepEqual(f.standups,[]);assert.deepEqual(f.errors,[]);
+ const metadata=f.diagnostics.map(entry=>entry[1]);
+ assert.ok(metadata.some(value=>value.event==='track-muted'));
+ assert.ok(metadata.every(value=>!('uid' in value)&&!('token' in value)&&!('channel' in value)));
+});
+
+test('permission revocation while mic is closed still stands up once and detaches the permission listener',async(t)=>{
+ const permission=Object.assign(new EventTarget(),{state:'granted'});
+ mockPermission(t,async()=>permission);
+ const f=mediaFixture(t);await f.join();assert.equal(f.captures,0);
+ permission.state='denied';permission.dispatchEvent(new Event('change'));permission.dispatchEvent(new Event('change'));
+ await f.media.queue;
+ assert.deepEqual(f.standups,[1]);assert.equal(f.errors.length,1);assert.match(f.errors[0],/麦克风权限已关闭/);
+ assert.equal(f.media.permission,undefined);assert.equal(f.clients[0].left,true);
+});
+
+test('unsupported permission query uses native track events without failing the room',async(t)=>{
+ mockPermission(t,()=>{throw new TypeError('microphone permission is unsupported');});
+ const f=mediaFixture(t);await f.join();await f.media.toggle('voice');
+ f.media.audio.emit('track-ended');await f.media.queue;
+ assert.deepEqual(f.standups,[1]);assert.equal(f.errors.length,1);
+});
+
+for(const exit of ['stand','abort'])test(`late permission query after ${exit} cannot stand up an expired session`,async(t)=>{
+ let resolvePermission;
+ mockPermission(t,()=>new Promise(resolve=>{resolvePermission=resolve;}));
+ const f=mediaFixture(t);await f.join();
+ if(exit==='abort')f.abort.abort();else{f.data.snapshot.myInfo.seatId=0;f.media.sync();}
+ const permission=Object.assign(new EventTarget(),{state:'denied'});
+ resolvePermission(permission);await f.media.queue;
+ permission.dispatchEvent(new Event('change'));
+ assert.deepEqual(f.standups,[]);assert.deepEqual(f.errors,[]);assert.equal(f.media.permission,undefined);
+});
+
+for(const stage of ['create','restart','join'])test(`microphone permission denial during ${stage} becomes a standup instead of a raw error or rejoin`,async(t)=>{
+ const f=mediaFixture(t,stage==='join'?3:2,stage==='join'?VideoModel.FULL_TIME:0);
+ const denied=Object.assign(new Error('device permission denied'),{code:'PERMISSION_DENIED'});
+ if(stage==='restart'){
+  await f.join();await f.media.toggle('voice');await f.media.toggle('voice');
+  f.media.audio.setEnabled=async()=>{throw denied;};
+ }else f.sdk.createMicrophoneAudioTrack=async()=>{throw denied;};
+ if(stage==='join'){f.media.sync();await f.media.queue;}
+ else{if(stage!=='restart')await f.join();await f.media.toggle('voice');}
+ await f.media.queue;
+ assert.deepEqual(f.standups,[1]);assert.equal(f.errors.length,1);assert.match(f.errors[0],/麦克风权限已关闭/);
+ assert.equal(f.captures,0);assert.equal(f.media.joined,false);assert.equal(f.media.microphone,false);
+ assert.ok(f.tracks.every(track=>track.closed));
+});
+
+test('failed automatic standup remains in the room with a manual retry prompt and no duplicate request',async(t)=>{
+ const f=mediaFixture(t);await f.join();await f.media.toggle('voice');
+ let attempts=0;
+ f.media.standupForMicrophone=async()=>{attempts++;throw new Error('standup timeout');};
+ f.media.audio.emit('track-ended');await f.media.queue;await Promise.resolve();
+ assert.equal(attempts,1);assert.equal(f.errors.length,2);assert.match(f.errors[1],/自动站起失败/);
+ assert.equal(f.data.snapshot.myInfo.seatId,1);assert.equal(f.captures,0);
+ f.media.sync();await f.media.queue;assert.equal(attempts,1);
 });

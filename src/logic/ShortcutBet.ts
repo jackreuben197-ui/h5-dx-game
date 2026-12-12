@@ -13,7 +13,9 @@ export class ShortcutBet {
     const maxAmount=onlyAllInRaise?myChip:b.max>0?Math.min(b.max,myChip):myChip;
     if(minAmount>maxAmount)return [];
     return shortcuts.map(v=>{
-      const amount=Math.min(maxAmount,Math.max(minAmount,Math.floor(pot*v.percent+myCall)));
+      const requested=Math.max(minAmount,Math.floor(pot*v.percent+myCall));
+      if(hasAllIn&&requested>=myChip)return {label:v.name,amount:myChip,action:'allin'};
+      const amount=Math.min(maxAmount,requested);
       return {label:v.name,amount,action:hasAllIn&&amount===myChip?'allin':'raise'};
     });
   }

@@ -127,12 +127,16 @@ export class H5EntryController {
     }
     if (message.action === 'enterMtt') {
       const info = p.matchInfo as Record<string, unknown> | undefined;
-      const matchID = Number(p.matchId), roomID = Number(p.roomId ?? 0);
+      // Older H5 bridge messages provide the identifier in matchInfo, as CC reads it.
+      const matchID = Number(p.matchId ?? info?.match_id), roomID = Number(p.roomId ?? 0);
       if (!Number.isSafeInteger(matchID) || matchID <= 0 || !Number.isSafeInteger(roomID) || roomID < 0 || !this.token) {
         this.toast('赛事入桌参数不完整'); return;
       }
       const current=this.game.getState();
-      if(current.target?.matchID===matchID&&['loading','entering','table'].includes(current.phase)&&(roomID===0||current.target.roomID===roomID))return;
+      if(current.target?.matchID===matchID&&['loading','entering','table'].includes(current.phase)&&(roomID===0||current.target.roomID===roomID)){
+        this.transport.send('h5Hide');
+        return;
+      }
       void this.game.enter({roomID, matchID, roomType:Number(info?.type ?? 512), observer:!!p.isLookOn, clubID:this.currentClubID || Number(info?.club_id ?? 0)});
       return;
     }

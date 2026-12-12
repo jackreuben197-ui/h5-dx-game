@@ -69,6 +69,7 @@ interface RoomContext {
   quote?: BuyInQuote;
   panelFunds?: RoomPanelCache<{wallet:BuyInWallet;diamondBalance?:number}>;
   seatingBusy?: boolean;
+  standupTask?: Promise<boolean>;
   agreedPost?: string;
   showdownPending?: boolean;
   watchPending?: boolean;
@@ -312,7 +313,9 @@ export class MxRoomHost implements RoomHost {
     this.roomData.media?.destroy();
     this.roomData = data;
     if([2,3].includes(data.record?.antiCheatType??0))
-      data.media = new TableMedia(data,this.session.userRID,this.http,this.globalConfig,signal,message=>this.transport.send('showToast',{message}),target.matchID);
+      data.media = new TableMedia(data,this.session.userRID,this.http,this.globalConfig,signal,message=>this.transport.send('showToast',{message}),target.matchID,async()=>{
+        if(this.current===context&&this.roomData===data&&!signal.aborted)await this.requestStandup(context,signal);
+      });
     if(data.mtt){
       const active=()=>this.current===context&&!signal.aborted;
       this.mttLifecycle=new MttRoomLifecycle(data,target,this.client,pb,this.transport,signal,active,
@@ -603,8 +606,6 @@ export class MxRoomHost implements RoomHost {
     try { await this.roomData.media?.prepareSeat(); }
     catch(error) {
       if(signal.aborted)throw error;
-      const timer=setTimeout(()=>{if(this.current===c&&!c.signal.aborted)c.receive({type:'closed',roomID:target.roomID,matchID:target.matchID,reason:''});},3000);
-      c.signal.addEventListener('abort',()=>clearTimeout(timer),{once:true});
       throw new Error(i18nMgr.Get('MX_MediaPermission'));
     }
     signal.throwIfAborted();
@@ -625,8 +626,8 @@ export class MxRoomHost implements RoomHost {
     signal.throwIfAborted();
     if(this.seatContext(target,seat)!==c)throw new Error('房间会话已更换');
     if(!direct && this.roomData.record?.goldType !== 1) throw new Error('当前钱包类型的带入流程尚未接入');
-    // CC restricts wallets to the entry club only in channel packages.
-    // A normal alliance table may be funded by a different member club.
+    // Private packages must only fund from the entry club, including returns.
+    // Normal alliance tables may use another member club's wallet.
     const channelClubID = this.globalConfig.isChannelDiamondFreeMode ? (target.clubID || this.roomData.record!.clubId) : 0;
     const wallets = (result.wallet ?? []).filter(w => !this.globalConfig.isChannelDiamondFreeMode || (channelClubID > 0 && w.club_id === channelClubID));
     if(!direct && !wallets.length) throw new Error('未找到可用的支付钱包');
@@ -858,17 +859,28 @@ export class MxRoomHost implements RoomHost {
   async standup(target: RoomTarget, signal: AbortSignal): Promise<boolean> {
     const c = this.seatContext(target);
     if(!this.roomData.snapshot?.myInfo?.seatId) return false;
+    if(c.standupTask)return c.standupTask;
     if(c.seatingBusy) throw new Error('座位请求正在处理');
     c.seatingBusy = true;
     try {
-      const pending=await new StandupRequest(this.client,this.pb!).execute(target,signal);
-      if(pending&&this.current===c&&this.roomData.snapshot?.myInfo){
-        this.roomData.snapshot.myInfo.willStandup=true;
-        c.receive({type:'snapshot',snapshot:this.project(this.roomData,target)});
-      }
-      return pending;
+      return await this.requestStandup(c,signal);
     }
     finally { c.seatingBusy = false; }
+  }
+  private requestStandup(c:RoomContext,signal:AbortSignal):Promise<boolean> {
+    if(c.standupTask)return c.standupTask;
+    const data=this.roomData,seat=data.snapshot?.myInfo?.seatId;
+    if(!seat)return Promise.resolve(false);
+    if(data.snapshot?.myInfo?.willStandup)return Promise.resolve(true);
+    const task=(async()=>{
+      const pending=await new StandupRequest(this.client,this.pb!).execute(c.target,signal);
+      if(pending&&this.current===c&&!signal.aborted&&this.roomData===data&&data.snapshot?.myInfo?.seatId===seat){
+        data.snapshot.myInfo.willStandup=true;
+        c.receive({type:'snapshot',snapshot:this.project(data,c.target)});
+      }
+      return pending;
+    })().finally(()=>{if(c.standupTask===task)c.standupTask=undefined;});
+    c.standupTask=task;return task;
   }
   destroy(): void {
     this.guestSitdown.cancel();

@@ -169,6 +169,36 @@ test('normal alliance entry keeps server wallets; channel entry remains restrict
  await assert.rejects(host.prepareSeat(target,4,signal.signal),/未找到可用的支付钱包/);
 });
 
+test('private club 92 rejects wallet 589 and its return record, and only submits wallet 92',async t=>{
+ const transport=new FakeTransport(),signal=new AbortController();
+ const wallet={club_id:589,club_name:'成员俱乐部',gold:100000};
+ let funds={return_table:true,last_bring_out:{to_wallet:9500,fee:0,club_id:589},wallet:[wallet]},seated;
+ const host=new MxRoomHost(transport,{runtime:pb,timeoutMs:200,http:{baseURL:'https://test.invalid/api',fetch:async url=>Response.json({code:0,data:String(url).endsWith('/user/info')?{user:{un_id:777,club_id:92}}:funds})}});
+ t.after(()=>{signal.abort();host.destroy();});
+ host.globalConfig.setConfig({channel_package_diamond_free_mode:true});
+ const initial=snapshot();initial.getMyInfo().setSeatId(0);initial.setPlayersList(initial.getPlayersList().filter(p=>p.getSeatId()!==4));initial.getRoomInfo().setCurrentMinRate(10);initial.getRoomInfo().setCurrentMaxRate(100);
+ transport.emit('enterTable',{token:'00000000000000000000000000000000'});
+ transport.onSend=(action,payload)=>{
+  if(action!=='wsSend')return;
+  const packet=outbound(payload.data);
+  if(packet.code===pb.Code.MSG_R_ROOMS){const reply=new pb.ServerMessageRooms(),room=record();room.setGoldType(1);reply.setRpcId(pb.ClientMessageRooms.deserializeBinary(packet.body).getRpcId());reply.setRoomsList([room]);transport.frame(packet.code,0,0,reply);}
+  else if(packet.code===pb.Code.MSG_D_ENTER_ROOM)transport.frame(packet.code,1001,0,initial);
+  else if(packet.code===pb.Code.MSG_D_SEATED){
+   seated=pb.ClientMessageSeated.deserializeBinary(packet.body).toObject();
+   const reply=new pb.ServerMessageSeated();reply.setRecvSeatId(seated.seatId);reply.setChips(seated.bringIn);transport.frame(packet.code,1001,0,reply);
+  }
+ };
+ const target={roomID:1001,matchID:0,roomType:0,clubID:92};await host.enter(target,signal.signal,()=>{});
+ await assert.rejects(host.prepareSeat(target,4,signal.signal),/未找到可用的支付钱包/);
+ funds={...funds,wallet:[wallet,{club_id:92,club_name:'入口俱乐部',gold:100000}]};
+ const quote=await host.prepareSeat(target,4,signal.signal);
+ assert.deepEqual(quote.wallets.map(w=>w.club_id),[92]);assert.equal(quote.returnClubID,undefined);
+ assert.equal(quote.returnAmount,undefined);assert.equal(quote.autoReturn,false);assert.equal(quote.returnOrNew,0);
+ await assert.rejects(host.sitDown(target,{quoteID:quote.id,amount:quote.min,clubID:589,autoAmount:0},signal.signal),/支付钱包已变更/);
+ await host.sitDown(target,{quoteID:quote.id,amount:quote.min,clubID:92,autoAmount:0},signal.signal);
+ assert.equal(seated.clubId,92);assert.equal(seated.bringIn,quote.min);assert.equal(seated.returnOrNew,0);
+});
+
 test('diamond tables allow wallet-free buy-in, positive-chip return and zero-chip repurchase',async t=>{
  for(const [returned,balance] of [[undefined,10000],[500,0],[0,10000],[undefined,0]]){
   const transport=new FakeTransport(),signal=new AbortController();let seated;

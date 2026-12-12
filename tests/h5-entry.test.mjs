@@ -53,6 +53,69 @@ test('MTT uses the H5 current club as CC does, falling back to the match club',(
  assert.equal(targets[1].clubID,12);entry.destroy();
 });
 
+test('MTT entry accepts the matchInfo identifier used by the CC bridge', () => {
+  for (const matchId of [undefined, null]) {
+    const transport = new FakeTransport(), targets = [];
+    const game = {
+      getState: () => ({ phase: 'hidden' }),
+      enter: target => { targets.push(target); return Promise.resolve(); },
+      leave() {}, element: { style: { setProperty() {} } },
+    };
+    const entry = new H5EntryController(transport, game);
+    transport.emit('syncToken', { token: 'test' });
+    transport.emit('enterMtt', { matchId, matchInfo: { match_id: 55, type: 512, club_id: 12 } });
+    assert.deepEqual(targets, [{ roomID: 0, matchID: 55, roomType: 512, observer: false, clubID: 12 }]);
+    assert.equal(transport.sent.some(message => message.action === 'showToast'), false);
+    entry.destroy();
+  }
+});
+
+test('returning to an active MTT reveals the existing table without re-entering', () => {
+  const transport = new FakeTransport();
+  const target = { roomID: 99, matchID: 55, roomType: 512 };
+  let state = { phase: 'loading', target }, entered = 0;
+  const game = {
+    getState: () => state,
+    enter() { entered++; return Promise.resolve(); },
+    leave() {}, element: { style: { setProperty() {} } },
+  };
+  const entry = new H5EntryController(transport, game);
+  const payload = { token: 'test', matchId: 55, matchInfo: { match_id: 55, type: 512 } };
+  for (const phase of ['loading', 'entering', 'table']) {
+    state = { phase, target };
+    transport.emit('enterMtt', payload);
+    assert.equal(transport.sent.at(-1)?.action, 'h5Hide');
+  }
+  assert.equal(entered, 0);
+  state = { phase: 'table', target: { ...target, matchID: 56 } };
+  transport.emit('enterMtt', payload);
+  assert.equal(entered, 1);
+  entry.destroy();
+});
+
+test('MTT compatibility still rejects invalid identifiers, room IDs and missing authentication', () => {
+  for (const payload of [
+    { token: 'test', matchInfo: {} },
+    { token: 'test', matchInfo: { match_id: -1 } },
+    { token: 'test', matchId: 'invalid', matchInfo: { match_id: 55 } },
+    { token: 'test', matchInfo: { match_id: 55 }, roomId: -1 },
+    { matchInfo: { match_id: 55 } },
+  ]) {
+    const transport = new FakeTransport();
+    let entered = 0;
+    const game = {
+      getState: () => ({ phase: 'hidden' }),
+      enter() { entered++; return Promise.resolve(); },
+      leave() {}, element: { style: { setProperty() {} } },
+    };
+    const entry = new H5EntryController(transport, game);
+    transport.emit('enterMtt', payload);
+    assert.equal(entered, 0);
+    assert.deepEqual(transport.sent.at(-1)?.payload, { type: 'fail', message: '赛事入桌参数不完整' });
+    entry.destroy();
+  }
+});
+
 test('refresh restores only the same seated account after H5 opens its socket',async()=>{
  const map=new Map(),previous=globalThis.sessionStorage;
  globalThis.sessionStorage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};

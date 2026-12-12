@@ -63,15 +63,24 @@ test('aborted assigned-room request drains a late response before same-match ret
  t.onSend=(action)=>{if(action==='wsSend')t.frame(1002,100,55,snapshot());};
  const retry={...target};await new EnterRoomRequest(c,pb).execute(retry,new AbortController().signal);assert.equal(retry.roomID,100);c.destroy();
 });
-test('MTT entrance requests detail rather than cash Rooms and retains assigned room in snapshot',async()=>{
+test('MTT participant re-entry keeps the assigned seat before, at and after the buy-in deadline',async()=>{
  const {EnterRoomProcedure}=await import('../.test-build/logic/EnterRoomProcedure.js');
+ for(const blindLevel of [4,5,6]){
  const t=new FakeTransport(),c=new ProtocolClient(t,()=>'test-token',1000),codes=[];
  t.onSend=(action,payload)=>{if(action!=='wsSend')return;const p=outbound(payload.data);codes.push(p.code);
   if(p.code===pb.Code.MSG_R_MTT_DETAIL){const req=pb.ClientMessageMttDetail.deserializeBinary(p.body),b=new pb.ServerMessageMttDetail(),m=new pb.MTTRecord();m.setMatchId(55);m.setType(512);m.setSeatCount(9);m.setName('');m.setDelayTimeType(1);b.setMtt(m);b.setStateCode(4);b.setRpcId(req.getRpcId());t.frame(pb.Code.MSG_R_MTT_DETAIL,0,0,b);}
-  if(p.code===1002)t.frame(1002,99,55,snapshot());
+  if(p.code===1002){
+   const request=pb.ClientMessageEnterRoom.deserializeBinary(p.body);
+   assert.equal(request.getObserver(),false);assert.equal(request.getRoom().getRoomId(),0);assert.equal(request.getRoom().getMatchId(),55);
+   const entered=snapshot(),info=new pb.MTTInfo(),progress=new pb.MTTProgress();
+   info.setMaxRebuyBlindLevel(5);progress.setBlindLevel(blindLevel);entered.setMttInfo(info);entered.setMttProgress(progress);
+   t.frame(1002,99,55,entered);
+  }
  };
  const target={roomID:0,matchID:55,roomType:512},d=await new EnterRoomProcedure(c,pb).run(target,new AbortController().signal);
- assert.deepEqual(codes,[pb.Code.MSG_R_MTT_DETAIL,1002]);assert.equal(target.roomID,99);assert.equal(d.record.rid,99);assert.equal(d.record.roomType,512);assert.ok(d.mtt);assert.equal(d.mtt.delayTimeType,1);c.destroy();
+ assert.deepEqual(codes,[pb.Code.MSG_R_MTT_DETAIL,1002]);assert.equal(target.roomID,99);assert.equal(d.record.rid,99);assert.equal(d.record.roomType,512);assert.ok(d.mtt);assert.equal(d.mtt.delayTimeType,1);
+ assert.equal(d.snapshot.myInfo.seatId,4);assert.equal(d.mtt.blindLevel,blindLevel);assert.equal(d.mtt.maxRebuyBlindLevel,5);c.destroy();
+ }
 });
 
 test('MTT next blind deadline counts down without resetting on presentation refresh',()=>{
