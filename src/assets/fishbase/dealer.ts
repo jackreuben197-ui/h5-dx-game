@@ -110,15 +110,15 @@ export function positionDealer(table: HTMLElement, count: number, bottomSeat: nu
   }
   // Measure the stationary wrapper even while the payout flight hides its label.
   // fish-win-rise starts 35% of the label height below its final position.
-  const winners: Box[] = [];
-  for (const anchor of table.querySelectorAll('.fish-winning-seat .fish-win-anchor')) {
+  const amounts: Box[] = [];
+  for (const anchor of table.querySelectorAll('.fish-winning-seat .fish-win-anchor, .fish-seat-loss:not([hidden])')) {
     const b = anchor.getBoundingClientRect();
-    if (b.width && b.height) winners.push({left:b.left, right:b.right, top:b.top, bottom:b.bottom + .35*b.height});
+    if (b.width && b.height) amounts.push({left:b.left, right:b.right, top:b.top, bottom:b.bottom + .35*b.height});
   }
-  if (!winners.length) {
+  if (!amounts.length) {
     settlementPositions.delete(badge);
   } else {
-    const obstacles = [...boards, ...winners];
+    const obstacles = [...boards, ...amounts];
     const clear = (x: number, y: number) =>
       x >= viewport.left+radius && x <= viewport.right-radius && y >= viewport.top+radius && y <= viewport.bottom-radius &&
       !obstacles.some(b => hits(x,y,b));

@@ -73,32 +73,15 @@
   overflow: visible;
 }
 .mx-avatar-hit:has(> .fish-seat-loss:not([hidden])) {
-  container-type: inline-size;
   overflow: visible;
 }
 .fish-seat-loss {
-  position: absolute;
-  left: 50%;
-  bottom: 125%;
-  transform: translateX(-50%);
-  color: #d3d1cb;
-  font-size: 20cqw;
-  line-height: 1;
-  font-weight: 600;
-  white-space: nowrap;
-  pointer-events: none;
+  background: #d3d1cb;
+  color: #26282c;
   animation: fish-loss-fade 300ms linear 400ms forwards;
 }
-.mx-seat[data-edge=left] .fish-seat-loss, .mx-seat[data-edge=right] .fish-seat-loss {
-  top: 50%;
-  bottom: auto;
-  transform: translateY(-50%);
-}
-.mx-seat[data-edge=left] .fish-seat-loss { left: 115%; }
-.mx-seat[data-edge=right] .fish-seat-loss { left: auto; right: 115%; }
-.mx-seat[data-edge=top] .fish-seat-loss { top: 145%; bottom: auto; }
 @keyframes fish-loss-fade { to { opacity: 0; } }
-.fish-win-anchor {
+.fish-win-anchor, .fish-seat-loss {
   position: absolute;
   left: 50%;
   bottom: 118%;
@@ -106,18 +89,24 @@
   width: max-content;
   pointer-events: none;
 }
-.fish-winner-amount:not([hidden]) { display: block; }
-.fish-winner-amount {
+/* Keep the loss badge below the previous seat's balance on compact tables. */
+.mx-table:is([data-table-layout=balanced], [data-table-layout=oval]):not([data-orientation=landscape]) .fish-seat-loss {
+  bottom: 100%;
+}
+:is(.fish-winner-amount, .fish-seat-loss):not([hidden]) { display: block; }
+:is(.fish-winner-amount, .fish-seat-loss) {
   border-radius: 999px;
   padding: .16em .34em 0;
-  background: #ffd05c;
-  color: #302009;
   line-height: 1.15;
   font-weight: 700;
   white-space: nowrap;
   pointer-events: none;
 }
-.mx-game[data-skin-family=fishbase] .mx-table:not([data-table-layout=original]) .mx-seat-identity:has(.fish-winning-seat) .mx-player-name {
+.fish-winner-amount {
+  background: #ffd05c;
+  color: #302009;
+}
+.mx-game[data-skin-family=fishbase] .mx-table:not([data-table-layout=original]) .mx-seat-identity:has(.fish-winning-seat, .fish-seat-loss:not([hidden])) .mx-player-name {
   visibility: hidden;
 }
 @media (prefers-reduced-motion: no-preference) {
