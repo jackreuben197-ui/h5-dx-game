@@ -1,8 +1,27 @@
 const zoomSupport = new WeakMap<Document, boolean>();
 
+function isIOS(navigator: Navigator): boolean {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+export function isIOSStandalone(win: Window): boolean {
+  const navigator = win.navigator as Navigator & { standalone?: boolean };
+  return isIOS(navigator) && (navigator.standalone === true ||
+    win.matchMedia('(display-mode: standalone)').matches || win.matchMedia('(display-mode: fullscreen)').matches);
+}
+
+/** Keep optional effects off the most memory-sensitive iOS table paths. */
+export function usesReducedTableRendering(doc: Document): boolean {
+  const win = doc.defaultView;
+  return !!win && (isIOSStandalone(win) || (isIOS(win.navigator) && !supportsStageZoom(doc)));
+}
+
+
 /** Some iOS WebKit versions accept zoom but counter-scale explicitly sized text. */
 export function supportsStageZoom(doc: Document): boolean {
-  if (typeof CSS === 'undefined' || !CSS.supports('zoom', '1') || !doc.body) return false;
+  const win = doc.defaultView as (Window & typeof globalThis) | null;
+  if (!win?.CSS?.supports('zoom', '1') || !doc.body) return false;
   const cached = zoomSupport.get(doc);
   if (cached !== undefined) return cached;
 

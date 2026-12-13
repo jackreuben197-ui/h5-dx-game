@@ -38,6 +38,7 @@ export const auditScenarios:AuditScenario[]=[
  s('post-blind','入座','坐下后等待补盲',['补盲确认','等待']),s('bring-out','入座','带出筹码',['带出滑杆','存筹码']),
  ...['preflop','flop','turn','river','dual-flop','dual-turn','dual-river'].map(phase=>s('board-'+phase,'公共牌','公共牌占位／'+phase,['第一排占位','第二排不补占位','经典半牌高重叠'])),
  s('flow','流程','完整一手／单步与自动播放',['发牌','翻前','翻牌','转牌','河牌','结算','清桌','下一手'],'用下一步或播放控制推进；每步保存日志；暂停后可切换布局。'),
+ s('flow-ante','流程','满桌前注／收池后发牌',['前注','结算','九座发牌','重进桌']),
  s('reconnect','流程','重连快照／不重播发牌',['sync','静态恢复']),s('entry-fail','流程','入桌失败／重试',['错误页','重试']),s('switch-room','流程','切桌／旧回调隔离',['切桌','清理旧状态']),s('exit','流程','离桌／重新进入',['离桌','解绑','重进']),
  s('insurance-single','玩法','单池保险',['保险金额','outs','排序','购买','放弃','加时']),s('insurance-multi','玩法','多池保险',['切池','保存选项','联合购买']),s('insurance-force','玩法','强制最低保险',['最低投保','超时']),
  s('second-board','玩法','二道牌投票',['投票头像','同意','拒绝','超时','双排发牌']),
@@ -79,6 +80,10 @@ export function makeAuditSnapshot(o:AuditOptions):TableSnapshot {
  const names=['本人昵称','左下玩家','长昵称ABCDEFGHIJKLMN','左上玩家','顶部甲','顶部乙','右上玩家','右侧玩家','右下玩家'];
  const players:Player[]=Array.from({length:count},(_,i)=>({seat:i+1,userRid:100+i,name:o.long||scene==='long'?'Long nickname 玩家ABCDEFGHIJK':names[i]!,chips:o.long||scene==='long'?123456789:20000+i*137,avatar:scene==='zero'?'':new URL('../../src/assets/style1/resources/raw/ui/avatar.png',import.meta.url).href,cards:i+1===hero?[14,29,44,59,13,28].slice(0,n):Array(n).fill(0),roundBet:i===0?200:100+i*17,action:['跟注','下注','跟注','让牌','全下','小盲','大盲','补盲','抓'][i]!,canPlayStatus:1}));
  let state:TableSnapshot={roomID:909090,matchID:0,handNum:12,revision:1,presentation:'sync',name:'离线验收',mySeat:hero,seatCount:count,dealerSeat:o.dealer||hero,pot:2040,pots:[2040,1020],smallBlind:10,roundBet:200,community:[18,35,52,37,22],actions:[],betting:{id:'audit-1',call:200,min:400,max:19999,step:1,allIn:20000},players,menu:{insurance:true,retainType:1,retainMinRate:1,storeChips:1000,keepingSeat:false,keepSeatDuration:180},uniqueID:'AUDIT-LOCAL'};
+ if(scene==='flow-ante'){
+  const antePot=count*10;
+  state={...state,pot:antePot,pots:[antePot],roundBet:0,community:[],players:players.map(p=>({...p,chips:p.chips-10,roundBet:0,action:''}))};
+ }
  if(scene==='observer-bottom'){state.mySeat=0;state.actions=[];}
  if(scene==='action-transition'){state.actions=['fold','call','raise'];}
  if(scene==='bring-out')state.menu!.retainType=2;

@@ -163,7 +163,7 @@ export class RoundMotion {
       for (const [index, seat] of order.entries()) {
         this.seat(seat)?.querySelectorAll<HTMLElement>('.mx-hole-cards .mx-card').forEach((card, i) => {
           const delay = this.reduced ? 0 : (i * order.length + index) * step;
-          void this.deal(card, delay, 340, 220, 0, seat + ':' + i);
+          if (!this.stage.closest('[data-reduced-rendering]')) void this.deal(card, delay, 340, 220, 0, seat + ':' + i);
           this.later(delay, () => { if (performance.now() - this.lastSlide >= 295) {
             this.lastSlide = performance.now(); this.cue('deal');
           } });
@@ -185,7 +185,7 @@ export class RoundMotion {
         if (active && card !== active.target) {
           active.target = card; active.value = Number(card.dataset.cardValue); card.style.visibility = 'hidden';
         } else if (!active && !previousHero.cards[i] && hero.cards[i] && previousHero.cards.length) {
-          void this.deal(card, 0, 0, 220);
+          if (!this.stage.closest('[data-reduced-rendering]')) void this.deal(card, 0, 0, 220);
         }
       });
     }

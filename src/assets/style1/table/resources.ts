@@ -1,6 +1,7 @@
 import cardConfig from './components/CardView/config.json';
 import { DeskBackgroundView } from './components/DeskBackgroundView/DeskBackgroundView.js';
 import { SpineEffects } from '../effects/SpineEffects.js';
+import { usesReducedTableRendering } from './layouts/stage-scaling.js';
 import settings from '../../../data/TexasGamePersonalSettings.js';
 import { LoadingAssets } from '../LoadingAssets.js';
 import { i18nMgr } from '../../../i18n/i18nMgr.js';
@@ -53,11 +54,13 @@ export async function prepare(report: (progress: number) => void, preferences = 
   const solidFelt = selectedSolidFelt(preferences.tableAppearance, catalog, preferences.deskType);
   const selectedDesk = solidFelt ?? catalog?.image(deskType) ?? resources.desks[String(deskType)] ?? resources.desk;
   const urls=[...new Set([...loadingImages,...imageURLs(paths),selectedDesk])];
+  const tasks = urls.map(imageReady);
+  if (!usesReducedTableRendering(document)) {
+    tasks.push(
+      SpineEffects.preload(effectsArt?.seats).catch(error => console.warn('[MX Spine] Preload failed; retry when playing.', error)),
+      catalog ? Promise.resolve() : DeskBackgroundView.preload(deskType).catch(error => console.warn('[MX Spine] Desk preload failed; retry on entry.', error)),
+    );
+  }
   let done = 0;
-  const effects = SpineEffects.preload(effectsArt?.seats).catch(error => console.warn('[MX Spine] Preload failed; retry when playing.', error));
-  const desk = catalog ? Promise.resolve() : DeskBackgroundView.preload(deskType).catch(error => console.warn('[MX Spine] Desk preload failed; retry on entry.', error));
-  await Promise.all([desk.then(() => report(++done / (urls.length + 2))), effects.then(() => report(++done / (urls.length + 2))), ...urls.map(async (url) => {
-      await imageReady(url);
-      report(++done / (urls.length + 2));
-    })]);
+  await Promise.all(tasks.map(task => task.then(() => report(++done / tasks.length))));
 }

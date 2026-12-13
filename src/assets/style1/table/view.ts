@@ -2,7 +2,7 @@ import { GameplayTableSettingView } from './components/GameplayTableSettingView/
 import { RecordDialogView } from './components/RecordDialogView/RecordDialogView.js';
 import desktop from './layouts/desktop.json';
 import {desktopScale} from './layouts/landscape-layout.js';
-import { supportsStageZoom } from './layouts/stage-scaling.js';
+import { isIOSStandalone, supportsStageZoom, usesReducedTableRendering } from './layouts/stage-scaling.js';
 import './layouts/stage-scaling.css';
 import { InsuranceRulesView } from './components/InsuranceRulesView/InsuranceRulesView.js';
 import { GameRulesView } from './components/GameRulesView/GameRulesView.js';
@@ -96,10 +96,11 @@ import './layouts/desktop.css';
 export { prepare } from './resources.js';
 export class TableView {
   readonly root = element('section', 'mx-table');
+  private readonly reducedRendering = usesReducedTableRendering(this.root.ownerDocument);
   private frame = element('div', 'mx-table-frame');
   readonly below = element('div', 'mx-effects mx-effects-below');
   readonly above = element('div', 'mx-effects mx-effects-above');
-  private effects: SpineEffects;
+  private effects?: SpineEffects;
   private opening?: OpeningSpineEffect;
   readonly data = new TableData();
   private presenter = new TablePresenter(this.data);
@@ -186,8 +187,11 @@ export class TableView {
       this.roundMotion = new RoundMotion(this.stage, this.sound, (amount, bigBlind) =>
         this.tableAppearance.chipStyle === 'classic' ? undefined : options.ui?.chipArt?.(amount, bigBlind, 'bet'));
     }
-    this.effects = new SpineEffects(this.above, options.ui?.effects?.seats);
-    if (options.ui?.effects) this.opening = new OpeningSpineEffect(this.above, options.ui.effects.opening);
+    if (this.reducedRendering) this.root.dataset.reducedRendering = 'true';
+    else {
+      this.effects = new SpineEffects(this.above, options.ui?.effects?.seats);
+      if (options.ui?.effects) this.opening = new OpeningSpineEffect(this.above, options.ui.effects.opening);
+    }
     if (options.ui?.chipArt) this.root.dataset.chipStyle = this.settings.appearance.chipStyle;
     this.layout=(options.ui??defaultTableUi).createLayout(this.tableAppearance.layout);
     this.showBB=this.settings.showBB;
@@ -363,7 +367,7 @@ export class TableView {
         else this.root.style.removeProperty('--mx-felt-surface');
         this.root.style.backgroundImage=solid?'none':`url("${url}")`;
         this.root.style.setProperty('--mx-felt-image',`url("${url}")`);
-        if (!catalog) void this.deskBackground.show(solid ? 0 : deskId, url);
+        if (!catalog && !this.reducedRendering) void this.deskBackground.show(solid ? 0 : deskId, url);
         this.root.querySelectorAll<HTMLElement>('.mx-card[data-card-value]').forEach(card=>CardView.paint(card,Number(card.dataset.cardValue),card.dataset.smallBack==='true'));
       }catch(error){if(generation===this.appearanceGeneration)this.toast.show(error);}
     };
@@ -435,7 +439,7 @@ export class TableView {
       this.root.prepend(this.squid.result.root);
       this.root.append(this.secondPcs.root, this.insurance.root,this.squid.intro.root);
     }
-    if (import.meta.env.DEV && options.testControls) {
+    if (import.meta.env.DEV && options.testControls && this.effects) {
       this.allInTest = new AllInTestView(this.effects, this.seatViews);
       options.testControls.append(this.allInTest.root);
     }
@@ -481,7 +485,7 @@ export class TableView {
         const data = this.data.seats.get(id),
           delta = (group: HTMLElement) => this.deltaToOrigin(group);
         const art = this.tableAppearance.chipStyle === 'classic' ? undefined : this.options.ui?.chipArt;
-        const view = this.options.components?.seat?.(data, delta) ?? new SeatView(data, delta, this.effects, art, this.options.ui?.avatarWinnerBadge);
+        const view = this.options.components?.seat?.(data, delta) ?? new SeatView(data, delta, this.effects, art, this.options.ui?.avatarWinnerBadge, !this.reducedRendering);
         this.seatViews.set(id, view);
         this.seats.append(view.root);
       }
@@ -570,11 +574,7 @@ export class TableView {
     const host = window as Window & { __H5_KEYBOARD_OPEN__?: boolean; __H5_KEYBOARD_CLOSING__?: boolean };
     // H5 deliberately keeps its screen-height surface. Some iOS Home Screen
     // windows start below an opaque status bar, so only content must be shorter.
-    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true ||
-      window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches;
-    if (!ios || !standalone) {
+    if (!isIOSStandalone(window)) {
       this.frame.style.maxHeight = '';
       return;
     }
@@ -782,7 +782,7 @@ export class TableView {
     this.allInTest?.destroy();
     this.seatViews.forEach((v) => v.destroy());
     this.opening?.destroy();
-    this.effects.destroy();
+    this.effects?.destroy();
     this.board.destroy();
     this.secondBoard.destroy();
     this.pot.destroy();

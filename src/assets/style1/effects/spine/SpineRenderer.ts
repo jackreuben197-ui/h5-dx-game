@@ -21,8 +21,8 @@ export class SpineRenderer {
   private lost = false;
   private dead = false;
   private observer: ResizeObserver;
-  private visibility = () => { this.last = 0; if (document.hidden) this.cancelFrame(); else this.wake(); };
-  private contextLost = (event: Event) => { event.preventDefault(); this.lost = true; this.cancelFrame(); };
+  private visibility = () => { if (document.hidden) this.releaseSurface(); else this.wake(); };
+  private contextLost = (event: Event) => { event.preventDefault(); this.lost = true; this.releaseSurface(); };
   private contextRestored = () => {
     try { this.context.restorables.slice().forEach(resource => resource.restore()); this.lost = false; this.wake(); }
     catch (error) { this.fail(error); }
@@ -30,6 +30,7 @@ export class SpineRenderer {
   constructor(private layer: HTMLElement, private assets: SeatEffectAssets, private fail: (error: unknown) => void) {
     this.canvas.setAttribute('aria-hidden', 'true');
     this.canvas.dataset.effect = 'spine';
+    this.releaseSurface();
     const gl = this.canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
     if (!gl) throw new Error('WebGL unavailable for Spine effects');
     this.context = new spine.webgl.ManagedWebGLRenderingContext(gl);
@@ -67,16 +68,19 @@ export class SpineRenderer {
     this.playing.set(key, { kind, art, skeleton, state, anchor, elapsed: 0, duration: track.animation.duration });
     this.wake();
   }
-  stop(key: string): void { if (this.playing.delete(key)) this.wake(); }
+  stop(key: string): void {
+    if (this.playing.delete(key) && !this.playing.size) this.releaseSurface();
+  }
   private wake(): void {
-    if (!this.frame && !this.dead && !this.lost && !document.hidden) this.frame = requestAnimationFrame(this.draw);
+    if (!this.frame && !this.dead && !this.lost && !document.hidden && this.playing.size)
+      this.frame = requestAnimationFrame(this.draw);
   }
   private draw = (time: number): void => {
     this.frame = 0;
     if (this.dead || this.lost) return;
     try {
       const rect = this.layer.getBoundingClientRect();
-      if (!rect.width || !rect.height) { this.last = 0; return; }
+      if (!rect.width || !rect.height) { this.releaseSurface(); return; }
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(1, Math.round(rect.width * dpr)), height = Math.max(1, Math.round(rect.height * dpr));
       if (this.canvas.width !== width || this.canvas.height !== height) { this.canvas.width = width; this.canvas.height = height; }
@@ -112,10 +116,23 @@ export class SpineRenderer {
         this.renderer.draw(this.batch, item.skeleton);
       }
       this.batch.end();
-      if (this.playing.size) this.wake(); else this.last = 0;
+      if (this.playing.size) {
+        this.canvas.hidden = false;
+        this.wake();
+      } else {
+        this.releaseSurface();
+      }
     } catch (error) { this.fail(error); }
   };
   private cancelFrame(): void { cancelAnimationFrame(this.frame); this.frame = 0; }
+  private releaseSurface(): void {
+    this.cancelFrame();
+    this.last = 0;
+    this.canvas.hidden = true;
+    // Dropping the draw buffer here also covers a new deal interrupting the last effect.
+    if (this.canvas.width !== 1) this.canvas.width = 1;
+    if (this.canvas.height !== 1) this.canvas.height = 1;
+  }
   destroy(): void {
     if (this.dead) return;
     this.dead = true; this.cancelFrame(); this.playing.clear();

@@ -20,8 +20,13 @@ export class SpineEffects implements SeatEffects {
     this.requests.set(key, request);
     const renderer = await this.ready();
     if (!renderer || this.dead || this.requests.get(key) !== request) return false;
-    renderer.play(key, effect, anchor, mine);
-    return true;
+    try {
+      renderer.play(key, effect, anchor, mine);
+      return true;
+    } catch (error) {
+      this.fail(error);
+      return false;
+    }
   }
   stop(key: string): void { this.requests.delete(key); this.renderer?.stop(key); }
   private ready(): Promise<SpineRenderer | undefined> {

@@ -2,3 +2,9 @@
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
+
+/* Keep the existing translucent fills and borders without sampling behind the table chrome. */
+.mx-table[data-reduced-rendering] :is(.mx-navigation, .mx-menu, .mx-public-slot-empty, .mx-pool-item) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
