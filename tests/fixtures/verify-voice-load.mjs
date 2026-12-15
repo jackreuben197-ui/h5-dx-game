@@ -20,8 +20,12 @@ try{
   const users=data.snapshot.playersList.slice(1).map(player=>({uid:player.userRid,hasAudio:true,audioTrack:{
    isPlaying:true,setVolume(){volumeWrites++;},play(){plays++;this.isPlaying=true;},stop(){},getVolumeLevel(){return levels.get(player.userRid)??0;}
   }}));
-  const client={remoteUsers:users,on(){},removeAllListeners(){},async join(){},async leave(){},async publish(){},async unpublish(){},async subscribe(){subscribeCalls++;},async unsubscribe(){}};
-  const media=new TableMedia(data,1,{async request(){return 'offline-audit-token';}},new GlobalConfigStore(),abort.signal,error=>errors.push(error),0);
+  const listeners=new Map(),languages=[];
+  const client={remoteUsers:users,on(name,fn){listeners.set(name,fn);},removeAllListeners(){listeners.clear();},async join(){},async leave(){},async publish(){},async unpublish(){},async subscribe(){subscribeCalls++;},async unsubscribe(){}};
+  const media=new TableMedia(data,1,{async request(url,body){
+   if(url==='/api/user/send_info')languages.push(body);
+   return 'offline-audit-token';
+  }},new GlobalConfigStore(),abort.signal,error=>errors.push(error),0);
   media.loadSdk=async()=>({default:{setLogLevel(){},createClient:()=>client}});
   const view=new TableMediaView(media,table,error=>errors.push(String(error)));table.append(view.root);
   const interval=window.setInterval;window.setInterval=callback=>{volumeTick=callback;return -991;};
@@ -46,8 +50,29 @@ try{
   await media.toggleRemote('audio');await media.toggleRemote('audio');
   const retainedControls=view.remoteControls.every((control,i)=>control.icon===controls[i][0]&&control.label===controls[i][1]);
   const labelCount=i18nMgr.labels.size;
+  const layer=table.querySelector('.mx-voice-subtitle-layer');
+  const send=(uid,sender=4293888813)=>listeners.get('stream-message')(sender,new TextEncoder().encode(JSON.stringify({
+   uid,sentenceId:1,data_type:'translate',source_lang:'en-US',translations:{'zh-CN':'译文'+uid}
+  })));
+  const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+  send(1);send(2,4293888803);await tick();
+  const ignored=layer.hidden && !media.subtitleHistory.length;
+  send(2);send(3);send(4);await tick();
+  const visible=Array.from(layer.querySelectorAll('.mx-voice-subtitle-text'),el=>el.textContent);
+  const history=layer.querySelector('.mx-voice-history-toggle');
+  const more=history.textContent;
+  history.click();
+  const rows=layer.querySelectorAll('.mx-voice-subtitle-history-row').length;
+  const subtitleTicks=await measure(()=>{for(let i=0;i<100;i++){levels.clear();levels.set(i%2+2,.9);volumeTick();}});
+  const cc=layer.querySelector('.mx-voice-cc-toggle');
+  cc.click();
+  const hidden=layer.querySelector('.mx-voice-subtitle-stack').hidden && layer.querySelector('.mx-voice-subtitle-history').hidden;
+  cc.click();
+  const resumed=!layer.hidden && !layer.querySelector('.mx-voice-subtitle-stack').hidden;
   view.destroy();abort.abort();await media.queue;
-  return {talking,unchanged,afterUnchanged,labelCount,retainedControls,errors};
+  const released=!layer.isConnected && !media.subtitleHistory.length && !media.activeSubtitles.length && !listeners.size;
+  return {talking,unchanged,afterUnchanged,labelCount,retainedControls,errors,languages,subtitleTicks,
+   subtitles:{ignored,visible,more,rows,hidden,resumed,released}};
  });
  for(const run of [result.talking,result.unchanged]){
   assert.equal(run.createdElements,0);assert.equal(run.registeredLabels,0);assert.equal(run.childListMutations,0);
@@ -56,6 +81,10 @@ try{
  assert.equal(result.unchanged.mutations,0,'unchanged room state must not repaint media controls');
  assert.deepEqual(result.afterUnchanged,{volumeWrites:0,subscribeCalls:0,plays:0});
  assert.equal(result.retainedControls,true);assert.equal(result.labelCount,2);
+ assert.deepEqual(result.languages,[{client_language:'zh-CN',room_id:42,match_id:0}]);
+ assert.deepEqual(result.subtitles,{ignored:true,visible:['译文4','译文3'],more:'+1',rows:3,hidden:true,resumed:true,released:true});
+ assert.equal(result.subtitleTicks.childListMutations,0);
+ assert.equal(result.subtitleTicks.createdElements,0);
  assert.deepEqual(result.errors,[]);assert.deepEqual(errors,[]);
  console.log(JSON.stringify({...result,pageErrors:errors},null,2));
 }finally{await browser.close();}

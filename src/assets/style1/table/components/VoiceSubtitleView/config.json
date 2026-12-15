@@ -1,0 +1,17 @@
+{
+  "w": "auto",
+  "h": "auto",
+  "anchor": {
+    "x": 0,
+    "y": 0
+  },
+  "paths": {},
+  "layout": {
+    "maxVisibleSpeakers": 2,
+    "css": {}
+  },
+  "sizing": {
+    "mode": "responsive",
+    "root": ".mx-voice-subtitle-layer"
+  }
+}

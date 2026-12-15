@@ -6,10 +6,12 @@ import type { HttpClient } from '../net/http/HttpClient.js';
 import { VideoAntiCheatConfig, VideoModel } from '../logic/VideoModel.js';
 import { i18nMgr } from '../i18n/i18nMgr.js';
 import { AgoraConfig } from './AgoraConfig.js';
+import { parseAgoraVoiceSubtitle, type VoiceSubtitleEntry } from './VoiceTranslationParser.js';
 export type VideoTrack = ILocalVideoTrack | IRemoteVideoTrack;
 /** One RTC client per room. Poker messages still travel exclusively through the H5 bridge. */
 export class TableMedia extends EventSource {
   static readonly CHANGE = 'media-change';
+  static readonly SUBTITLE = 'voice-subtitle';
   readonly config: VideoAntiCheatConfig;
   camera = false;
   microphone = false;
@@ -19,6 +21,12 @@ export class TableMedia extends EventSource {
   busy = false;
   maskId = 0;
   speaking = new Set<number>();
+  subtitleEnabled = true;
+  voiceTranslationActive = false;
+  activeSubtitles: VoiceSubtitleEntry[] = [];
+  subtitleHistory: VoiceSubtitleEntry[] = [];
+  private subtitleFadeTimers = new Map<number, ReturnType<typeof setTimeout>>();
+  get latestSubtitle(): VoiceSubtitleEntry | undefined { return this.activeSubtitles[0]; }
   private client?: IAgoraRTCClient;
   private video?: ILocalVideoTrack;
   private audio?: ILocalAudioTrack;
@@ -240,9 +248,11 @@ export class TableMedia extends EventSource {
       client.on('user-left',user=>{user.videoTrack?.stop();user.audioTrack?.stop();this.speaking.delete(Number(user.uid));this.changed();});
       client.on('connection-state-change',(state,previous,reason)=>{if(valid()){this.diagnose(`connection:${previous}->${state}`,{code:reason});this.changed();}});
       client.on('user-info-updated',()=>this.changed());
+      client.on('stream-message',(uid,payload)=>{if(valid()&&payload instanceof Uint8Array)void this.handleStreamMessage(Number(uid),payload,client,generation);});
 
       await client.join(AgoraConfig.appId,channel,await this.token(channel),this.uid);
       if(!valid()){await this.leave();return;}
+      void this.reportVoiceLanguage();
       const setting=this.setting;
       await this.setMicrophone(setting.openMicrophone,generation);
       if(!valid()){await this.leave();return;}
@@ -382,8 +392,65 @@ export class TableMedia extends EventSource {
     this.timers.push(setTimeout(()=>this.cancelRandom(),(countdown+duration)*1000));
   }
   private cancelRandom(){this.timers.forEach(clearTimeout);this.timers=[];this.randomStart=0;this.randomEnd=0;}
+  private reportVoiceLanguage():Promise<void> {
+    const lang=i18nMgr.getCurrentLocale()||i18nMgr.language;
+    return this.http.request('/api/user/send_info',{
+      client_language:lang,
+      room_id:this.data.record?.rid??0,
+      match_id:this.matchID,
+    },{signal:this.signal}).then(()=>undefined,()=>undefined);
+  }
+  toggleSubtitle():void {
+    this.subtitleEnabled=!this.subtitleEnabled;
+    if(!this.disposed)this.emit(TableMedia.SUBTITLE);
+  }
+  private async handleStreamMessage(senderUid:number,payload:Uint8Array,client:IAgoraRTCClient,generation:number):Promise<void> {
+    // Ignore botmgr's zh-CN-only transcription bot (4293888803); only consume throommgr's translation bot (4293888813).
+    if(senderUid===4293888803)return;
+    const entry=await parseAgoraVoiceSubtitle(payload,this.uid,i18nMgr.language).catch(()=>null);
+    if(!entry||this.disposed||this.client!==client||generation!==this.generation)return;
+    this.voiceTranslationActive=true;
+    // Merge original text with translated text when Agora sends transcribe & translate as separate packets.
+    const existingIdx=this.subtitleHistory.findIndex(item=>item.id===entry.id);
+    let merged:VoiceSubtitleEntry=entry;
+    if(existingIdx>=0){
+      const prev=this.subtitleHistory[existingIdx]!;
+      merged={
+        ...prev,
+        ...entry,
+        text:entry.text||prev.text,
+        originalText:entry.originalText||prev.originalText,
+        sourceLang:entry.sourceLang||prev.sourceLang,
+        isFinal:entry.isFinal||prev.isFinal,
+      };
+      this.subtitleHistory[existingIdx]=merged;
+    } else if(entry.text||entry.originalText){
+      this.subtitleHistory.push(merged);
+      if(this.subtitleHistory.length>30)this.subtitleHistory.splice(0,this.subtitleHistory.length-30);
+    }
+    if(merged.text||merged.originalText){
+      const next=this.activeSubtitles.filter(item=>item.speakerUid!==merged.speakerUid);
+      next.unshift(merged);
+      if(next.length>4)next.length=4;
+      this.activeSubtitles=next;
+      const prevTimer=this.subtitleFadeTimers.get(merged.speakerUid);
+      if(prevTimer)clearTimeout(prevTimer);
+      this.subtitleFadeTimers.set(merged.speakerUid,setTimeout(()=>{
+        this.subtitleFadeTimers.delete(merged.speakerUid);
+        this.activeSubtitles=this.activeSubtitles.filter(item=>item.speakerUid!==merged.speakerUid);
+        if(!this.disposed)this.emit(TableMedia.SUBTITLE);
+      },5500));
+    }
+    if(!this.disposed)this.emit(TableMedia.SUBTITLE);
+  }
+  private clearSubtitles():void {
+    for(const timer of this.subtitleFadeTimers.values())clearTimeout(timer);
+    this.subtitleFadeTimers.clear();
+    this.activeSubtitles=[];this.subtitleHistory=[];this.voiceTranslationActive=false;
+  }
   private async leave():Promise<void> {
     clearInterval(this.volumeTimer);this.volumeTimer=undefined;
+    this.clearSubtitles();
     this.joined=false;this.camera=false;this.microphone=false;this.maskId=0;this.speaking.clear();this.blockedAudio.clear();this.blockedVideo.clear();
     this.video?.stop();this.video?.close();this.video=undefined;this.releaseAudio();
     const client=this.client;this.client=undefined;

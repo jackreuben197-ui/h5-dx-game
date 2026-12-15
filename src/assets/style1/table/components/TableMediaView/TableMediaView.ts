@@ -7,6 +7,7 @@ import { TableMedia, type VideoTrack } from '../../../../../media/TableMedia.js'
 import { element } from '../../dom.js';
 import { i18nMgr } from '../../../../../i18n/i18nMgr.js';
 import { i18nLabel } from '../../../../../i18n/i18nLabel.js';
+import { VoiceSubtitleView } from '../VoiceSubtitleView/VoiceSubtitleView.js';
 export const mediaImage=(name:string)=>resourceURL((config.paths as Record<string,string>)[name]!);
 const setHidden=(node:HTMLElement,hidden:boolean)=>{if(node.hidden!==hidden)node.hidden=hidden;};
 const setAttribute=(node:HTMLElement,name:string,value:string)=>{if(node.getAttribute(name)!==value)node.setAttribute(name,value);};
@@ -18,6 +19,7 @@ export class TableMediaView {
   private bindings=new BindingScope(this);
   private remoteControls:{button:HTMLButtonElement;kind:'audio'|'video';icon:HTMLImageElement;label:HTMLElement;on?:boolean}[]=[];
   private seats=new Map<number,{uid:number;root:HTMLElement;video:HTMLElement;mask:HTMLElement;mic:HTMLElement;track?:VideoTrack}>();
+  private subtitleView:VoiceSubtitleView;
   constructor(private media:TableMedia,private table:HTMLElement,private report:(error:unknown)=>void){
     for(const [button,kind] of [[this.audio,'audio'],[this.video,'video']] as const){
       button.type='button';button.style.backgroundImage=`url("${mediaImage('muteBtnBg')}")`;
@@ -25,6 +27,8 @@ export class TableMediaView {
       this.remoteControls.push({button,kind,icon,label});
       button.onclick=()=>void media.toggleRemote(kind).catch(report);this.root.append(button);
     }
+    this.subtitleView=new VoiceSubtitleView(media);
+    this.table.append(this.subtitleView.root);
     this.bindings.bind({media});this.render();
   }
   @bindEvent(TableMedia.CHANGE,'media')
@@ -91,5 +95,5 @@ export class TableMediaView {
     }
   }
   private remove(id:number){const entry=this.seats.get(id);if(!entry)return;entry.track?.stop();entry.video.remove();entry.mask.remove();entry.mic.remove();this.seats.delete(id);}
-  destroy(){this.bindings.destroy();for(const id of this.seats.keys())this.remove(id);this.root.remove();}
+  destroy(){this.bindings.destroy();this.subtitleView.destroy();for(const id of this.seats.keys())this.remove(id);this.root.remove();}
 }
