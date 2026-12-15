@@ -7,6 +7,8 @@ export class AudioSpritePlayer {
   private buffers=new Map<string,Promise<AudioBuffer>>();
   private requests=new Set<AbortController>();
   private voices=new Set<()=>void>();
+  get activeCount(): number { return this.voices.size; }
+  get cachedCount(): number { return this.buffers.size; }
   private disposed=false;
   unlock():void {
     if(this.disposed)return;

@@ -37,6 +37,8 @@ try {
     await context.addInitScript(({ standalone, brokenZoom }) => {
       Object.defineProperty(navigator, 'standalone', { value: standalone });
       window.dealAnimations = 0;
+      window.tableTrace = [];
+      window.addEventListener('dx:table-diagnostic', e => window.tableTrace.push(e.detail));
       const animate = Element.prototype.animate;
       Element.prototype.animate = function (...args) {
         if (this.matches('.mx-hole-cards') || (this.matches('.mx-round-flight') && args[0]?.[0]?.transform?.includes('rotate(-12deg)'))) window.dealAnimations++;
@@ -83,6 +85,9 @@ try {
     await next(page, 6);
     const winner = page.locator('.mx-seat-mine :is(.mx-seat-win-amount, .fish-winner-amount)');
     await winner.waitFor();
+    if (skin === 'fishbase') {
+      await page.waitForFunction(() => window.tableTrace.some(r => r.event === 'dx.payout' && r.values[0] === 1));
+    }
     // DX shows the avatar badge instead of the Spine win effect.
     if (!mode.reduced && skin === 'style1') await page.locator(`${seatCanvas}:not([hidden])`).waitFor();
 
@@ -104,8 +109,23 @@ try {
       assert.deepEqual(await page.locator(seatCanvas).evaluate(canvas => [canvas.width, canvas.height]), [1, 1]);
     }
 
+    if (skin === 'fishbase') {
+      await page.waitForFunction(status => window.tableTrace.some(r => r.event === 'dx.cards' && r.values[0] === status), mode.reduced ? 2 : 1);
+    }
+    const metrics = await page.evaluate(() => {
+      window.dispatchEvent(new Event('h5:table-sample'));
+      return window.tableTrace.at(-1);
+    });
+    assert.equal(metrics.event, 'dx.sample');
+    assert.equal(metrics.values[2], Number(mode.reduced));
+    assert.equal(metrics.values.length, 10);
+    assert.ok(metrics.values.every(Number.isSafeInteger));
     await button(page, '离桌').evaluate(element => element.click());
     await page.locator('.mx-table').waitFor({ state: 'detached' });
+    assert.deepEqual(await page.evaluate(() => {
+      window.dispatchEvent(new Event('h5:table-sample'));
+      return window.tableTrace.slice(-2);
+    }), [{ event: 'dx.release', values: [0] }, { event: 'dx.release', values: [1] }]);
     await button(page, '重新进入').evaluate(element => element.click());
     await ready(page);
     await page.reload();

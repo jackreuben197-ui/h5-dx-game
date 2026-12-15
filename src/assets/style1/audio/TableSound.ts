@@ -23,6 +23,10 @@ export class TableSound {
   private urls?: typeof import('./assets.js');
   private generation = 0;
   get playbackGeneration(): number { return this.generation; }
+  get activeCount(): number {
+    return this.clips.activeCount + this.effects.size + Number(!!this.bgm && !this.bgm.paused);
+  }
+  get cachedCount(): number { return this.clips.cachedCount; }
   private turnTimer?:ReturnType<typeof setInterval>;
   private timerKey='';
   private lastRemaining=Infinity;

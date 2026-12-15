@@ -1,3 +1,4 @@
+import { tableDiagnostic } from '../core/TableDiagnostics.js';
 import { AntiCheatRoomVideo } from '../net/messages/other/AntiCheatRoomVideo.js';
 import { TableMedia } from '../media/TableMedia.js';
 import { UserUsdtOrderNotify } from '../net/messages/other/UserUsdtOrderNotify.js';
@@ -409,12 +410,18 @@ export class MxRoomHost implements RoomHost {
     if (this.current !== context || context.signal.aborted || !this.router?.accepts(packet.code))
       return;
     // Transaction: a malformed delta never leaves half-mutated seats behind.
+    const code = this.pb!.Code;
+    const phase = packet.code === code.MSG_S_START_INFO ? 'dx.deal'
+      : packet.code === code.MSG_S_WINNER ? 'dx.winner'
+      : packet.code === code.MSG_S_HAND_CLEAR ? 'dx.clear' : undefined;
+    if (phase) tableDiagnostic(phase, 0);
     const original = this.roomData.snapshot;
     this.roomData.snapshot = structuredClone(original);
     try {
       const message = new MessageContext(this.roomData, this.pb!, this.session);
       if (!this.router.dispatch(packet, message)) {
         this.roomData.snapshot = original;
+        if (phase) tableDiagnostic(phase, 2);
         return;
       }
       const snapshot = this.project(this.roomData,context.target);
@@ -443,7 +450,9 @@ export class MxRoomHost implements RoomHost {
       this.maybeAgreePost(context);
       if (packet.code === this.pb!.Code.MSG_D_SEATED || packet.code === this.pb!.Code.MSG_S_SEATED_OTHERS)
         this.warmRoomPanels(context, packet.code === this.pb!.Code.MSG_D_SEATED);
+      if (phase) tableDiagnostic(phase, 1);
     } catch (error) {
+      if (phase) tableDiagnostic(phase, 3);
       this.roomData.snapshot = original;
       this.recover(error);
     }

@@ -1,3 +1,4 @@
+import { MotionDiagnostics } from '../../../core/TableDiagnostics.js';
 import type { Player, TableSnapshot } from '../../../core/types.js';
 import type { TableSound } from '../audio/TableSound.js';
 import { CardView } from './components/CardView/CardView.js';
@@ -8,6 +9,9 @@ const center = (box: DOMRect): Point => ({ x: box.x + box.width / 2, y: box.y + 
 
 /** All distances come from the current rendered layout, including the spectator seat. */
 export class RoundMotion {
+  private readonly diagnostics = new MotionDiagnostics();
+  get activeCount(): number { return this.animations.size; }
+  get scheduledCount(): number { return this.timers.size; }
   private animations = new Set<Animation>();
   private timers = new Set<ReturnType<typeof setTimeout>>();
   private cleanup = new Set<() => void>();
@@ -89,7 +93,7 @@ export class RoundMotion {
     const b = this.stage.getBoundingClientRect();
     return `translate(${(to.x-from.x)*this.stage.clientWidth/b.width}px,${(to.y-from.y)*this.stage.clientHeight/b.height}px)`;
   }
-  private async deal(card: HTMLElement, delay: number, slide: number, flip: number, hold = 0, handKey?: string): Promise<void> {
+  private async deal(card: HTMLElement, delay: number, slide: number, flip: number, hold = 0, handKey?: string): Promise<boolean | undefined> {
     const box = card.getBoundingClientRect();
     if (!box.width || this.reduced) return;
     const flight = this.copy(card, box, center(box));
@@ -110,11 +114,12 @@ export class RoundMotion {
         { transform: this.delta(center(box), this.deck()) + ' scale(.4) rotate(-12deg)', opacity: 0 },
         { opacity: 1, offset: .12 }, { transform: 'none', opacity: 1 }
       ], slide, delay);
-      if (!arrived || !hand.target.isConnected || !hand.value) return;
-      if (!await this.play(art, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(.02)' }], flip / 2, hold)) return;
-      if (!hand.target.isConnected || !hand.value) return;
+      if (!arrived || !hand.target.isConnected) return false;
+      if (!hand.value) return true;
+      if (!await this.play(art, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(.02)' }], flip / 2, hold)) return false;
+      if (!hand.target.isConnected || !hand.value) return false;
       CardView.paint(art, hand.value);
-      await this.play(art, [{ transform: 'scaleX(.02)' }, { transform: 'scaleX(1)' }], flip / 2);
+      return await this.play(art, [{ transform: 'scaleX(.02)' }, { transform: 'scaleX(1)' }], flip / 2);
     } finally { release(); }
   }
   private async fly(source: HTMLElement, box: DOMRect, from: Point, to: Point, duration: number, delay = 0, fold = 0): Promise<void> {
@@ -160,15 +165,17 @@ export class RoundMotion {
         .sort((a,b) => (a-(state.dealerSeat ?? 0)-1+state.seatCount)%state.seatCount - (b-(state.dealerSeat ?? 0)-1+state.seatCount)%state.seatCount);
       const count = Math.max(1, ...state.players.map(p => p.cards.length));
       const step = Math.min(80, 1200 / Math.max(1, order.length * count - 1));
+      const cards = this.diagnostics.begin('dx.cards');
       for (const [index, seat] of order.entries()) {
         this.seat(seat)?.querySelectorAll<HTMLElement>('.mx-hole-cards .mx-card').forEach((card, i) => {
           const delay = this.reduced ? 0 : (i * order.length + index) * step;
-          if (!this.stage.closest('[data-reduced-rendering]')) void this.deal(card, delay, 340, 220, 0, seat + ':' + i);
+          if (!this.stage.closest('[data-reduced-rendering]')) cards.reserve()(this.deal(card, delay, 340, 220, 0, seat + ':' + i));
           this.later(delay, () => { if (performance.now() - this.lastSlide >= 295) {
             this.lastSlide = performance.now(); this.cue('deal');
           } });
         });
       }
+      cards.seal();
     }
     if (!same) {
       for (const p of state.players) {
@@ -210,6 +217,7 @@ export class RoundMotion {
         }
       });
     }
+    let payout: ReturnType<MotionDiagnostics['begin']> | undefined;
     for (const p of state.players) {
       const prior = old.players.find(v => v.seat === p.seat && v.userRid === p.userRid);
       if (!prior) continue;
@@ -224,16 +232,19 @@ export class RoundMotion {
         const delay = Math.max(0, this.gatherUntil - performance.now());
         const duration = this.reduced ? 0 : 360;
         const amount = p.settlement.win.collectedChips;
-        if (duration) this.later(delay, () => {
-          void this.flyPayout(pot, avatar, amount, (state.smallBlind ?? 0) * 2, duration);
-        });
+        payout ??= this.diagnostics.begin('dx.payout');
+        if (duration) {
+          const track = payout.reserve();
+          this.later(delay, () => track(this.flyPayout(pot, avatar, amount, (state.smallBlind ?? 0) * 2, duration)));
+        }
         seat.classList.add('mx-payout-pending');
         this.later(delay + duration, () => seat.classList.remove('mx-payout-pending'));
         if (!this.settlementPlayed) { this.settlementPlayed = true; this.cue('otherWin', delay + duration); }
       }
     }
+    payout?.seal();
   }
-  private async flyPayout(pot: HTMLElement, avatar: HTMLElement, amount: number, bigBlind: number, duration: number): Promise<void> {
+  private async flyPayout(pot: HTMLElement, avatar: HTMLElement, amount: number, bigBlind: number, duration: number): Promise<boolean | undefined> {
     const origin = pot.getBoundingClientRect(), destination = avatar.getBoundingClientRect();
     if (!origin.width || !destination.width || !this.stage.clientWidth) return;
     const size = destination.width * .4;
@@ -249,7 +260,7 @@ export class RoundMotion {
     if (svg) svg.style.height = '100%';
     const move = this.delta(from, center(destination));
     try {
-      await this.play(flight, [
+      return await this.play(flight, [
         { transform: 'scale(.85)', opacity: 1 },
         { transform: move, opacity: 1, offset: .85 },
         { transform: move + ' scale(.8)', opacity: 0 },
@@ -265,6 +276,7 @@ export class RoundMotion {
     void this.fly(target, box, center(avatar.getBoundingClientRect()), center(box), 200);
   }
   cancel(): void {
+    this.diagnostics.cancel();
     this.animations.forEach(a => a.cancel());
     this.timers.forEach(clearTimeout); this.timers.clear();
     this.cleanup.forEach(fn => fn());

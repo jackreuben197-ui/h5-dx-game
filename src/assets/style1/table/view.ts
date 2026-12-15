@@ -1,3 +1,4 @@
+import { tableDiagnostic } from '../../../core/TableDiagnostics.js';
 import { GameplayTableSettingView } from './components/GameplayTableSettingView/GameplayTableSettingView.js';
 import { RecordDialogView } from './components/RecordDialogView/RecordDialogView.js';
 import desktop from './layouts/desktop.json';
@@ -168,6 +169,20 @@ export class TableView {
   private entryFrame=0;
   private appliedDesk = 0;
   private appliedDeskImage?: string;
+  private readonly sampleTable = () => {
+    if (!this.root.isConnected) return;
+    try {
+      const appearance = this.tableAppearance;
+      const media = this.options.records?.media;
+      tableDiagnostic('dx.sample',
+        ['original', 'classic', 'balanced', 'oval'].indexOf(appearance.layout) + 1,
+        effectiveDeskId(appearance, this.settings.deskType, this.options.ui?.staticDesks),
+        Number(this.reducedRendering), Number(!!media?.config.isInVideoRoom),
+        Number(!!media?.joined), Number(!!media?.microphoneActive),
+        this.roundMotion?.activeCount ?? 0, this.roundMotion?.scheduledCount ?? 0,
+        this.sound.activeCount, this.sound.cachedCount);
+    } catch { /* Media may be tearing down. */ }
+  };
   private entryObserver=new ResizeObserver(()=>this.queueEntryButtons());
   private onVisible = () => {
     if (!document.hidden) this.relayout();
@@ -458,6 +473,7 @@ export class TableView {
     window.addEventListener('resize', this.onVisible);
     window.addEventListener('pageshow', this.onVisible);
     window.addEventListener('h5:viewport-stable', this.onVisible);
+    window.addEventListener('h5:table-sample', this.sampleTable);
   }
   render(state: TableSnapshot): void {
     if (this.data.info.snapshot === state) return;
@@ -465,6 +481,7 @@ export class TableView {
     this.resizeTable();
     this.presenter.present({ ...state, players: state.players.map(player => player.userRid && this.remarkNames.has(player.userRid) && player.seat !== state.mySeat ? {...player, name: this.remarkNames.get(player.userRid)!} : player), showBB: this.showBB });
     this.roundMotion?.render(old, state, [this.board.root, this.secondBoard.root], this.pot.total);
+    if (!old) this.sampleTable();
   }
   @bindEvent(TableInfoData.CHANGE, 'table')
   private onTable(state: TableSnapshot | null): void {
@@ -745,6 +762,8 @@ export class TableView {
     };
   }
   destroy(): void {
+    window.removeEventListener('h5:table-sample', this.sampleTable);
+    tableDiagnostic('dx.release', 0);
     this.roundMotion?.cancel();
     this.clearPotCollection();
     this.entryObserver.disconnect();
@@ -799,5 +818,6 @@ export class TableView {
     this.sound.destroy();
     this.data.destroy();
     this.root.remove();
+    tableDiagnostic('dx.release', 1);
   }
 }

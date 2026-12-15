@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pb, FakeTransport, outbound, record, snapshot } from './helpers/protocol-fixture.mjs';
 import { MxRoomHost } from '../.test-build/host/MxRoomHost.js';
+import { MotionDiagnostics } from '../.test-build/core/TableDiagnostics.js';
 import { TableData } from '../.test-build/data/TableData.js';
 import { SeatData } from '../.test-build/data/SeatData.js';
 import { HttpClient } from '../.test-build/net/http/HttpClient.js';
@@ -74,6 +75,39 @@ function start(handNum = 26) {
   );
   return b;
 }
+test('diagnostics isolate accepted hands, stale messages and cancelled animation batches', async t => {
+  const c = await setup(t);
+  const previous = globalThis.window;
+  globalThis.window = new EventTarget();
+  t.after(() => {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  });
+  const trace = [];
+  window.addEventListener('dx:table-diagnostic', e => trace.push([e.detail.event, e.detail.values[0]]));
+  await frame(c, pb.Code.MSG_S_START_INFO, start());
+  await frame(c, pb.Code.MSG_S_START_INFO, start());
+  const winner = new pb.ServerMessageWinner();
+  winner.setHandNum(26);
+  await frame(c, pb.Code.MSG_S_WINNER, winner);
+  await frame(c, pb.Code.MSG_S_HAND_CLEAR, new pb.ServerMessageHandClear());
+  assert.deepEqual(trace.splice(0), [
+    ['dx.deal', 0], ['dx.deal', 1], ['dx.deal', 0], ['dx.deal', 2],
+    ['dx.winner', 0], ['dx.winner', 1], ['dx.clear', 0], ['dx.clear', 1],
+  ]);
+  const motion = new MotionDiagnostics();
+  const group = motion.begin('dx.payout');
+  group.reserve()(Promise.resolve(true));
+  group.reserve(); // delayed second winner, cancelled before dispatch
+  group.seal();
+  motion.cancel();
+  const next = motion.begin('dx.cards');
+  next.reserve()(Promise.reject(new Error('animation failed')));
+  next.seal();
+  await tick();
+  assert.deepEqual(trace, [['dx.payout', 0], ['dx.payout', 4], ['dx.cards', 0], ['dx.cards', 3]]);
+});
+
 test('binary WS callbacks update observable data without UI calls: deal, check, fold, board, winner, clear', async (t) => {
   const c = await setup(t);
   let events = 0;
