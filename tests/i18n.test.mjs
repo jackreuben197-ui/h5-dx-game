@@ -69,7 +69,7 @@ test('H5 syncLanguage refreshes existing labels without entering or leaving the 
   i18nMgr.setLanguage('cn');
 });
 
-test('club currency follows H5 config and refreshes existing labels in all languages', async () => {
+test('coin labels are neutral in club and official versions in all languages', async () => {
   await i18nMgr.initLanguage();
   const transport = new FakeTransport();
   const entry = new H5EntryController(transport, {});
@@ -78,14 +78,15 @@ test('club currency follows H5 config and refreshes existing labels in all langu
   try {
     for (const [locale, coin] of [['cn', '币'], ['zh', '幣'], ['en', 'Coins'], ['pt', 'Moedas']]) {
       i18nMgr.setLanguage(locale);
-      const officialBalance = i18nMgr.Get('Wallet_Balance');
+      assert.ok(i18nMgr.Get('Wallet_Balance').includes(coin));
       transport.emit('syncGlobalConfig', { raw: { channel_package_diamond_free_mode: true } });
       assert.ok(node.children[0].nodeValue.includes(coin));
       assert.equal(i18nMgr.Get('UICommon_Coin'), coin);
       const name = 'UC 联盟币 Union Coins Moedas da União';
       assert.equal(i18nMgr.Get('missing', [name, 10], '{0}: {1}UC / 2UC币 / SUCCESS'), `${name}: 10${coin} / 2${coin} / SUCCESS`);
       transport.emit('syncGlobalConfig', { raw: { channel_package_diamond_free_mode: false } });
-      assert.equal(node.children[0].nodeValue, officialBalance);
+      assert.ok(node.children[0].nodeValue.includes(coin));
+      assert.equal(i18nMgr.Get('missing', [10], '{0}UC'), `10${coin}`);
     }
   } finally {
     entry.destroy();

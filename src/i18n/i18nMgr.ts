@@ -49,8 +49,7 @@ export class i18nMgr {
     const local = supplement[key]?.[this.language];
     const hosted = local === undefined && i18n._instance ? i18n.get(key, '') : '';
     let value = local ?? (hosted && hosted !== key ? hosted : this.fallback?.get(key, fallback)) ?? fallback;
-    const clubLink = this.clubLinkMode === true || (typeof document !== 'undefined' && document.documentElement.hasAttribute('data-channel-package'));
-    if (clubLink && key !== 'UICommon_Coin' && value !== key) value = formatClubCoinText(value, this.Get('UICommon_Coin'));
+    if (key !== 'UICommon_Coin' && value !== key) value = formatClubCoinText(value, this.Get('UICommon_Coin'));
     value = value.replace(/\\n/g, '\n');
     params.forEach((param, index) => { value = value.split(`{${index}}`).join(String(param)).replace('##', String(param)); });
     return value;
