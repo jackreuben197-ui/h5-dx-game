@@ -44,7 +44,14 @@ export const fishEffects: TableEffectArt = {
   groups, emoji: type => emojis.get(type), seats,
   opening: {
     // Matches the Cocos SkeletonData import scale in SquidGame.skel.meta.
-    squid: {...clip('squid', 'SquidGame'), importScale: 0.1},
-    critical: clip('critical', 'quanji'),
+    squid: {
+      ...clip('squid', 'SquidGame'), importScale: 0.1,
+      // Same centered design bounds and timeline as scripts/render-table-opening.mjs.
+      lightweight: { url: new URL('./effects/squid/SquidGame.webp', import.meta.url).href, width: 2048, duration: 1100 },
+    },
+    critical: {
+      ...clip('critical', 'quanji'),
+      lightweight: { url: new URL('./effects/critical/quanji.webp', import.meta.url).href, width: 480, duration: 1300 },
+    },
   },
 };

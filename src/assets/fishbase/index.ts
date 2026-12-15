@@ -64,6 +64,8 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
             otherWin: new URL('./audio/sfx_desk_other_win.mp3', import.meta.url).href,
           },
           guideArt: {
+            squidJoin: new URL('./seats/table_bg_jkp_pool.png', import.meta.url).href,
+            squidStand: new URL('./effects/table/table_bg_stand_up.png', import.meta.url).href,
             squidResult: new URL('./dialogs/guides/squid_over.png', import.meta.url).href,
             squidPages: [
               new URL('./dialogs/guides/squid_dialog_page_1.png', import.meta.url).href,

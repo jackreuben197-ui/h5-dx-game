@@ -203,9 +203,10 @@ export class TableView {
         this.tableAppearance.chipStyle === 'classic' ? undefined : options.ui?.chipArt?.(amount, bigBlind, 'bet'));
     }
     if (this.reducedRendering) this.root.dataset.reducedRendering = 'true';
-    else {
-      this.effects = new SpineEffects(this.above, options.ui?.effects?.seats);
-      if (options.ui?.effects) this.opening = new OpeningSpineEffect(this.above, options.ui.effects.opening);
+    else this.effects = new SpineEffects(this.above, options.ui?.effects?.seats);
+    const clips = options.ui?.effects?.opening;
+    if (clips && (!this.reducedRendering || clips.squid.lightweight || clips.critical.lightweight)) {
+      this.opening = new OpeningSpineEffect(this.above, clips, this.reducedRendering);
     }
     if (options.ui?.chipArt) this.root.dataset.chipStyle = this.settings.appearance.chipStyle;
     this.layout=(options.ui??defaultTableUi).createLayout(this.tableAppearance.layout);
@@ -433,7 +434,7 @@ export class TableView {
     if (specialOperations && options.seating) {
       this.secondPcs = new AgreeSecondPcsView(specialOperations, options.seating, error => this.toast.show(error));
       this.insurance = new InsuranceView(specialOperations, options.seating, error => this.toast.show(error));
-      this.squid=new SquidView(specialOperations,options.seating,this.confirmDialog,error=>this.toast.show(error),this.opening,options.ui?.guideArt,()=>this.queueEntryButtons());
+      this.squid=new SquidView(specialOperations,options.seating,this.confirmDialog,error=>this.toast.show(error),this.opening?.forKind('squid'),options.ui?.guideArt,()=>this.queueEntryButtons());
       this.stage.append(this.squid.root);
       this.jackpot=new JackpotView(specialOperations.data,()=>options.records?.openJackpot?.(),()=>queueMicrotask(()=>{if(this.root.isConnected)this.resizeTable();}));
       this.stage.append(this.jackpot.root);
@@ -448,7 +449,7 @@ export class TableView {
         this.root.append(chat.dialog.root);
       }
       if(options.records?.data.mtt){this.mtt=new MttTableStateView(options.records,e=>this.toast.show(e),()=>this.refreshRoomInfo());this.stage.append(this.mtt.root);}
-      this.mushroomBoom=new MushroomBoomView(specialOperations.data,this.stage,this.opening,options.ui?.guideArt);
+      this.mushroomBoom=new MushroomBoomView(specialOperations.data,this.stage,this.opening?.forKind('critical'),options.ui?.guideArt);
       this.root.append(this.mushroomBoom.guide.surface.root);
       // Match the lower settlement layer so the shared mask stays on the upper dialog.
       this.root.prepend(this.squid.result.root);

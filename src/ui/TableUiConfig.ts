@@ -62,6 +62,8 @@ export interface TableUiConfig {
     motion?: { planet: string; halo: string; wordmarkGlow: string; flare: string } };
   guideArt?: {
     squidResult: string;
+    squidJoin?: string;
+    squidStand?: string;
     squidPages: readonly [string, string, string];
     previous: string;
     next: string;

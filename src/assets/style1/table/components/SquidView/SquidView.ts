@@ -32,11 +32,12 @@ export class SquidView {
   for(const name of ['squid_bg_red','squid_end_bg','squid_reward_bg']){this.root.style.setProperty(`--${name}`,`url("${url(name)}")`);this.result.root.style.setProperty(`--${name}`,`url("${url(name)}")`);}
   this.result.panel.classList.add('mx-dialog-glass');
   this.count.style.backgroundImage=`url("${url('table_icon_squid')}")`;
-  this.start.src=url('squid_start');this.start.hidden=true;
+  if(!this.opening)this.start.src=url('squid_start');
+  this.start.hidden=true;
   i18nLabel.bind(this.join,()=>i18nMgr.Get('UICowboy_JoinGame'));
   i18nLabel.bind(this.stand,()=>i18nMgr.Get('MX_SquidStand'));
-  this.join.style.backgroundImage=`url("${url('table_bg_jkp_pool')}")`;
-  this.stand.style.backgroundImage=`url("${url('table_bg_stand_up')}")`;
+  this.join.style.backgroundImage=`url("${this.guideArt?.squidJoin ?? url('table_bg_jkp_pool')}")`;
+  this.stand.style.backgroundImage=`url("${this.guideArt?.squidStand ?? url('table_bg_stand_up')}")`;
   this.join.onclick=()=>{if(this.pending)return;this.pending=true;this.join.disabled=true;void this.actions.joinSquid?.().catch(this.failed).finally(()=>{this.pending=false;this.join.disabled=false;});};
   this.result.root.onclick=(event)=>{if(event.target===this.result.root){clearTimeout(this.closeTimer);this.result.show(false);}};
   this.count.onclick=()=>this.showIntro();this.stand.onclick=()=>this.standup();

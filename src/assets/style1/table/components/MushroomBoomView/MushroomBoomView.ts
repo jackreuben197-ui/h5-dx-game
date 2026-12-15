@@ -19,7 +19,8 @@ export class MushroomBoomView {
   private bindings=new BindingScope(this);private started=0;private animation?:Animation;private destroyed=false;
   constructor(private data:ProtocolRoomData,stage:HTMLElement,private opening?: import('../../../effects/OpeningSpineEffect.js').OpeningSpineEffect, private guideArt?: TableUiConfig['guideArt']){
     this.mushroom=new MushroomView(data.mushroom,stage);
-    this.start.src=resourceURL(config.paths.critical_start);this.start.hidden=true;
+    if(!this.opening)this.start.src=resourceURL(config.paths.critical_start);
+    this.start.hidden=true;
     stage.append(this.mushroom.root,this.start);this.bindings.bind({critical:data.criticalHit});
     queueMicrotask(()=>{if(!this.destroyed&&this.start.isConnected)this.introduce();});
   }

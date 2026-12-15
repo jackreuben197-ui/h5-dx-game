@@ -71,7 +71,18 @@ if (q.get('motion') === '1') {
   });
 }
 button('下一步',()=>host.next());button('播放',()=>host.play());button('暂停',()=>host.stop());button('重置发牌',()=>host.reset());button('重连快照',()=>host.publish({},'sync'));button('下一位庄家',()=>host.publish({dealerSeat:(host.state.dealerSeat??0)%host.state.seatCount+1}));button('站起',()=>host.standup());button('离桌',()=>game.leave());button('重新进入',async()=>{await game.enter(target);await host.activate();});button('切桌',async()=>{target.roomID++;await game.enter({...target});});
-if(scene.startsWith('squid-'))button('模拟他人中途加入',()=>host.squidPlayerJoin(host.state.players.find(p=>p.seat!==host.state.mySeat)!.seat));
+if(scene==='critical'||scene.startsWith('squid-'))button('播放暴击开场',()=>{
+  host.features.data.criticalHit.clear();
+  host.features.criticalHit();
+});
+if(scene.startsWith('squid-')){
+  button('播放鱿鱼开场',()=>{
+    const squid=host.features.data.squid;
+    squid.finish([]);
+    squid.start(true);
+  });
+  button('模拟他人中途加入',()=>host.squidPlayerJoin(host.state.players.find(p=>p.seat!==host.state.mySeat)!.seat));
+}
 button('导出场景清单',()=>{const blob=new Blob([JSON.stringify(auditScenarios,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='offline-scenarios.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 const privateDelayPreview=q.get('privateUc')==='1'&&(scene==='actions'||scene==='insurance-single');
 if(privateDelayPreview)document.documentElement.setAttribute('data-channel-package','1');

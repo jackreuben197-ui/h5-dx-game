@@ -16,5 +16,7 @@ export interface TableEffectArt {
   groups: {id: number; name: string; icon: string; items: PickerEmoji[]}[];
   emoji(type: number): PickerEmoji | undefined;
   seats(): Promise<SeatEffectAssets>;
-  opening: Record<'squid' | 'critical', SpineClipConfig>;
+  opening: Record<'squid' | 'critical', SpineClipConfig & {
+    lightweight?: { url: string; width: number; duration: number };
+  }>;
 }
