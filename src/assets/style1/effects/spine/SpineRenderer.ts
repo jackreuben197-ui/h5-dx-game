@@ -1,4 +1,5 @@
 import spine from '../../../../effects/spine/vendor/spine38.js';
+import { trackSpine } from './SpineMetrics.js';
 import type { SeatEffectAssets, SpineAsset } from './SpineAssets.js';
 import type { SeatEffect, EffectAnchor } from '../SeatEffects.js';
 interface Playing {
@@ -54,6 +55,7 @@ export class SpineRenderer {
     this.canvas.addEventListener('webglcontextlost', this.contextLost);
     this.canvas.addEventListener('webglcontextrestored', this.contextRestored);
     layer.append(this.canvas);
+    trackSpine(this.canvas, this.context, () => this.playing.size);
     this.observer = new ResizeObserver(() => this.wake());
     this.observer.observe(layer);
     document.addEventListener('visibilitychange', this.visibility);

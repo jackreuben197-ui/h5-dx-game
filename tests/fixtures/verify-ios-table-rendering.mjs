@@ -38,6 +38,8 @@ try {
       Object.defineProperty(navigator, 'standalone', { value: standalone });
       window.dealAnimations = 0;
       window.tableTrace = [];
+      window.renderCount = 0;
+      window.addEventListener('dx:table-render', () => window.renderCount++);
       window.addEventListener('dx:table-diagnostic', e => window.tableTrace.push(e.detail));
       const animate = Element.prototype.animate;
       Element.prototype.animate = function (...args) {
@@ -120,12 +122,33 @@ try {
     assert.equal(metrics.values[2], Number(mode.reduced));
     assert.equal(metrics.values.length, 10);
     assert.ok(metrics.values.every(Number.isSafeInteger));
+    assert.ok(await page.evaluate(() => window.renderCount > 0));
+    const before = await page.evaluate(() => {
+      const count = () => window.tableTrace.filter(r => r.event === 'dx.resources').length;
+      const original = count();
+      window.dispatchEvent(new CustomEvent('h5:table-sample', { detail: { reason: 2, full: false } }));
+      const light = count();
+      window.dispatchEvent(new CustomEvent('h5:table-sample', { detail: { reason: 2, full: true } }));
+      return [light - original, window.tableTrace.filter(r => r.event === 'dx.resources').at(-1).values];
+    });
+    assert.equal(before[0], 0);
+    assert.equal(before[1][0], 2);
+    if (skin === 'style1' && !mode.reduced) assert.ok(before[1][6] > 0 && before[1][9] > 0);
     await button(page, '离桌').evaluate(element => element.click());
     await page.locator('.mx-table').waitFor({ state: 'detached' });
     assert.deepEqual(await page.evaluate(() => {
       window.dispatchEvent(new Event('h5:table-sample'));
-      return window.tableTrace.slice(-2);
+      return window.tableTrace.filter(r => r.event === 'dx.release').slice(-2);
     }), [{ event: 'dx.release', values: [0] }, { event: 'dx.release', values: [1] }]);
+    for (const name of ['dx.resources', 'dx.scene']) {
+      const rows = await page.evaluate(name => window.tableTrace.filter(r => r.event === name), name);
+      assert.deepEqual(rows.slice(-2).map(r => r.values[0]), [3, 4]);
+      assert.ok(rows.every(r => r.values.length === 10 && r.values.every(Number.isSafeInteger)));
+      if (name === 'dx.resources') {
+        assert.ok(rows.some(r => r.values[2] > 0));
+        assert.deepEqual(rows.at(-1).values.slice(7), [0, 0, 0]);
+      }
+    }
     await button(page, '重新进入').evaluate(element => element.click());
     await ready(page);
     await page.reload();

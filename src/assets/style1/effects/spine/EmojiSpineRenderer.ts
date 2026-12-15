@@ -1,4 +1,5 @@
 import spine from '../../../../effects/spine/vendor/spine38.js';
+import { trackSpine } from './SpineMetrics.js';
 import { EmojiSpineAssets, type SpineClipConfig } from './EmojiSpineAssets.js';
 export interface EmojiAnchor { x: number; y: number; scale: number; rotation?: number; maxSize?: number; clip?: DOMRectReadOnly; }
 export type EffectAnchor = (elapsed: number, duration: number) => EmojiAnchor | null;
@@ -39,6 +40,7 @@ export class EmojiSpineRenderer {
         this.renderer = new spine.webgl.SkeletonRenderer(this.context, false);
         this.renderer.premultipliedAlpha = false;
         layer.append(this.canvas);
+        trackSpine(this.canvas, this.context, () => this.playing.size);
         this.canvas.addEventListener('webglcontextlost', this.contextLost);
         this.canvas.addEventListener('webglcontextrestored', this.contextRestored);
         document.addEventListener('visibilitychange', this.visibility);

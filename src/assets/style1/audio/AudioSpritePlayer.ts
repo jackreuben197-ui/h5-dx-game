@@ -1,10 +1,13 @@
 import { MediaElementSegment } from '../media/MediaElementSegment.js';
+import { tableDiagnostic } from '../../../core/TableDiagnostics.js';
 import { media } from 'virtual:mx-media';
 import { mediaRange, type MediaRule } from './MediaRule.js';
 /** One decoded buffer per pack, multiple independently stoppable voices. No game-engine dependency. */
 export class AudioSpritePlayer {
   private context?:AudioContext;
   private buffers=new Map<string,Promise<AudioBuffer>>();
+  private bytes = 0;
+  get decodedBytes(): number { return this.bytes; }
   private requests=new Set<AbortController>();
   private voices=new Set<()=>void>();
   get activeCount(): number { return this.voices.size; }
@@ -21,7 +24,14 @@ export class AudioSpritePlayer {
     const timeout=setTimeout(()=>controller.abort(),15000);
     task=fetch(url,{signal:controller.signal}).then(response=>{if(!response.ok)throw new Error(`Audio HTTP ${response.status}`);return response.arrayBuffer();})
       .then(data=>{if(this.disposed)throw new Error('Audio player disposed');return this.context!.decodeAudioData(data);})
-      .catch(error=>{this.buffers.delete(url);throw error;})
+      .then(buffer => {
+        if (!this.disposed) this.bytes += buffer.length * buffer.numberOfChannels * 4;
+        return buffer;
+      })
+      .catch(error=>{
+        if (!this.disposed) tableDiagnostic('dx.asset', 2, controller.signal.aborted ? 1 : error?.name === 'EncodingError' ? 3 : 2);
+        this.buffers.delete(url);throw error;
+      })
       .finally(()=>{clearTimeout(timeout);this.requests.delete(controller);});
     this.buffers.set(url,task);return task;
   }
@@ -84,7 +94,7 @@ export class AudioSpritePlayer {
   }
   stop():void {for(const stop of [...this.voices])stop();}
   destroy():void {
-    this.disposed=true;this.stop();for(const request of this.requests)request.abort();this.requests.clear();this.buffers.clear();
+    this.disposed=true;this.stop();for(const request of this.requests)request.abort();this.requests.clear();this.buffers.clear();this.bytes=0;
     if(this.context)void this.context.close().catch(()=>{});this.context=undefined;
   }
 }

@@ -122,19 +122,19 @@ export class RoundMotion {
       return await this.play(art, [{ transform: 'scaleX(.02)' }, { transform: 'scaleX(1)' }], flip / 2);
     } finally { release(); }
   }
-  private async fly(source: HTMLElement, box: DOMRect, from: Point, to: Point, duration: number, delay = 0, fold = 0): Promise<void> {
+  private async fly(source: HTMLElement, box: DOMRect, from: Point, to: Point, duration: number, delay = 0, fold = 0): Promise<boolean | undefined> {
     if (!box.width || this.reduced) return;
     const flight = this.copy(source, box, from);
     const move = this.delta(from, to);
-    await this.play(flight, [{ opacity: 0, offset: 0 }, { opacity: 1, transform: 'none', offset: .02 },
+    try { return await this.play(flight, [{ opacity: 0, offset: 0 }, { opacity: 1, transform: 'none', offset: .02 },
       { opacity: 1, offset: .56 }, { transform: move + (fold ? ` scale(.35) rotate(${fold}deg)` : ' scale(.85)'), opacity: fold ? 0 : 1 }], duration, delay);
-    flight.remove();
+    } finally { flight.remove(); }
   }
   prepare(old: TableSnapshot | undefined, state: TableSnapshot, pot: HTMLElement): void {
     const reset = !old || old.handNum !== state.handNum || old.roomID !== state.roomID || old.matchID !== state.matchID;
     this.updateDeck(state, reset);
     if (reset || state.presentation === 'sync' || document.hidden) {
-      this.cancel();
+      this.cancel(document.hidden ? 3 : reset ? 1 : 2);
       if (reset) { this.paid.clear(); this.settlementPlayed = false; this.boardCues.clear(); }
       if (state.presentation === 'sync' || document.hidden) {
         state.players.filter(p => p.settlement?.win).forEach(p => this.paid.add(p.seat));
@@ -146,10 +146,12 @@ export class RoundMotion {
       const previous = old.players.find(p => p.seat === player.seat && p.userRid === player.userRid);
       if (!previous || previous.folded || !player.folded) continue;
       this.cue('fold');
+      const fold = this.diagnostics.begin('dx.fold');
       this.seat(player.seat)?.querySelectorAll<HTMLElement>('.mx-hole-cards .mx-card').forEach((card, i) => {
         const b = card.getBoundingClientRect();
-        void this.fly(card, b, center(b), center(pot.getBoundingClientRect()), 220, i * 20, i % 2 ? 12 : -12);
+        fold.reserve()(this.fly(card, b, center(b), center(pot.getBoundingClientRect()), 220, i * 20, i % 2 ? 12 : -12));
       });
+      fold.seal();
     }
   }
   gather(): void {
@@ -197,6 +199,7 @@ export class RoundMotion {
       });
     }
     const speed = state.actions.length === 0 && state.players.some(p => p.action === '全下') ? .72 : 1;
+    let boardMotion: ReturnType<MotionDiagnostics['begin']> | undefined;
     for (const [row, board] of boards.entries()) {
       const before = (row ? old.secondCommunity : old.community) ?? [];
       const now = (row ? state.secondCommunity : state.community) ?? [];
@@ -205,7 +208,8 @@ export class RoundMotion {
         const card = board.children[i]?.querySelector<HTMLElement>('.mx-card');
         if (!card) return;
         const delay = this.reduced ? 0 : (i < 3 ? i * 90 : 0) * speed;
-        void this.deal(card, delay, 300 * speed, (i < 3 ? 450 : i === 3 ? 540 : 630) * speed, (i < 3 ? i * 165 : 0) * speed);
+        boardMotion ??= this.diagnostics.begin('dx.board');
+        boardMotion.reserve()(this.deal(card, delay, 300 * speed, (i < 3 ? 450 : i === 3 ? 540 : 630) * speed, (i < 3 ? i * 165 : 0) * speed));
         if (!this.boardCues.has(i)) {
           this.boardCues.add(i); this.cue('boardDeal', delay);
           if (i >= 3 && this.sound.enabled) {
@@ -217,6 +221,7 @@ export class RoundMotion {
         }
       });
     }
+    boardMotion?.seal();
     let payout: ReturnType<MotionDiagnostics['begin']> | undefined;
     for (const p of state.players) {
       const prior = old.players.find(v => v.seat === p.seat && v.userRid === p.userRid);
@@ -273,10 +278,12 @@ export class RoundMotion {
     if (!target) return;
     const box = target.getBoundingClientRect();
     this.cue(player.action.startsWith('全下') ? 'allin' : 'chips');
-    void this.fly(target, box, center(avatar.getBoundingClientRect()), center(box), 200);
+    const bet = this.diagnostics.begin('dx.bet');
+    bet.reserve()(this.fly(target, box, center(avatar.getBoundingClientRect()), center(box), 200));
+    bet.seal();
   }
-  cancel(): void {
-    this.diagnostics.cancel();
+  cancel(reason = 5): void {
+    this.diagnostics.cancel(reason);
     this.animations.forEach(a => a.cancel());
     this.timers.forEach(clearTimeout); this.timers.clear();
     this.cleanup.forEach(fn => fn());

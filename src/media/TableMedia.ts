@@ -27,6 +27,10 @@ export class TableMedia extends EventSource {
   subtitleHistory: VoiceSubtitleEntry[] = [];
   private subtitleFadeTimers = new Map<number, ReturnType<typeof setTimeout>>();
   get latestSubtitle(): VoiceSubtitleEntry | undefined { return this.activeSubtitles[0]; }
+  get diagnosticTrackCounts(): [number, number, number] {
+    const remote = this.client?.remoteUsers ?? [];
+    return [Number(!!this.audio) + Number(!!this.video), remote.filter(u => !!u.audioTrack).length, remote.filter(u => !!u.videoTrack).length];
+  }
   private client?: IAgoraRTCClient;
   private video?: ILocalVideoTrack;
   private audio?: ILocalAudioTrack;

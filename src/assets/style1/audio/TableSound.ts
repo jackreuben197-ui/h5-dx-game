@@ -2,6 +2,7 @@ import { MediaElementSegment } from '../media/MediaElementSegment.js';
 import type { MediaRule } from './MediaRule.js';
 import config from './TableSound/config.json';
 import { AudioSpritePlayer } from './AudioSpritePlayer.js';
+import { tableDiagnostic } from '../../../core/TableDiagnostics.js';
 import type { TableSnapshot } from '../../../core/types.js';
 import type { TableUiConfig } from '../../../ui/TableUiConfig.js';
 type SoundCue = Exclude<keyof typeof config.paths, 'bgm'> | keyof NonNullable<TableUiConfig['tableSounds']>;
@@ -27,6 +28,7 @@ export class TableSound {
     return this.clips.activeCount + this.effects.size + Number(!!this.bgm && !this.bgm.paused);
   }
   get cachedCount(): number { return this.clips.cachedCount; }
+  get decodedBytes(): number { return this.clips.decodedBytes; }
   private turnTimer?:ReturnType<typeof setInterval>;
   private timerKey='';
   private lastRemaining=Infinity;
@@ -58,6 +60,8 @@ export class TableSound {
     try { await this.bgm.play(); } catch { /* A later user gesture can retry. */ }
   }
   private effect(key: SoundCue): void {
+    if (key === 'otherWin' || key === 'myWin' || key === 'collectPot')
+      tableDiagnostic('dx.sound', key === 'collectPot' ? 2 : 1, Number(this.enabled && !document.hidden));
     if (!this.enabled || document.hidden) return;
     const classic = this.useClassicChipSounds?.() && classicChipSounds[key];
     if (classic) {
@@ -74,7 +78,9 @@ export class TableSound {
     }
     this.clips.play(config.paths[key],config.media[key]);
   }
-  cue(key: keyof NonNullable<TableUiConfig['tableSounds']>): void { this.effect(key); }
+  cue(key: keyof NonNullable<TableUiConfig['tableSounds']>): void {
+    this.effect(key);
+  }
   boardAccent(): void { if (this.enabled && !document.hidden) this.clips.accent(); }
   playPotCollection(): void { this.effect('collectPot'); }
 

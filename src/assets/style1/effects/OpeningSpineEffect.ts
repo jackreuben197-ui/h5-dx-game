@@ -1,4 +1,5 @@
 import type { TableEffectArt } from '../../../ui/TableEffectArt.js';
+import { tableDiagnostic } from '../../../core/TableDiagnostics.js';
 import type { EmojiSpineRenderer } from './spine/EmojiSpineRenderer.js';
 
 type Opening = keyof TableEffectArt['opening'];
@@ -43,7 +44,7 @@ export class OpeningSpineEffect {
     };
     this.images.set(kind, dispose);
     image.onload = () => { timer = setTimeout(dispose, clip.duration); };
-    image.onerror = dispose;
+    image.onerror = () => { tableDiagnostic('dx.asset', 4, 2); dispose(); };
     position();
     resize.observe(this.layer);
     this.layer.append(image);
@@ -64,6 +65,7 @@ export class OpeningSpineEffect {
       return renderer.play(kind, this.clips[kind], () => this.anchor(), false, kind === 'critical');
     }).catch(error => {
       if (this.dead || this.active.get(kind) !== request) return;
+      tableDiagnostic('dx.asset', 5, 2);
       console.warn('[DX opening]', kind, error);
       this.playImage(kind);
     });

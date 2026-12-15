@@ -1,4 +1,5 @@
-import { tableDiagnostic } from '../../../core/TableDiagnostics.js';
+import { tableDiagnostic, tableRendered } from '../../../core/TableDiagnostics.js';
+import { atlasCache, spineStats } from '../effects/spine/SpineMetrics.js';
 import { GameplayTableSettingView } from './components/GameplayTableSettingView/GameplayTableSettingView.js';
 import { RecordDialogView } from './components/RecordDialogView/RecordDialogView.js';
 import desktop from './layouts/desktop.json';
@@ -10,7 +11,7 @@ import { GameRulesView } from './components/GameRulesView/GameRulesView.js';
 import { TableEffectAnchors } from '../effects/TableEffectAnchors.js';
 import { bindTableAppearance, renderedTableAppearance } from './appearance/TableAppearanceContext.js';
 import { classicFelt, cardBacks } from './appearance/TableSkin.js';
-import { imageReady } from './resources.js';
+import { imageReady, imageStats } from './resources.js';
 import { getBrand } from './appearance/BrandManifest.js';
 import { TableMediaView } from './components/TableMediaView/TableMediaView.js';
 import './media.css';
@@ -169,8 +170,22 @@ export class TableView {
   private entryFrame=0;
   private appliedDesk = 0;
   private appliedDeskImage?: string;
-  private readonly sampleTable = () => {
+  private sampleResources(reason: number) {
+    try {
+      const images = imageStats(), spine = spineStats(this.root);
+      const tracks = this.options.records?.media?.diagnosticTrackCounts ?? [0, 0, 0];
+      tableDiagnostic('dx.resources', reason, images.count, Math.round(images.bytes / 1024),
+        atlasCache.count, Math.round(atlasCache.bytes / 1024), spine.textures, Math.round(spine.bytes / 1024),
+        this.sound.cachedCount, Math.round(this.sound.decodedBytes / 1024), spine.contexts);
+      tableDiagnostic('dx.scene', reason, spine.active, this.root.getElementsByTagName('*').length,
+        this.root.querySelectorAll('.mx-round-flight,.mx-collecting-chip').length, ...tracks,
+        this.roundMotion?.activeCount ?? 0, this.roundMotion?.scheduledCount ?? 0, this.sound.activeCount);
+    } catch { /* Ignore unavailable metrics during teardown. */ }
+  }
+  private readonly sampleTable = (event?: Event) => {
     if (!this.root.isConnected) return;
+    const detail = (event as CustomEvent | undefined)?.detail;
+    if (detail?.full !== false) this.sampleResources(detail?.reason === 2 ? 2 : event ? 1 : 0);
     try {
       const appearance = this.tableAppearance;
       const media = this.options.records?.media;
@@ -186,7 +201,7 @@ export class TableView {
   private entryObserver=new ResizeObserver(()=>this.queueEntryButtons());
   private onVisible = () => {
     if (!document.hidden) this.relayout();
-    else { this.roundMotion?.cancel(); this.clearPotCollection(); }
+    else { this.roundMotion?.cancel(3); this.clearPotCollection(); }
   };
   constructor(
     command: (action: Action, amount?: number) => Promise<void>,
@@ -482,6 +497,7 @@ export class TableView {
     this.resizeTable();
     this.presenter.present({ ...state, players: state.players.map(player => player.userRid && this.remarkNames.has(player.userRid) && player.seat !== state.mySeat ? {...player, name: this.remarkNames.get(player.userRid)!} : player), showBB: this.showBB });
     this.roundMotion?.render(old, state, [this.board.root, this.secondBoard.root], this.pot.total);
+    tableRendered();
     if (!old) this.sampleTable();
   }
   @bindEvent(TableInfoData.CHANGE, 'table')
@@ -764,8 +780,9 @@ export class TableView {
   }
   destroy(): void {
     window.removeEventListener('h5:table-sample', this.sampleTable);
+    this.sampleResources(3);
     tableDiagnostic('dx.release', 0);
-    this.roundMotion?.cancel();
+    this.roundMotion?.cancel(4);
     this.clearPotCollection();
     this.entryObserver.disconnect();
     cancelAnimationFrame(this.entryFrame);
@@ -819,6 +836,7 @@ export class TableView {
     this.sound.destroy();
     this.data.destroy();
     this.root.remove();
+    this.sampleResources(4);
     tableDiagnostic('dx.release', 1);
   }
 }

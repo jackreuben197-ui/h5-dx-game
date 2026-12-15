@@ -106,6 +106,18 @@ test('diagnostics isolate accepted hands, stale messages and cancelled animation
   next.seal();
   await tick();
   assert.deepEqual(trace, [['dx.payout', 0], ['dx.payout', 4], ['dx.cards', 0], ['dx.cards', 3]]);
+  const cancelled = [];
+  window.addEventListener('dx:table-diagnostic', e => {
+    if (e.detail.event === 'dx.cancel') cancelled.push(e.detail.values);
+  });
+  const payout = motion.begin('dx.payout');
+  payout.reserve()(Promise.resolve(true));
+  payout.seal();
+  motion.cancel(2);
+  motion.cancel(4);
+  await tick();
+  assert.deepEqual(cancelled, [[6, 2]]);
+  assert.deepEqual(trace.slice(-3), [['dx.payout', 0], ['dx.payout', 4], ['dx.cancel', 6]]);
 });
 
 test('binary WS callbacks update observable data without UI calls: deal, check, fold, board, winner, clear', async (t) => {

@@ -1,4 +1,5 @@
 import spine from '../../../../effects/spine/vendor/spine38.js';
+import { trackSpine } from './SpineMetrics.js';
 import type { SpineAsset } from './SpineAssets.js';
 /** Static desk + its looping Spine share a drawing buffer, so additive slots blend onto the actual desk. */
 export class DeskSpineRenderer {
@@ -30,6 +31,7 @@ export class DeskSpineRenderer {
     this.canvas.addEventListener('webglcontextlost', this.contextLost);
     this.canvas.addEventListener('webglcontextrestored', this.contextRestored);
     this.layer.append(this.canvas);
+    trackSpine(this.canvas, this.context, () => Number(!!this.skeleton && !this.stopped));
     this.observer = new ResizeObserver(() => this.wake());
     this.observer.observe(layer);
     document.addEventListener('visibilitychange', this.visibility);

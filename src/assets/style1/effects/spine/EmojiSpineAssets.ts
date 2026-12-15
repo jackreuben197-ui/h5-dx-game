@@ -1,4 +1,6 @@
 import type { MagicEmojiDefinition } from '../../../../logic/MagicEmojiConfig.js';
+import { tableDiagnostic } from '../../../../core/TableDiagnostics.js';
+import { atlasCache } from './SpineMetrics.js';
 export type SpineClipConfig = Pick<MagicEmojiDefinition, 'spine' | 'animation'> & Partial<Pick<MagicEmojiDefinition, 'propCode' | 'type' | 'sound'>> & {assetGroup?: 'emoji' | 'prop' | 'diamond'; loopSeconds?: number; setupSeconds?: number; importScale?: number; file?: (name: string) => string};
 export interface EmojiSpineAsset { atlas: string; binary: Uint8Array; images: Map<string, HTMLImageElement>; }
 /** Original multi-page Spine atlases, loaded per category/effect; Vite hashes URLs at build. */
@@ -14,7 +16,18 @@ export class EmojiSpineAssets {
     static load(config: SpineClipConfig): Promise<EmojiSpineAsset> {
         let pending = this.pending.get(config.spine);
         if (!pending) {
-            pending = this.read(config).catch(error => { this.pending.delete(config.spine); throw error; });
+            pending = this.read(config).then(asset => {
+                if (!config.loopSeconds) {
+                    atlasCache.count++;
+                    atlasCache.bytes += asset.binary.byteLength;
+                    for (const img of asset.images.values()) atlasCache.bytes += img.naturalWidth * img.naturalHeight * 4;
+                }
+                return asset;
+            }).catch(error => {
+                tableDiagnostic('dx.asset', 3, error?.name === 'TimeoutError' ? 1 : 2);
+                this.pending.delete(config.spine);
+                throw error;
+            });
             if (config.loopSeconds) pending = pending.finally(() => this.pending.delete(config.spine));
             this.pending.set(config.spine, pending);
         }
