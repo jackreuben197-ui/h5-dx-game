@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createServer as createMxServer } from 'vite';
 import { runtimeHttpSetup } from './h5-http-options.mjs';
-import { resolveH5Workspace } from './h5-workspace.mjs';
+import { resolveH5Workspace, sceneStartupImport } from './h5-workspace.mjs';
 
 const mxRoot = fileURLToPath(new URL('..', import.meta.url));
 const h5Root = resolveH5Workspace(mxRoot);
@@ -83,10 +83,22 @@ try {
           import { pinia } from '/src/stores/pinia.ts';
           import { useLoginModalStore } from '/src/stores/loginModal.ts';
 
-          const { mountMxGame } = await import(/* @vite-ignore */ ${JSON.stringify(mxEntry)});
-          const options = { layout: 'auto' };
-          ${runtimeHttpSetup(h5Root)}
-          const game = mountMxGame(document.getElementById('mx-table-host'), options);
+          ${sceneStartupImport(h5Root)}
+          sceneStartup.begin('', 0);
+          let game;
+          try {
+            sceneStartup.step(2);
+            const { mountMxGame } = await import(/* @vite-ignore */ ${JSON.stringify(mxEntry)});
+            sceneStartup.step(3);
+            const options = { layout: 'auto' };
+            ${runtimeHttpSetup(h5Root)}
+            sceneStartup.step(4);
+            game = mountMxGame(document.getElementById('mx-table-host'), options);
+            sceneStartup.step(5);
+          } catch (error) {
+            sceneStartup.fail(error);
+            throw error;
+          }
           window.addEventListener('pagehide', event => {
             if (!event.persisted) game.destroy();
           });

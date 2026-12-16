@@ -1,5 +1,7 @@
 # style2 全卡通可爱牌桌设计约束
 
+2026-12-16：补充启动诊断。CSS 和入口模块可能在皮肤与牌桌组件运行前加载失败，因此由联合发布入口和开发入口调用独立 H5 的 sceneStartup 记录阶段。旧 H5 缺少该模块时使用空钩子，不要求更新旧分支。所有皮肤共用，不改变 CSS 并发加载、游戏挂载顺序、握手、超时、提示或重试。使用 H5_AUDIT_BASE 指向本地联合包后运行 node tests/fixtures/verify-scene-startup.mjs，隔离验证 CSS 和入口脚本 404、挂载异常及正常握手，检查留言附件与构建号。字段说明见独立 H5 的 docs/development/state-and-debugging.md。
+
 2026-12-16：网络诊断。仅从界面无法区分等待钱包、操作回执和渲染耗时。各风格共用 HttpClient、controller、MxRoomHost、ProtocolClient 的计时，沿用同页 H5 统一保存的方式。通过 dx:network 传递主机名、接口模板、状态和数字计时，不传请求体、房间、金额或玩家信息。用 WeakMap 记录当前数据包到达 DX 桥的时间，不延长包的生命周期。只在处理 ActionAll 同步触发 tableRendered 时记录渲染耗时，未接入该回调的视图不补造渲染时间。不改变皮肤布局、请求参数、回包匹配、音视频和重连策略。通过虚拟传输和模拟 HTTP 验证操作回执、广播渲染、取消、超时与请求失败，确认同回合重复点击不会再次发送。字段说明见独立 H5 的 docs/development/state-and-debugging.md。
 
 2026-12-16：为排查 iPhone 主屏幕进桌后白屏，牌桌共享层补充诊断。皮肤组件无法同时观测 WS 消息、动画结束、实际图片解码或语音轨道，因此共用 TableDiagnostics 的同页事件协议，H5 负责存储和上传。两份 Vite 配置注入构建时间以定位压缩后的代码。TableMedia 只读现有轨道数量，不读取媒体内容。各皮肤沿用自己的动画和降载策略，无对应动画的皮肤不会产生相关事件。渲染通知 dx:table-render 不带数据，仅更新 H5 中的时钟。资源采样读取既有缓存与当前视图内的 Spine 画布，不初始化 WebGL、不加载新资源。离桌后仍保留模块级图片缓存，不能据此判定泄漏。详细数字定义见独立 H5 的 docs/development/state-and-debugging.md。回归覆盖派彩重复取消、轻量与完整采样、进出桌、降载和正常渲染。

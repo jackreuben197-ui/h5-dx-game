@@ -1,6 +1,14 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+// Diagnostic hooks must be available before the first DX resource is requested.
+// Older independent H5 branches can still build and run without these hooks.
+export function sceneStartupImport(shell) {
+  return existsSync(resolve(shell, 'src/utils/sceneStartup.ts'))
+    ? "import { sceneStartup } from '/src/utils/sceneStartup.ts';"
+    : 'const sceneStartup = { begin() {}, step() {}, fail() {} };';
+}
+
 /** Dev and release share the independent H5 checkout; never fall back to a copied source tree. */
 export function resolveH5Workspace(mxRoot, requestedRoot = process.env.MX_H5_ROOT) {
   const shell = resolve(mxRoot, requestedRoot || '../h5-game');

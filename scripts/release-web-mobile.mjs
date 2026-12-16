@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { releaseSource } from './release-source.mjs';
 import { runtimeHttpSetup } from './h5-http-options.mjs';
 import { prepareReleaseI18n } from './release-i18n.mjs';
-import { resolveH5Workspace } from './h5-workspace.mjs';
+import { resolveH5Workspace, sceneStartupImport } from './h5-workspace.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const run = (file, args, cwd = root) => execFileSync(file, args, { cwd, stdio: 'inherit', env: process.env });
@@ -88,22 +88,32 @@ try {
           import router from '/src/router/index.ts';
           import { pinia } from '/src/stores/pinia.ts';
           import { useLoginModalStore } from '/src/stores/loginModal.ts';
+          ${sceneStartupImport(stage)}
+          let entryUrl = '';
           (async () => {
             const cssFiles = ${JSON.stringify(cssFiles)};
-            await Promise.all(cssFiles.map(file => new Promise((resolve, reject) => {
+            sceneStartup.begin(${JSON.stringify(version.buildId)}, cssFiles.length);
+            await Promise.all(cssFiles.map((file, index) => new Promise((resolve, reject) => {
               const link = document.createElement('link'); link.rel = 'stylesheet';
               link.href = new URL(${JSON.stringify(clientDir + '/')} + file, document.baseURI).href;
-              link.onload = resolve; link.onerror = reject; document.head.appendChild(link);
+              link.onload = resolve;
+              link.onerror = error => { sceneStartup.fail(error, link.href, index); reject(error); };
+              document.head.appendChild(link);
             })));
-            const url = new URL(${JSON.stringify(clientDir + '/' + entry.file)}, document.baseURI).href;
-            const { mountMxGame } = await import(/* @vite-ignore */ url);
+            sceneStartup.step(2);
+            entryUrl = new URL(${JSON.stringify(clientDir + '/' + entry.file)}, document.baseURI).href;
+            const { mountMxGame } = await import(/* @vite-ignore */ entryUrl);
+            entryUrl = '';
+            sceneStartup.step(3);
             const options = { layout: 'auto' };
             ${httpSetup}
+            sceneStartup.step(4);
             const game = mountMxGame(document.getElementById('mx-table-host'), options);
+            sceneStartup.step(5);
             window.addEventListener('pagehide', event => { if (!event.persisted) game.destroy(); });
             await router.isReady();
             if (new URLSearchParams(location.search).get('login') === '1') useLoginModalStore(pinia).open();
-          })().catch(error => { console.error('MX startup failed', error); });`;
+          })().catch(error => { sceneStartup.fail(error, entryUrl); console.error('MX startup failed', error); });`;
       }
     }] });
   await cp(join(root, 'dist/client'), join(stagedOutput, clientDir), { recursive: true });
