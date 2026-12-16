@@ -1,4 +1,5 @@
 import { tableDiagnostic } from '../core/TableDiagnostics.js';
+import { actionFinished, applyActionBroadcast } from '../core/NetworkDiagnostics.js';
 import { AntiCheatRoomVideo } from '../net/messages/other/AntiCheatRoomVideo.js';
 import { TableMedia } from '../media/TableMedia.js';
 import { UserUsdtOrderNotify } from '../net/messages/other/UserUsdtOrderNotify.js';
@@ -442,7 +443,9 @@ export class MxRoomHost implements RoomHost {
         context.pendingTurn = undefined;
       this.updateTableSettings();
       this.roomData.media?.sync();
-      context.receive({ type: 'snapshot', snapshot });
+      if (packet.code === code.MSG_S_ACTION_ALL)
+        applyActionBroadcast(packet, () => context.receive({ type: 'snapshot', snapshot }));
+      else context.receive({ type: 'snapshot', snapshot });
       if(packet.code===this.pb!.Code.MSG_S_WINNER)
         void this.prepareSettlementWatch(context);
       if(packet.code===this.pb!.Code.MSG_S_BUY_INSURANCE)
@@ -542,6 +545,7 @@ export class MxRoomHost implements RoomHost {
     action: Action,
     signal: AbortSignal,
     amount?: number,
+    started = performance.now(),
   ): Promise<void> {
     const context = this.current;
     if (
@@ -579,6 +583,7 @@ export class MxRoomHost implements RoomHost {
         throw new Error('操作金额已改变');
     }
     context.pendingTurn = turn;
+    const dispatch = performance.now();
     try {
       await new ActionRequest(this.client, this.pb!).execute(
         { ...target, clubID: context.walletClubID ?? 0 },
@@ -586,7 +591,9 @@ export class MxRoomHost implements RoomHost {
         request.amount,
         signal,
       );
+      actionFinished(action, started, dispatch, 0);
     } catch (error) {
+      actionFinished(action, started, dispatch, signal.aborted ? 4 : 1);
       // A timeout may have executed remotely: reconcile before permitting another action.
       if (this.current === context && !signal.aborted)
         void this.sync().catch((error) => this.report(error));

@@ -1,3 +1,4 @@
+import { actionRendered } from './NetworkDiagnostics.js';
 // Same-page, optional H5 listener. Never forward packet fields, errors or player identifiers.
 const motions = ['dx.cards', 'dx.board', 'dx.bet', 'dx.fold', 'dx.collect', 'dx.payout'] as const;
 type Motion = (typeof motions)[number];
@@ -5,6 +6,7 @@ type EventName = 'dx.deal' | 'dx.winner' | 'dx.clear' | Motion | 'dx.sample' | '
   | 'dx.resources' | 'dx.scene' | 'dx.load' | 'dx.cancel' | 'dx.asset' | 'dx.sound' | 'dx.build';
 
 export function tableRendered(): void {
+  actionRendered();
   try { window.dispatchEvent(new Event('dx:table-render')); } catch { /* Optional H5 observer. */ }
 }
 

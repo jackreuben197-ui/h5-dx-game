@@ -96,6 +96,7 @@ export class GameController<T> {
     }
   }
   async command(action: Action, amount?: number): Promise<void> {
+    const started = performance.now();
     if (
       this.pending ||
       this.state.phase !== 'table' ||
@@ -129,7 +130,7 @@ export class GameController<T> {
     this.pending = true;
     this.set({ error: null });
     try {
-      await this.host.command(this.state.target, action, session.signal, amount);
+      await this.host.command(this.state.target, action, session.signal, amount, started);
     } catch (error) {
       if (!session.signal.aborted)
         this.set({ error: error instanceof Error ? error.message : '操作失败' });

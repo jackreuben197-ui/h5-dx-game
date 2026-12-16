@@ -2,12 +2,50 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pb, FakeTransport, outbound, record, snapshot } from './helpers/protocol-fixture.mjs';
 import { MxRoomHost } from '../.test-build/host/MxRoomHost.js';
-import { MotionDiagnostics } from '../.test-build/core/TableDiagnostics.js';
+import { MotionDiagnostics, tableRendered } from '../.test-build/core/TableDiagnostics.js';
 import { TableData } from '../.test-build/data/TableData.js';
 import { SeatData } from '../.test-build/data/SeatData.js';
 import { HttpClient } from '../.test-build/net/http/HttpClient.js';
 import { UserInfoRequest } from '../.test-build/net/http/UserInfoRequest.js';
 const tick = () => new Promise((r) => setImmediate(r));
+function captureNetwork(t) {
+  const before = globalThis.window;
+  const events = [];
+  globalThis.window = new EventTarget();
+  window.addEventListener('dx:network', e => events.push(e.detail));
+  t.after(() => {
+    if (before === undefined) delete globalThis.window;
+    else globalThis.window = before;
+  });
+  return events;
+}
+test('diagnostics isolate HTTP timing, strip room IDs and distinguish failure kinds', async (t) => {
+  const events = captureNetwork(t);
+  globalThis.location = new URL('https://example.invalid/');
+  t.after(() => { delete globalThis.location; });
+  const replies = [
+    new Response('{"code":0,"data":42}'),
+    new Response(null, {status:503}),
+    new Response('{"code":9}'),
+    new Response('bad json'),
+  ];
+  const client = new HttpClient(() => 'secret', {
+    baseUrl: 'https://api.invalid:8080/api', timeoutMs: 15,
+    fetch: async (_, opts) => replies.shift() ?? new Promise((_, reject) =>
+      opts.signal.addEventListener('abort', () => reject(opts.signal.reason))),
+  });
+  const query = signal => client.request('/api/user/room/bringin/12345', { data: 'private' }, {signal});
+  assert.equal(await query(), 42);
+  for (let i=0; i<4; i++) await assert.rejects(query());
+  const ctrl = new AbortController();
+  const cancelled = query(ctrl.signal);
+  ctrl.abort();
+  await assert.rejects(cancelled);
+  const calls = events.filter(e => e.kind === 'api');
+  assert.deepEqual(calls.map(e => e.result), [0, 1, 5, 6, 2, 4]);
+  assert.ok(calls.every(e => e.host === 'api.invalid' && e.path === '/api/user/room/bringin/:id'));
+  assert.doesNotMatch(JSON.stringify(events), /secret|private|https:|bad json/);
+});
 const target = { roomID: 1001, roomType: 0, matchID: 0 };
 async function setup(t, initial = snapshot(), afterSnapshot) {
   const transport = new FakeTransport();
@@ -120,6 +158,16 @@ test('diagnostics isolate accepted hands, stale messages and cancelled animation
   assert.deepEqual(trace.slice(-3), [['dx.payout', 0], ['dx.payout', 4], ['dx.cancel', 6]]);
 });
 
+test('only a render during an applied action broadcast receives timing', async t => {
+  const c = await setup(t);
+  const events = captureNetwork(t);
+  const replace = c.data.replace.bind(c.data);
+  c.data.replace = state => { replace(state); tableRendered(); };
+  await frame(c, pb.Code.MSG_S_START_INFO, start());
+  await frame(c, pb.Code.MSG_S_ACTION_ALL, action(1, pb.Def.Action.CHECK));
+  tableRendered();
+  assert.equal(events.filter(e => e.kind === 'render' && e.ms >= 0).length, 1);
+});
 test('binary WS callbacks update observable data without UI calls: deal, check, fold, board, winner, clear', async (t) => {
   const c = await setup(t);
   let events = 0;
@@ -224,6 +272,7 @@ test('action request uses server limits, no optimistic chips, and one send per t
   op.setActionsList([limit]);
   s.setOperatorList([op]);
   const c = await setup(t, s);
+  const metrics = captureNetwork(t);
   let sends = 0;
   const oldSend = c.transport.onSend;
   c.transport.onSend = (a, p) => {
@@ -238,6 +287,11 @@ test('action request uses server limits, no optimistic chips, and one send per t
   await assert.rejects(c.host.command(target, 'raise', c.abort.signal, 301), /失效/);
   const chips = c.data.seats.get(4).state.player.chips;
   await c.host.command(target, 'raise', c.abort.signal, 200);
+  const timing = metrics.find(e => e.kind === 'action');
+  assert.equal(timing.action, 4);
+  assert.equal(timing.result, 0);
+  assert.ok(timing.ms >= timing.prepare && timing.prepare >= 0);
+  assert.deepEqual(Object.keys(timing).sort(), ['action','kind','ms','prepare','result']);
   assert.equal(c.data.seats.get(4).state.player.chips, chips);
   // CC silently ignores duplicate clicks until the authoritative action arrives.
   await c.host.command(target, 'raise', c.abort.signal, 200);

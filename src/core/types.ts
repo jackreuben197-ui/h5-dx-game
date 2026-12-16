@@ -130,7 +130,7 @@ export interface RoomHost {
     signal: AbortSignal,
     receive: (update: TableUpdate) => void,
   ): Promise<TableSnapshot>;
-  command(target: RoomTarget, action: Action, signal: AbortSignal, amount?: number): Promise<void>;
+  command(target: RoomTarget, action: Action, signal: AbortSignal, amount?: number, started?: number): Promise<void>;
 }
 export type Phase = 'hidden' | 'loading' | 'entering' | 'table' | 'error' | 'destroyed';
 export interface ClientState {

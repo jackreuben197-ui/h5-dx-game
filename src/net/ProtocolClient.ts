@@ -1,5 +1,6 @@
 import type { HostTransport } from '../host/HostTransport.js';
 import { PacketCodec, type Packet } from './PacketCodec.js';
+import { receivedPacket } from '../core/NetworkDiagnostics.js';
 interface Decoder<T> {
   deserializeBinary(bytes: Uint8Array): { toObject(): T };
 }
@@ -48,13 +49,18 @@ export class ProtocolClient {
       const p = message.payload as { dataType?: string; data?: unknown } | undefined;
       if (p?.dataType !== 'binary') return;
       const raw = p.data;
+      const arrived = performance.now();
       const epoch = this.epoch;
       const process = async () => {
         const data =
           typeof Blob !== 'undefined' && raw instanceof Blob ? await raw.arrayBuffer() : raw;
         if (!(data instanceof ArrayBuffer) && !ArrayBuffer.isView(data))
           throw new Error('房间二进制消息无效');
-        if (!this.disposed && epoch === this.epoch) this.receive(this.codec.decode(data));
+        if (!this.disposed && epoch === this.epoch) {
+          const packet = this.codec.decode(data);
+          receivedPacket(packet, arrived);
+          this.receive(packet);
+        }
       };
       // Keep Blob conversion and typed-array frames in arrival order.
       this.queue = this.queue.then(process).catch(() => {
