@@ -6,6 +6,8 @@
 }
 
 .mx-game[data-skin-family="fishbase"] .mx-seat-squid {
+  /* Above the avatar and its border (4), below player info (9). */
+  z-index: 5;
   background-image: url('./effects/table/table_icon_squid_sm.png') !important;
 }
 .mx-game[data-skin-family="fishbase"] .mx-squid-count {
