@@ -17,6 +17,16 @@ export class H5EntryController {
   private disposed = false;
   private returnPath = '/home';
   private readonly resumeKey = 'mx.seated-table.v1';
+  // Only remember a successful operation. A storage failure must remain retryable.
+  private resumeValue: string | null | undefined;
+  private saveResume(value: string | null): void {
+    if (this.resumeValue === value) return;
+    if (this.resumeValue === undefined) this.resumeValue = sessionStorage.getItem(this.resumeKey);
+    if (this.resumeValue === value) return;
+    if (value === null) sessionStorage.removeItem(this.resumeKey);
+    else sessionStorage.setItem(this.resumeKey, value);
+    this.resumeValue = value;
+  }
   stateChanged(state: ClientState): void {
     if(this.disposed||state.phase==='destroyed')return;
     this.guest?.stateChanged(state,seat=>this.game.requestSeat(seat));
@@ -33,9 +43,9 @@ export class H5EntryController {
     else this.hadTableSession=false;
     try {
       if(state.phase==='table'&&state.table?.mySeat&&state.target&&this.userRID&&this.port)
-        sessionStorage.setItem(this.resumeKey,JSON.stringify({userRID:this.userRID,port:this.port,target:state.target,returnPath:this.returnPath}));
+        this.saveResume(JSON.stringify({userRID:this.userRID,port:this.port,target:state.target,returnPath:this.returnPath}));
       else if(leaving||state.phase==='error'||(state.phase==='table'&&!state.table?.mySeat))
-        sessionStorage.removeItem(this.resumeKey);
+        this.saveResume(null);
     } catch { /* Storage restrictions do not prevent normal table entry. */ }
   }
   private validReturnPath(value: unknown): string {
@@ -55,7 +65,7 @@ export class H5EntryController {
     try {
       const saved=JSON.parse(sessionStorage.getItem(this.resumeKey)??'null');
       const t=saved?.target;
-      if(saved?.userRID!==this.userRID){sessionStorage.removeItem(this.resumeKey);return;}
+      if(saved?.userRID!==this.userRID){this.saveResume(null);return;}
       if(!t||!Number.isSafeInteger(t.roomID)||t.roomID<=0||!Number.isSafeInteger(t.matchID)||t.matchID<0||!Number.isSafeInteger(t.roomType)||!Number.isInteger(saved.port)||saved.port<=0)return;
       this.returnPath=this.validReturnPath(saved.returnPath);
       this.restoring=t;this.port=saved.port;
@@ -121,7 +131,7 @@ export class H5EntryController {
     }
     if (message.action === 'exitTable' || (message.action === 'syncToken' && p.token === '')) {
       this.restoring=undefined;
-      try{sessionStorage.removeItem(this.resumeKey);}catch{}
+      try{this.saveResume(null);}catch{}
       this.game.leave();
       return;
     }

@@ -93,6 +93,39 @@ test('returning to an active MTT reveals the existing table without re-entering'
   entry.destroy();
 });
 
+test('only changed seated targets persist, failures retry and spectators clear once', () => {
+  const prev = globalThis.sessionStorage;
+  let value = null, attempts = 0, deletes = 0;
+  globalThis.sessionStorage = {
+    getItem: () => value,
+    setItem: (_, v) => { if (++attempts === 1) throw Error('quota'); value = v; },
+    removeItem: () => { deletes++; value = null; },
+  };
+  try {
+    const transport = new FakeTransport();
+    const entry = new H5EntryController(transport, {
+      getState: () => ({phase:'hidden'}), enter: async () => {}, leave() {},
+    });
+    transport.emit('syncUser', {randomId:8});
+    transport.emit('enterTable', {token:'test',websocketPort:1234,roomId:1,roomInfo:{rid:1,room_type:0}});
+    const update = (roomID, mySeat) => entry.stateChanged({phase:'table', target:{roomID,matchID:0},table:{mySeat}});
+    update(1,0);
+    assert.equal(deletes, 0);
+    for (let i=0;i<50;i++) update(1,1);
+    assert.equal(attempts, 2);
+    update(2,1);
+    assert.equal(JSON.parse(value).target.roomID, 2);
+    transport.emit('syncUser',{randomId:9});
+    update(2,1);
+    assert.equal(JSON.parse(value).userRID, 9);
+    update(2,0); update(2,0);
+    assert.equal(deletes,1);
+    update(2,1);
+    assert.equal(attempts, 5);
+    entry.destroy();
+  } finally { globalThis.sessionStorage = prev; }
+});
+
 test('MTT compatibility still rejects invalid identifiers, room IDs and missing authentication', () => {
   for (const payload of [
     { token: 'test', matchInfo: {} },
