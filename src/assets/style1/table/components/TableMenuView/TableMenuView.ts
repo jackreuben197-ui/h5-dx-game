@@ -29,7 +29,6 @@ export class TableMenuView {
     settings: () => void; rules: (insurance: boolean) => void;
     bringIn: () => void; bringOut?: () => void; keepSeat?: (keep: boolean) => Promise<void>;
     disbandRoom?: () => void;
-    diagnostics?: () => void;
   } = {settings:()=>{},rules:()=>{},bringIn:()=>{}}, private showError: (error: unknown) => void = () => {}) {
     this.trigger.type = 'button';
     i18nLabel.bind(this.trigger, () => i18nMgr.Get('UIMine_btn_setting'), 'aria-label');
@@ -112,10 +111,6 @@ export class TableMenuView {
       }).finally(()=>{if(!this.disposed)this.keep.disabled=false;});
     });
     this.panel.append(this.store,personal,rules,this.insurance,this.bringIn,this.bringOut,this.keep,this.bb,this.stand,this.disband,exit);
-    if(actions.diagnostics){
-      const diagnostic=row('MX_UploadDiagnostics','menuSetting',actions.diagnostics,50);
-      this.panel.insertBefore(diagnostic,this.stand);
-    }
     this.overlay.append(shade, this.panel); this.overlay.inert = true;
     this.overlay.setAttribute('aria-hidden', 'true');
     this.overlay.onkeydown = event => {

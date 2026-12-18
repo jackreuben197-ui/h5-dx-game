@@ -1,4 +1,5 @@
 import type { HttpClient } from '../net/http/HttpClient.js';
+import { tableDiagnostic } from '../core/TableDiagnostics.js';
 
 export interface DiagnosticContext {
   roomID: number; matchID: number; roomType: number; gameType: number;
@@ -44,12 +45,13 @@ function browserID(): string {
   } catch { return id(); }
 }
 
-/** One bounded, memory-only recording per room session. Never records cards, balances,
- * chat, URLs, error messages/stacks, account IDs or authentication data. */
+/** Keep the detailed session in memory. Only numeric performance aggregates go to H5.
+ * Never records cards, balances, chat, URLs, error messages/stacks, account IDs or authentication data. */
 export class TableDiagnostics {
   get available(): boolean { return this.active && !this.dead; }
   private context: DiagnosticContext;
   private summaries: Summary[] = [];
+  private perfWindows: Summary[] = [];
   private events: DiagnosticEvent[] = [];
   private packets: DiagnosticEvent[] = [];
   private stats: WindowStats;
@@ -128,6 +130,7 @@ export class TableDiagnostics {
     else { this.stats.longTasks++;this.stats.maxTask=Math.max(this.stats.maxTask,duration); }
   }
   visibility(visible: boolean): void {
+    if (this.active && this.visible && !visible) this.finishPerformance();
     this.visible=visible;this.lastFrame=0;this.lowWindows=0;this.stats=this.empty();
     this.countdowns=new WeakMap();
     if(visible)this.resumedAt=this.clock.now();
@@ -153,7 +156,11 @@ export class TableDiagnostics {
       sincePointerMs:this.pointerObserved?finite(now-this.lastPointer):null,idleMs:finite(now-this.lastPointer),pointerObserved:this.pointerObserved,
       surface:node.closest('.mx-operation-fold')?'button':'avatar'};
     this.event('countdown-jump',data);
-    if(now-this.resumedAt>2000)this.trigger('countdown-jump');
+    if(now-this.resumedAt>2000){
+      tableDiagnostic('dx.countdown',data.previousDisplay,data.currentDisplay,Math.round(frameGap),
+        Math.round(Math.abs(wall-previous.wall-frameGap)),Number(data.surface==='button'),Number(keep),Number(!!this.context.mySeat));
+      this.trigger('countdown-jump');
+    }
   }
   frame(now = this.clock.now()): void {
     if(!this.active || !this.visible || this.dead)return;
@@ -178,7 +185,32 @@ export class TableDiagnostics {
     this.summaries.push(summary);this.summaries=this.summaries.filter(s=>s.at>=this.clock.wall()-60000).slice(-12);
     this.lowWindows=summary.rafFps<20?this.lowWindows+1:0;
     this.stats=this.empty();
+    this.perfWindows.push(summary);
+    if (this.perfWindows.length >= 6 || this.lowWindows >= 2 || summary.maxFrameGapMs >= 500 ||
+        Math.max(summary.maxLongTaskMs,summary.maxPacketQueueMs,summary.maxApplyMs,summary.maxRenderMs) >= 100)
+      this.flushPerformance(this.lowWindows >= 2);
     if(this.lowWindows>=2 && now-this.resumedAt>10000)this.trigger('low-raf-fps');
+  }
+  // Reuse the existing five-second samples. No per-frame or per-packet storage writes.
+  private flushPerformance(lowFps = false): void {
+    if (!this.perfWindows.length) return;
+    let duration=0, frames=0, gap=0, tasks=0, task=0, packets=0, queue=0, apply=0, render=0;
+    for (const s of this.perfWindows) {
+      duration+=s.durationMs; frames+=s.frames; tasks+=s.longTasks; packets+=s.packets;
+      gap=Math.max(gap,s.maxFrameGapMs); task=Math.max(task,s.maxLongTaskMs);
+      queue=Math.max(queue,s.maxPacketQueueMs); apply=Math.max(apply,s.maxApplyMs); render=Math.max(render,s.maxRenderMs);
+    }
+    this.perfWindows.length=0;
+    const flags=Number(!!this.context.mySeat) | (this.environment.longTaskSupported ? 2 : 0) | (lowFps ? 4 : 0);
+    tableDiagnostic('dx.perf',duration,Math.round(frames*10000/duration),Math.round(gap),tasks,
+      Math.round(task),packets,Math.round(queue),Math.round(apply),Math.round(render),flags);
+  }
+  private finishPerformance(): void {
+    const now=this.clock.now();
+    if (now-this.stats.start>=1000 && (this.stats.frames || this.stats.packets || this.stats.longTasks))
+      this.perfWindows.push(this.summary(now));
+    this.stats=this.empty();
+    this.flushPerformance();
   }
   private trigger(reason: string): void {
     if (!this.automaticUploads) return;
@@ -255,6 +287,17 @@ export class TableDiagnostics {
     const pointer=()=>{this.lastPointer=this.clock.now();this.pointerObserved=true;};
     const visible=()=>{this.visibility(!document.hidden);cancelAnimationFrame(this.raf);if(!document.hidden)this.raf=requestAnimationFrame(loop);};
     const hide=()=>{this.visibility(false);cancelAnimationFrame(this.raf);};
+    const snapshot=()=>{
+      if (this.visible && this.clock.now()-this.stats.start>=1000) this.finishPerformance();
+      else this.flushPerformance();
+    };
+    const sample=(event:Event)=>{if((event as CustomEvent).detail?.reason===3 && this.visible)this.finishPerformance();};
+    window.addEventListener('h5:diagnostic-snapshot',snapshot);
+    window.addEventListener('h5:table-sample',sample);
+    this.cleanup.push(()=>{
+      window.removeEventListener('h5:diagnostic-snapshot',snapshot);
+      window.removeEventListener('h5:table-sample',sample);
+    });
     const lost=()=>{this.event('webgl-context-lost');this.trigger('webgl-context-lost');};
     const error=(e:ErrorEvent)=>{if(e.error){this.event('window-error',{name:errorName(e.error)});this.trigger('window-error');}};
     const rejection=(e:PromiseRejectionEvent)=>{this.event('unhandled-rejection',{name:errorName(e.reason)});this.trigger('unhandled-rejection');};
@@ -274,6 +317,7 @@ export class TableDiagnostics {
     return ()=>{if(this.root===root)this.detach();};
   }
   private detach(): void {
+    if(this.active && this.visible)this.finishPerformance();
     this.active=false;if(this.raf && typeof cancelAnimationFrame==='function')cancelAnimationFrame(this.raf);this.raf=0;
     clearTimeout(this.pendingAuto);this.pendingAuto=undefined;
     this.cleanup.splice(0).forEach(off=>off());this.observers.splice(0).forEach(o=>o.disconnect());

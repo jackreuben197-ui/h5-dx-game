@@ -361,7 +361,6 @@ export class TableView {
         return this.showBB;
       }, options.seating ? async () => { if(this.squid)this.squid.standup();else await options.seating!.standup(); } : undefined, {
         settings:()=>this.personalSettings.open(),
-        diagnostics:options.diagnostics?()=>{void this.uploadDiagnostics();}:undefined,
         rules: insurance => {
           if (insurance) this.insuranceRules.open();
           else {
@@ -528,18 +527,6 @@ export class TableView {
       tableRendered();
       if (!old) this.sampleTable();
     } finally { diagnostic?.measure('render',performance.now()-started); }
-  }
-  private async uploadDiagnostics():Promise<void> {
-    if(!this.options.diagnostics)return;
-    try {
-      const id=await this.options.diagnostics.upload();
-      if(!this.root.isConnected || !this.options.diagnostics.available)return;
-      this.confirmDialog.open({owner:'diagnostics',compact:true,message:()=>`${i18nMgr.Get('MX_DiagnosticsUploaded')}\n${id}`,
-        cancel:()=>i18nMgr.Get('UIBackDialog_ticketsbtnClose'),commit:()=>i18nMgr.Get('MX_CopyDiagnosticID'),
-        onCancel:()=>{},onCommit:async()=>{
-          try{await navigator.clipboard.writeText(id);this.toast.show(i18nMgr.Get('adaptation10106'));}catch{this.toast.show(id);}
-        }});
-    } catch {if(this.root.isConnected && this.options.diagnostics.available)this.toast.show(i18nMgr.Get('MX_DiagnosticsUploadFailed'));}
   }
   @bindEvent(TableInfoData.CHANGE, 'table')
   private onTable(state: TableSnapshot | null): void {

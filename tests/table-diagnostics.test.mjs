@@ -22,6 +22,72 @@ function fixture(t,send=async()=>{},automaticUploads=true){
 const drain=()=>new Promise(resolve=>setImmediate(resolve));
 const snapshot=body=>JSON.parse(body.records[0].extra_data);
 
+test('DX persists weighted foreground performance through H5 without a second uploader',t=>{
+ const f=fixture(t,()=>assert.fail('unexpected upload'),false),rows=[];
+ f.win.addEventListener('dx:table-diagnostic',e=>rows.push(e.detail));
+ f.diagnostics.frame();
+ for(let i=0;i<6;i++){
+  f.diagnostics.packet(1012,10+i);
+  f.diagnostics.measure('apply',i+1);
+  f.diagnostics.measure('render',15-i);
+  const delay=i%2?25:20;
+  for(let ms=0;ms<5000;ms+=delay){f.advance(delay);f.diagnostics.frame();}
+  if(i<5)assert.equal(rows.length,0);
+ }
+ assert.deepEqual(rows,[{event:'dx.perf',values:[30000,450,25,0,0,6,15,6,15,0]}]);
+ f.diagnostics.update({mySeat:2});
+ f.diagnostics.longTask(136);
+ f.diagnostics.packet(12345,112);
+ f.diagnostics.measure('apply',96.5);f.diagnostics.measure('render',102);
+ f.advance(1000);f.diagnostics.frame();
+ for(let i=0;i<200;i++){f.advance(20);f.diagnostics.frame();}
+ assert.deepEqual(rows[1],{event:'dx.perf',values:[5000,402,1000,1,136,1,112,97,102,1]});
+ f.diagnostics.visibility(false);
+ f.advance(60000);f.diagnostics.frame();f.diagnostics.visibility(true);
+ f.diagnostics.frame();
+ for(let i=0;i<250;i++){f.advance(20);f.diagnostics.frame();}
+ assert.equal(rows.length,2);
+ f.win.dispatchEvent(new Event('h5:diagnostic-snapshot'));
+ f.win.dispatchEvent(new Event('h5:diagnostic-snapshot'));
+ assert.deepEqual(rows[2],{event:'dx.perf',values:[5000,500,20,0,0,0,0,0,0,1]});
+ for(let i=0;i<60;i++){f.advance(20);f.diagnostics.frame();}
+ f.win.dispatchEvent(new CustomEvent('h5:table-sample',{detail:{reason:3}}));
+ f.diagnostics.destroy();
+ assert.equal(rows.length,4);
+ assert.deepEqual(rows[3].values,[1200,500,20,0,0,0,0,0,0,1]);
+});
+
+test('DX captures sustained low FPS and flushes a partial sample once before suspension',t=>{
+ const f=fixture(t,()=>assert.fail('unexpected upload'),false),rows=[];
+ f.win.addEventListener('dx:table-diagnostic',e=>rows.push(e.detail));
+ f.diagnostics.frame();
+ for(let i=0;i<100;i++){f.advance(100);f.diagnostics.frame();}
+ assert.deepEqual(rows,[{event:'dx.perf',values:[10000,100,100,0,0,0,0,0,0,4]}]);
+ for(let i=0;i<90;i++){f.advance(20);f.diagnostics.frame();}
+ f.doc.hidden=true;
+ f.win.dispatchEvent(new Event('h5:diagnostic-snapshot'));
+ assert.deepEqual(rows[1].values,[1800,500,20,0,0,0,0,0,0,0]);
+ f.doc.dispatchEvent(new Event('visibilitychange'));
+ f.advance(60000);f.win.dispatchEvent(new Event('pagehide'));
+ f.diagnostics.destroy();
+ assert.equal(rows.length,2);
+});
+
+test('DX persists real skips only, excluding deadline changes, changed hands and resume',t=>{
+ const f=fixture(t,undefined,false),node={closest:()=>null},jumps=[];
+ f.win.addEventListener('dx:table-diagnostic',e=>{if(e.detail.event==='dx.countdown')jumps.push(e.detail.values);});
+ f.diagnostics.countdown(node,22,50,2,false);
+ f.advance(3000);f.diagnostics.countdown(node,19,40,2,false);
+ f.diagnostics.update({handNum:2});
+ f.advance(2500);f.diagnostics.countdown(node,16,40,2,false);
+ f.diagnostics.visibility(false);f.advance(50000);f.diagnostics.visibility(true);
+ f.diagnostics.countdown(node,15,40,2,false);
+ f.advance(1100);f.diagnostics.countdown(node,13,40,2,false);
+ assert.deepEqual(jumps,[]);
+ f.advance(2100);f.clockShift(-100);f.diagnostics.countdown(node,10.9,40,2,false);
+ assert.deepEqual(jumps,[[13,11,2100,100,0,0,0]]);
+});
+
 test('normal rendering stays silent; manual upload uses required schema and bounded history',async t=>{
  const sent=[],f=fixture(t,async body=>sent.push(body));
  for(let i=0;i<4800;i++){f.advance(1000/60);f.diagnostics.frame();}
