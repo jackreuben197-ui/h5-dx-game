@@ -26,7 +26,6 @@ export class TableChatView {
   private send=element('button','mx-chat-send');
   private quick=element('div','mx-chat-quick');
   private quickButton=element('button','mx-chat-quick-button');
-  private bullet=element('input','');
   private sending=false;
   private bindings=new BindingScope(this);
   private rows=new Map<TexasChatMessage,HTMLElement>();
@@ -62,11 +61,9 @@ export class TableChatView {
     this.quickButton.setAttribute('aria-label',i18nMgr.Get('MX_ChatQuick'));
     this.setQuickOpen(false);
     this.quickButton.onclick=()=>{this.syncPermissions();if(!this.quickButton.disabled)this.setQuickOpen(this.quick.hidden);};
-    const modes=element('div','mx-chat-modes');
-    for(const [value,key] of [[false,'MX_Chat'],[true,'MX_ChatAndDanmu']] as const){const label=element('label',''),radio=element('input','');radio.type='radio';radio.name=`chat-mode-${records.target.roomID}`;radio.checked=!value;radio.onchange=()=>{this.bullet.checked=value;};label.append(radio,element('span','',()=>i18nMgr.Get(key)));modes.append(label);}
     const inputField=element('div','mx-chat-input-field');inputField.append(this.input);
     const composer=element('div','mx-chat-composer');composer.append(inputField,this.quickButton,this.send);
-    this.dialog.body.append(this.welcome,this.list);this.dialog.footer.append(this.quick,modes,composer);
+    this.dialog.body.append(this.welcome,this.list);this.dialog.footer.append(this.quick,composer);
     this.dialog.body.onscroll=()=>{if(this.dialog.body.scrollTop<20&&data.chat.hasMoreHistory)void records.chatHistory?.(true).catch(error);};
     this.bindings.bind({chat:data.chat});
     this.syncPermissions();
@@ -81,7 +78,7 @@ export class TableChatView {
   private async submit(text=this.input.value,clearInput=true):Promise<void>{
     this.syncPermissions();
     if(this.dead||this.send.disabled||!text.trim())return;this.sending=true;this.syncPermissions();
-    try{await this.records.sendChat?.(text,this.bullet.checked);if(!this.dead&&clearInput&&this.input.value===text)this.input.value='';}
+    try{await this.records.sendChat?.(text,true);if(!this.dead&&clearInput&&this.input.value===text)this.input.value='';}
     catch(e){this.error(e);}finally{this.sending=false;if(!this.dead)this.syncPermissions();}
   }
   syncPermissions():void{
