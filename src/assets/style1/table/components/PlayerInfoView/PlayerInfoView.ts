@@ -346,7 +346,17 @@ export class PlayerInfoView {
       const data = this.records!.data;
       if (data.canManageRoom('userStandUp')) add(t('MX_AdminStand','站起玩家'), () => this.confirm(() => i18nMgr.Get('UITexasRoomManagerOpTips7',[this.profile?.basic?.nick_name || this.player!.name],'确定将{0}从当前牌桌站起吗？'), () => void this.run(() => this.records!.managePlayer(this.player!.userRid!,'stand'), () => this.close())));
       if (data.canManageRoom('userLeave')) add(t('MX_AdminLeave','踢出玩家'), () => this.confirm(() => i18nMgr.Get('UITexasRoomManagerOpTips8',[this.profile?.basic?.nick_name || this.player!.name],'确定将{0}踢出当前牌桌吗？'), () => void this.run(() => this.records!.managePlayer(this.player!.userRid!,'leave'), () => this.close())));
-      add(this.muted ? t('MX_Unmute','取消禁言') : t('MX_Mute','禁言'), () => void this.run(() => this.records!.setPlayerMuted(this.player!.userRid!,!this.muted), () => {this.muted = !this.muted; this.renderActions();}));
+      const mute = element('button','');
+      mute.type = 'button';
+      mute.dataset.profileToggle = 'mute';
+      mute.onclick = () => {
+        const next = !this.muted;
+        void this.run(() => this.records!.setPlayerMuted(this.player!.userRid!, next), () => {
+          this.muted = next;
+          this.refreshToggles();
+        });
+      };
+      controls.append(mute);
       actions.append(controls);
     }
     const media=this.records?.media;
@@ -354,16 +364,38 @@ export class PlayerInfoView {
       const uid=this.player.userRid;
       const row=element('div','mx-player-profile-controls mx-player-media');
       for(const kind of (media.setting.enableCamera?['audio','video']:['audio']) as Array<'audio'|'video'>){
-        const state=media.remoteState(kind,uid);
-        const button=element('button','',()=>i18nMgr.Get(`MX_${state.blocked?'Open':'Close'}${kind==='video'?'Video':'Audio'}`));
+        const button=element('button','');
+        button.type='button';
+        button.dataset.profileToggle=kind;
         button.style.backgroundImage=`url("${resourceURL(config.paths.btnbg)}")`;
         const icon=element('img','');icon.src=resourceURL(kind==='video'?config.paths.videoicon:config.paths.sndicon);icon.alt='';button.prepend(icon);
-        button.disabled=!state.available;
-        button.onclick=()=>void this.run(()=>media.toggleRemote(kind,uid),()=>this.render());row.append(button);
+        button.append(element('span',''));
+        button.onclick=()=>void this.run(()=>media.toggleRemote(kind,uid),()=>this.refreshToggles());row.append(button);
       }
       actions.append(row);
     }
-    if (actions.childElementCount) this.dialog.panel.append(actions);
+    if (actions.childElementCount) {
+      this.dialog.panel.append(actions);
+      this.refreshToggles();
+    }
+  }
+
+  // Update the current controls in place, even if the profile refreshed during the request.
+  private refreshToggles(): void {
+    const uid = this.player?.userRid;
+    const media = this.records?.media;
+    for (const button of this.dialog.panel.querySelectorAll<HTMLButtonElement>('button[data-profile-toggle]')) {
+      const kind = button.dataset.profileToggle;
+      if (kind === 'mute') {
+        button.dataset.active = String(this.muted);
+        button.textContent = this.muted ? t('MX_Unmute','取消禁言') : t('MX_Mute','禁言');
+      } else if (media && uid && (kind === 'audio' || kind === 'video')) {
+        const state = media.remoteState(kind, uid);
+        button.dataset.active = String(!state.blocked);
+        button.disabled = !state.available;
+        button.querySelector('span')!.textContent = i18nMgr.Get(`MX_${state.blocked?'Open':'Close'}${kind==='video'?'Video':'Audio'}`);
+      }
+    }
   }
 
   refreshLanguage(): void { this.dialog.refreshTitle(); this.render(); }

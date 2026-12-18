@@ -92,6 +92,32 @@
 }
 .mx-game[data-skin-family="fishbase"] .mx-player-profile-overlay .mx-player-profile-controls button {
   background-color: var(--fish-red);
+  color: white;
+}
+.mx-game[data-skin-family="fishbase"] .mx-player-profile-controls button[data-profile-toggle] {
+  transition: background-color 150ms, color 150ms, box-shadow 150ms;
+}
+.mx-game[data-skin-family="fishbase"] .mx-player-profile-controls button[data-active="false"] {
+  background-color: rgb(40 44 52 / 82%);
+  color: #d4d7de;
+  box-shadow: inset 0 0 0 1px rgb(212 215 222 / 48%);
+}
+.mx-game[data-skin-family="fishbase"] .mx-player-profile-controls button[data-profile-toggle]:disabled {
+  opacity: .4;
+}
+/* PlayerInfoView sets the shared skin's green button image inline. */
+.mx-game[data-skin-family="fishbase"] .mx-player-profile-overlay .mx-player-media button {
+  background-image: none !important;
+  gap: .5em;
+}
+.mx-game[data-skin-family="fishbase"] .mx-player-profile-overlay .mx-player-media button img {
+  width: 1.5em;
+  height: 1.5em;
+  object-fit: contain;
+  transition: filter 150ms;
+}
+.mx-game[data-skin-family="fishbase"] .mx-player-media button[data-active="false"] img {
+  filter: brightness(.84);
 }
 .mx-game[data-skin-family="fishbase"] .mx-dialog-overlay :is(.mx-confirm-texture, .mx-sliced-button, .mx-bringout-confirm):enabled:active {
   filter: brightness(.84);
