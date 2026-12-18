@@ -113,6 +113,25 @@ function start(handNum = 26) {
   );
   return b;
 }
+test('settlement watch refreshes stay live so they do not cancel an in-flight payout', async t => {
+  const c = await setup(t);
+  await frame(c, pb.Code.MSG_S_START_INFO, start());
+  const winner = new pb.ServerMessageWinner();
+  winner.setHandNum(26);
+  winner.setRound(pb.Def.Round.FLOP);
+  const result = new pb.Result();
+  result.setSeatId(4);
+  result.setWin(600);
+  result.setChip(1500);
+  winner.setResultsList([result]);
+  const before = c.updates.length;
+  await frame(c, pb.Code.MSG_S_WINNER, winner);
+  const snapshots = c.updates.slice(before).map(update => update.snapshot);
+  assert.ok(snapshots.length >= 2, 'expected settlement followed by watch refresh');
+  assert.ok(snapshots[0].players.find(player => player.seat === 4).settlement.win);
+  assert.equal(snapshots[1].watch.reveal, false);
+  for (const snapshot of snapshots) assert.equal(snapshot.presentation, 'live');
+});
 test('diagnostics isolate accepted hands, stale messages and cancelled animation batches', async t => {
   const c = await setup(t);
   const previous = globalThis.window;

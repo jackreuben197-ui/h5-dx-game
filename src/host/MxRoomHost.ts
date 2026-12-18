@@ -129,8 +129,11 @@ export class MxRoomHost implements RoomHost {
       this.roomData.snapshot.gameStatus===this.pb?.Def.GameStatus.HAND_END;
   }
   private publishWatch(context: RoomContext): void {
-    if(this.current===context&&context.ready&&!context.signal.aborted)
-      context.receive({type:'snapshot',snapshot:this.project(this.roomData,context.target)});
+    if (this.current !== context || !context.ready || context.signal.aborted) return;
+    const snapshot = this.project(this.roomData, context.target);
+    // Watch controls update within the same hand. A recovery sync would cancel collection and payout.
+    snapshot.presentation = 'live';
+    context.receive({ type: 'snapshot', snapshot });
   }
   private async watchPrice(type: DiamondConfigType, ext: number, times=0): Promise<number> {
     const privateUc=this.globalConfig.isChannelDiamondFreeMode;
