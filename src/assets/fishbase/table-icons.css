@@ -116,6 +116,11 @@
 }
 
 .mx-game[data-skin-family="fishbase"] .mx-pot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .25em;
+  white-space: nowrap;
   box-sizing: border-box;
   width: max-content;
   min-width: calc(5.6 * var(--mx-chip-width));
@@ -127,6 +132,10 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
+}
+.mx-game[data-skin-family="fishbase"] .mx-pot > .mx-pot-chip {
+  width: 1.1em;
+  height: 1.1em;
 }
 .mx-game[data-skin-family="fishbase"] .mx-pot::before,
 .mx-game[data-skin-family="fishbase"] .mx-pot::after {
