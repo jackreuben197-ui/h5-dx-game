@@ -6,6 +6,7 @@ import { handleBroadcastExtra } from './BroadcastMsg.js';
 interface BroadcastMsgData {
     name?: string;
     type?: number;
+    propCode?: string;
     user_id?: number;
     target_user_id?: number;
     message?: string;
@@ -35,7 +36,7 @@ function decodeExtra(extra: Uint8Array | string): string | null {
 // GetMsg 1121
 export function GetMsg(data: ServerMessageGetMsg.AsObject, context: MessageContext): false {
     const roomData = context.data;
-    // main 分支的座位实时动画路由：扔道具(600-611)→飞道具，魔法表情(≥700)→头像播 spine。
+    // main 分支的座位实时动画路由：扔道具(600-611)→飞道具，魔法表情(≥700)→头像播放 CMS 动画。
     // 与下方“聊天面板记录”是两件事，互不冲突：魔法表情既在头像上播、也进聊天记录。
     handleBroadcastExtra(data.extra, context);
     const json = decodeExtra(data.extra);
@@ -71,7 +72,8 @@ export function GetMsg(data: ServerMessageGetMsg.AsObject, context: MessageConte
                 sex: broadcastMsg.sex || 0,
                 timestamp,
                 time: TexasGameRoomDataChat.formatTimestamp(timestamp),
-                emojiType: broadcastMsg.type
+                emojiType: broadcastMsg.type,
+                emojiPropCode: broadcastMsg.propCode
             },
             !isSelfMessage
         );

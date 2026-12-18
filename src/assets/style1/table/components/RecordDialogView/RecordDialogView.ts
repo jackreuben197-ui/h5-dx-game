@@ -16,7 +16,8 @@ export class RecordDialogView {
     private closeButton = element('button', 'mx-record-close');
     private previousFocus?: HTMLElement;
     private openingAnimation?: Animation;
-    constructor(title: () => string, close: () => void, private dock?: 'left' | 'right', private designTop = 0) {
+    private swiping = false;
+    constructor(title: () => string, private readonly close: () => void, private dock?: 'left' | 'right', private designTop = 0) {
         this.root.hidden = true;
         if (dock) this.root.dataset.dock = dock;
         SpriteAtlas.paint(this.closeButton, config.paths.recordClose);
@@ -69,7 +70,7 @@ export class RecordDialogView {
             this.previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
             this.root.hidden = false;
             this.root.scrollLeft = 0;
-            if (this.dock) {
+            if (this.dock && !this.swiping) {
                 this.openingAnimation?.cancel();
                 this.openingAnimation = this.panel.animate([
                     { transform: `translateX(${this.dock === 'right' ? '100%' : '-100%'})` },
@@ -82,10 +83,38 @@ export class RecordDialogView {
         else {
             this.openingAnimation?.cancel();
             this.openingAnimation = undefined;
+            this.swiping = false;
+            this.panel.style.removeProperty('transform');
             this.root.hidden = true;
             this.previousFocus?.focus({ preventScroll: true });
         }
     }
+    /** Dragging uses screen CSS pixels; the existing panel geometry stays unchanged. */
+    beginSwipe(): void {
+        this.openingAnimation?.cancel();
+        this.openingAnimation = undefined;
+        this.swiping = true;
+    }
+    moveSwipe(offset: number): void {
+        this.panel.style.transform = `translateX(${offset}px)`;
+    }
+    settleSwipe(offset: number, complete: () => void): void {
+        const animation = this.panel.animate([
+            { transform: this.panel.style.transform || 'translateX(0)' },
+            { transform: `translateX(${offset}px)` },
+        ], { duration: config.layout.slideMs, easing: 'cubic-bezier(.25,.46,.45,.94)', fill: 'forwards' });
+        this.openingAnimation = animation;
+        void animation.finished.then(() => {
+            if (this.openingAnimation !== animation) return;
+            this.moveSwipe(offset);
+            animation.cancel();
+            this.openingAnimation = undefined;
+            this.swiping = false;
+            complete();
+            this.panel.style.removeProperty('transform');
+        }, () => {});
+    }
+    dismiss(): void { this.close(); }
     onFrameResize(width: number, height: number): void {
         // CC UIViewUtil.alignTableDialog: visibleHeight * designTop / config.layout.designHeight.
         // The dialog surface includes safe areas; CSS applies CC's safe-top limit.

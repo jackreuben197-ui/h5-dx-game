@@ -15,6 +15,7 @@
       "mx-table-confirm-inset": "0",
       "mx-table-confirm-padding": "12px",
       "mx-confirm-panel-gap": "10px",
+      "compact-gap": "16px",
       "mx-confirm-panel-width": "78vw",
       "mx-confirm-panel-width-2": "430px",
       "mx-confirm-panel-max-width": "100%",

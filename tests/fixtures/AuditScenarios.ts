@@ -3,6 +3,7 @@ export interface AuditOptions {layout:string;scene:string;seats:number;hero:numb
 export interface AuditScenario {id:string;group:string;label:string;covers:string[];steps:string;}
 const s=(id:string,group:string,label:string,covers:string[],steps='选择场景；切换本人/他人及座位数；检查元素；执行页面中的操作。'):AuditScenario=>({id,group,label,covers,steps});
 export const auditScenarios:AuditScenario[]=[
+ s('friend-invite','朋友桌','七位邀请码与整框复制',['四布局','前导零','Jackpot互斥','复制提示'],'点击框左侧、文字和复制图标；切换布局检查与底池、头像及公共牌的间距。'),
  s('figma','设计','Figma 八人桌／本人庄家',['8人桌','本人庄家','BB','完整玩家区']),
  s('actions','行动','面对下注／五档快捷下注',['弃牌','跟注','加注','加时','快捷下注']),
  s('check','行动','可让牌／弃牌确认',['让牌','可让牌时弃牌确认']),

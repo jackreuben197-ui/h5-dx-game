@@ -12,3 +12,16 @@
 .mx-calltime{position:absolute;display:flex;align-items:center;gap:var(--mx-JackpotView-mx-calltime-gap);height:var(--mx-JackpotView-mx-calltime-height);white-space:nowrap;font-size:var(--mx-JackpotView-mx-calltime-font-size);line-height:var(--mx-JackpotView-mx-calltime-line-height)}
 .mx-calltime img{width:var(--mx-JackpotView-mx-calltime-width);height:var(--mx-JackpotView-mx-calltime-height-2)}
 .mx-jackpot-start{position:absolute;background-size:var(--mx-JackpotView-mx-jackpot-start-background-size) var(--mx-JackpotView-mx-jackpot-start-background-size-2);background-position:var(--mx-JackpotView-mx-jackpot-start-background-position) var(--mx-JackpotView-mx-jackpot-start-background-position-2);background-repeat:no-repeat;transform:translate(var(--mx-JackpotView-mx-jackpot-start-transform),var(--mx-JackpotView-mx-jackpot-start-transform-2));pointer-events:none}
+
+/* Friends tables replace the pool in the same layout slot; the whole pill copies. */
+.mx-table .mx-jackpot .mx-jackpot-pool.mx-friend-invite{
+  display:flex;align-items:center;justify-content:center;gap:var(--mx-JackpotView-invite-gap);
+  width:var(--mx-JackpotView-invite-width);padding:0 var(--mx-JackpotView-invite-padding);box-sizing:border-box;
+  border:1px solid #ffffff30;border-radius:var(--mx-JackpotView-invite-radius);background:#123e3c66;background-image:none;color:#fff;
+  cursor:pointer;white-space:nowrap;
+}
+.mx-table .mx-jackpot .mx-jackpot-pool.mx-friend-invite span{font-size:var(--mx-JackpotView-invite-font-size);font-weight:500;line-height:normal;transform:none}
+.mx-friend-invite-copy{position:relative;display:block;flex:none;width:var(--mx-JackpotView-invite-icon-size);height:var(--mx-JackpotView-invite-icon-size)}
+.mx-friend-invite-copy::before,.mx-friend-invite-copy::after{content:'';position:absolute;inset:0 var(--mx-JackpotView-invite-icon-offset) var(--mx-JackpotView-invite-icon-offset) 0;border:var(--mx-JackpotView-invite-icon-border) solid currentColor;border-radius:var(--mx-JackpotView-invite-icon-radius)}
+.mx-friend-invite-copy::after{transform:translate(var(--mx-JackpotView-invite-icon-offset),var(--mx-JackpotView-invite-icon-offset));background:#295955}
+.mx-table[data-orientation=landscape] .mx-friend-invite ~ .mx-calltime{margin-left:calc(var(--mx-JackpotView-invite-calltime-offset) * var(--mx-jackpot-base-scale))}

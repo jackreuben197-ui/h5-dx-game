@@ -3,6 +3,7 @@ import { i18nMgr } from '../i18n/i18nMgr.js';
 import type { HostMessage, HostTransport } from './HostTransport.js';
 import type { ClientState, RoomTarget } from '../core/types.js';
 import type { GameClient } from '../GameClient.js';
+import { partnerMode } from './PartnerMode.js';
 /** H5 menu events -> application entry. No DOM creation or protocol decoding here. */
 export class H5EntryController {
   private off: () => void;
@@ -16,6 +17,8 @@ export class H5EntryController {
   private hadTableSession = false;
   private disposed = false;
   private returnPath = '/home';
+  private partnerId = 0;
+  private partnerEntryMode = 0;
   private readonly resumeKey = 'mx.seated-table.v1';
   // Only remember a successful operation. A storage failure must remain retryable.
   private resumeValue: string | null | undefined;
@@ -35,7 +38,11 @@ export class H5EntryController {
         if(this.disposed||this.game.getState()!==state)return;
         if (state.error) this.toast(state.error);
         this.game.leave();
-        this.transport.send('h5Navigate',{path:this.returnPath,replace:true,ensureVisible:true});
+        if (this.partnerId > 0 && this.partnerEntryMode === 2) {
+          this.transport.send('h5Show', { reason: 'partnerLeaveTable', partnerId: this.partnerId, entryMode: this.partnerEntryMode });
+        } else {
+          this.transport.send('h5Navigate',{path:this.returnPath,replace:true,ensureVisible:true});
+        }
       });
     }
     const leaving=state.phase==='hidden'&&this.hadTableSession;
@@ -60,6 +67,7 @@ export class H5EntryController {
     } catch { return false; }
   }
   private restore(): void {
+    if(this.partnerId>0&&partnerMode.initializing)return;
     if(this.restoreAttempted||!this.ready||!this.token||!this.userRID||this.game.getState().phase!=='hidden')return;
     this.restoreAttempted=true;
     try {
@@ -86,6 +94,13 @@ export class H5EntryController {
       if(this.guest?.auth(p.state)&&p.state==='switching')this.game.leave();
       return;
     }
+    if(message.action==='syncPartnerMode'){
+      this.partnerId=Number(p.partnerId)||0;
+      this.partnerEntryMode=Number(p.entryMode)||0;
+      partnerMode.set(p, key => this.transport.send('partnerFeatureAction', { key }));
+      this.restore();
+      return;
+    }
     if(message.action==='exitTable')this.guest?.cancel();
     if(message.action==='syncUser'){this.userRID=Number(p.randomId)||0;this.restore();}
     if(message.action==='wsOpen'&&this.restoring&&this.matchesRestoreSocket(p.url)){
@@ -108,6 +123,8 @@ export class H5EntryController {
       typeof p.token === 'string'
     ) {
       if (this.token && this.token !== p.token) this.game.leave();
+      partnerMode.clearForToken(p.token);
+      if (!p.token || (this.token && this.token !== p.token && !partnerMode.matchesToken(p.token))) { this.partnerId = 0; this.partnerEntryMode = 0; }
       this.token = p.token;
       this.restore();
     }
@@ -190,5 +207,8 @@ export class H5EntryController {
     this.off();
     this.token = '';
     this.currentClubID = 0;
+    this.partnerId = 0;
+    this.partnerEntryMode = 0;
+    partnerMode.clear();
   }
 }

@@ -60,7 +60,7 @@ export class WalletSelectView {
     const id = element('span', 'mx-wallet-id');
     const badge = element('span', 'mx-wallet-id-icon');
     badge.setAttribute('aria-label', 'ID'); SpriteAtlas.paint(badge, config.paths.walletID);
-    id.append(badge, element('span', '', String(wallet.club_random_id ?? wallet.club_id))); text.append(id);
+    id.append(badge, element('span', '', String(wallet.club_pretty_id || wallet.club_random_id || wallet.club_id))); text.append(id);
     const balance = element('span', 'mx-wallet-balance');
     const chip = element('span', 'mx-wallet-chip'); SpriteAtlas.paint(chip, config.paths.chip);
     balance.append(element('span', '', () => i18nMgr.Get("UIClub_CreateRoom31", [], "余额")), chip, element('span', '', StringHelper.GetLongStringLocale(wallet.gold)));

@@ -33,7 +33,17 @@
       "mx-jackpot-start-background-position": "60%",
       "mx-jackpot-start-background-position-2": "60%",
       "mx-jackpot-start-transform": "-50%",
-      "mx-jackpot-start-transform-2": "-50%"
+      "mx-jackpot-start-transform-2": "-50%",
+      "invite-width": "540px",
+      "invite-font-size": "40px",
+      "invite-gap": "18px",
+      "invite-radius": "45px",
+      "invite-padding": "26px",
+      "invite-icon-size": "38px",
+      "invite-icon-offset": "9px",
+      "invite-icon-border": "3px",
+      "invite-icon-radius": "6px",
+      "invite-calltime-offset": "-122.5px"
     },
     "baseY": 650,
     "buttonHalfHeight": 38.5,

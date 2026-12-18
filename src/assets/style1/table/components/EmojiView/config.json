@@ -28,7 +28,6 @@
       "mx-emoji-categories-height": "150",
       "mx-emoji-categories-padding-top": "45",
       "mx-emoji-categories-grid-template-columns": "5",
-      "mx-emoji-categories-grid-template-columns-2": "1fr",
       "mx-emoji-categories-gap": "25",
       "mx-emoji-category-padding": "0",
       "mx-emoji-category-width": "109.296",

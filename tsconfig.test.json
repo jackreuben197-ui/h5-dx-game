@@ -20,6 +20,7 @@
     "src/host/H5BridgeTransport.ts",
     "src/image-resources.d.ts",
     "src/ui/ComponentFrame.ts",
-    "src/assets/style1/table/LocalFrame.ts"
+    "src/assets/style1/table/LocalFrame.ts",
+    "src/assets/style1/effects/RemoteEmoji*.ts"
   ]
 }

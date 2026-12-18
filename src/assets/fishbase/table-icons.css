@@ -144,6 +144,10 @@
   right: 100%;
   transform: scaleX(-1);
 }
+/* Leave room above the taller fishbase side-pot chips in landscape. */
+.mx-game[data-skin-family="fishbase"] .mx-table[data-orientation="landscape"] .mx-friend-invite {
+  margin-top: -32px;
+}
 .mx-game[data-skin-family="fishbase"] .mx-pools:not([hidden]) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

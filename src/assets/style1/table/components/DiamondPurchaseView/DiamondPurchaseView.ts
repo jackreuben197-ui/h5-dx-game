@@ -50,6 +50,8 @@ export class DiamondPurchaseView {
   refreshLanguage():void{this.render();}
   private render():void{
     const d=this.data;this.pay.disabled=this.busy||!d?.list.length||!d.pay_types.length;
+    // The server may remove a first-recharge-only channel after an order audit.
+    if(d&&!d.pay_types.some(p=>p.id===this.channel))this.channel=d.pay_types[0]?.id??0;
     if(!d)return;
     this.balance.textContent=`${i18nMgr.Get('UISend_diamondsNum')}: ${StringHelper.GetLongStringLocale(d.balance,1,0)}`;
     const pay=d.pay_types.find(p=>p.id===this.channel),product=d.list.find(p=>p.id===this.product);
@@ -69,6 +71,7 @@ export class DiamondPurchaseView {
       if(p.discount>0)button.append(element('small','',`${i18nMgr.Get('UIMineUSDTSheet_CanSubtractTip')}${StringHelper.GetLongString(p.discount*100,1)}%`));
       button.onclick=()=>{this.channel=p.id;this.status.textContent='';this.render();};return button;
     }));
+    this.rate.textContent='';
     if(pay)this.rate.textContent=StringHelper.FormatString(i18nMgr.Get('UIBuyDiamondExchangeRate'),StringHelper.GetLongString(Math.max(1,Math.round(1/pay.rate)),1,0));
     const exclusive=product?.trader_type===2;
     this.pay.disabled||=!!exclusive&&d.isApplying;

@@ -74,7 +74,7 @@ export interface TableSnapshot {
   pots?: readonly number[];
   smallBlind?: number;
   showBB?: boolean;
-  menu?: { mttCanTrust?:boolean; insurance: boolean; retainType: number; retainMinRate: number; storeChips: number; keepingSeat: boolean; keepSeatDuration: number };
+  menu?: { canDisband?:boolean; mttCanTrust?:boolean; insurance: boolean; retainType: number; retainMinRate: number; storeChips: number; keepingSeat: boolean; keepSeatDuration: number };
   ante?: number;
   uniqueID?: string;
   actingSeat?: number;
@@ -105,6 +105,7 @@ export type TableUpdate =
       >;
     };
 export interface RoomHost {
+  getDiagnostics?(): import('../logic/TableDiagnostics.js').TableDiagnostics | undefined;
   getSpecialOperations?(): import('./RoomRecords.js').SpecialOperations;
   getEmojis?(): RoomEmojis | undefined;
   getRecords?(): RoomRecords | undefined;

@@ -4,6 +4,25 @@ import { BindingScope } from '../.test-build/binding/BindingScope.js';
 import { bindEvent } from '../.test-build/binding/bindEvent.js';
 import { SeatData } from '../.test-build/data/SeatData.js';
 import { TableData } from '../.test-build/data/TableData.js';
+import { PotData } from '../.test-build/data/PotData.js';
+test('unrelated cloned snapshots do not rebuild pot format or side pools',()=>{
+  const data=new TableData();
+  const state={roomID:1,matchID:0,handNum:1,revision:1,name:'test',players:[],community:[],
+    pot:30,pots:[10,20],smallBlind:5,mySeat:0,seatCount:2,actions:[],presentation:'live'};
+  data.replace(state);
+  let formats=0,pools=0;
+  data.pot.on(PotData.FORMAT,()=>formats++);
+  data.pot.on(PotData.POOLS,()=>pools++);
+  for(let i=0;i<40;i++)data.replace({...structuredClone(state),revision:i+2,pot:31+i});
+  assert.deepEqual({formats,pools},{formats:0,pools:0});
+  assert.equal(data.pot.amount,70);
+  data.replace({...state,showBB:true,pots:[10,21]});
+  assert.deepEqual({formats,pools},{formats:1,pools:1});
+  data.replace({...state,pots:undefined});
+  assert.deepEqual(data.pot.pools,[]);
+  assert.deepEqual({formats,pools},{formats:2,pools:2});
+  data.destroy();
+});
 function decorate(cls, name, tag, priority = 0) {
   bindEvent(SeatData.CHANGE, { dataSource: tag, initPriority: priority })(
     cls.prototype,

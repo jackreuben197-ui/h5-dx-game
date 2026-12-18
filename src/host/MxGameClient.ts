@@ -23,6 +23,7 @@ export class MxGameClient {
   private visible = false;
   private offPreferences: () => void;
   private disposed = false;
+  private lastTarget?: RoomTarget;
   constructor(
     container: HTMLElement,
     options: MxMountOptions = {},
@@ -37,10 +38,13 @@ export class MxGameClient {
       host: this.host,
       preferences,
       onState: (state) => {
+        const target = state.target ?? this.lastTarget;
+        if (state.target) this.lastTarget = state.target;
         const visible = !['hidden', 'destroyed'].includes(state.phase);
         if (visible !== this.visible) {
           this.visible = visible;
-          this.transport.send(visible ? 'h5Hide' : 'h5Show');
+          this.transport.send(visible ? 'h5Hide' : 'h5Show', { reason: state.phase === 'hidden' ? 'tableHidden' : state.phase,
+            roomId: target?.roomID, matchId: target?.matchID });
           if (!visible) this.transport.send('setHeartbeatMode', { mode: 'normal' });
         }
         this.entry?.stateChanged(state);

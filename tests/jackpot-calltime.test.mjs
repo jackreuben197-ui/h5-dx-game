@@ -29,3 +29,10 @@ test('Jackpot preloads once, forwards CC panel props and awards; abort suppresse
  const message=new pb.ServerMessageJackpotAward();message.addAwardUsers();new TexasMessageHandler(pb).dispatch({code:pb.Code.MSG_S_JACKPOT_AWARD,body:message.serializeBinary()},c);assert.equal(sent[1][1].panelType,'jackpotAward');
  abort.abort();service.open();d.jackpot.award([{}]);assert.equal(sent.length,2);
 });
+
+test('Friends table never enables Jackpot, including stale Jackpot configuration',()=>{
+ const {d}=setup();Object.assign(d.record,{originType:4,invitationCode:'0263815'});
+ d.restoreSpecialOperations(2,3);assert.equal(d.jackpot.enabled,false);
+ d.jackpot.update(3,30000,0);d.jackpot.start();assert.equal(d.jackpot.enabled,false);
+ Object.assign(d.record,{originType:2});d.restoreSpecialOperations(2,3);assert.equal(d.jackpot.enabled,true);
+});

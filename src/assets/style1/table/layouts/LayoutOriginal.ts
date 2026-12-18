@@ -178,12 +178,15 @@ export class LayoutOriginal implements TableLayout {
     // nameplate. Keep that space even when Jackpot is disabled.
     const infoFont=l.height/l.width<1.5?28:38;
     const infoClearance=infoFont*2.2+12;
+    const featureScale=Math.min(l.suggest,l.height/3115);
+    // Keep the original feature slot above the pot even on short screens.
+    const featureY=Math.min(l.height*.272,l.height*.301-(77*featureScale+60)/2-12);
     return {
       board:{x:l.width/2,y:center-(dual?gap/2:0),scale:scale*boardSize},
       secondBoard:{x:l.width/2,y:center+gap/2,scale:scale*boardSize},
       total:{x:l.width/2,y:l.height*.301},pool:{x:l.width/2,y:l.height*.339},
       info:{x:l.width/2,y:dual?center+gap/2+88*scale*boardSize+infoClearance:Math.min(l.height*.426,center-88*scale*boardSize-infoClearance)},
-      styles:{'--mx-room-info-width':`${this.roomInfoWidth}px`,'--mx-jackpot-y':`${l.height*.272}px`,'--mx-jackpot-scale':String(Math.min(l.suggest,l.height/3115)),'--mx-calltime-y':`${l.height*.367}px`,'--mx-original-info-font':`${infoFont}px`},
+      styles:{'--mx-room-info-width':`${this.roomInfoWidth}px`,'--mx-jackpot-y':`${featureY}px`,'--mx-jackpot-scale':String(featureScale),'--mx-calltime-y':`${l.height*.367}px`,'--mx-original-info-font':`${infoFont}px`},
     };
   }
   protected handButtonOutset(state:TableSnapshot,own:SeatPlacement):number {

@@ -5,6 +5,7 @@ import { i18nMgr } from '../../../../../i18n/i18nMgr.js';
 import type { SeatCountdown } from '../../../../../core/types.js';
 import { element } from '../../dom.js';
 import { SpriteAtlas } from '../../SpriteAtlas.js';
+import { tableDiagnostics } from '../../../../../logic/TableDiagnostics.js';
 
 const balancedRingOutset = Number.parseFloat(config.layout.css['balanced-ring-outset']);
 const balancedHalfStroke = Number.parseFloat(config.layout.css['balanced-ring-stroke']) / 2;
@@ -112,6 +113,7 @@ export class SeatCountdownView {
     const seconds = String(Math.ceil(remaining));
     if (this.root.dataset.remaining !== seconds) this.root.dataset.remaining = seconds;
     if (this.keep && this.keepSeconds.textContent !== `${seconds}s`) this.keepSeconds.textContent = `${seconds}s`;
+    tableDiagnostics(table)?.countdown(this.root, remaining, this.timer.deadline, this.timer.seat, this.keep);
     this.frame = requestAnimationFrame(this.update);
   };
   stop(): void { cancelAnimationFrame(this.frame); this.frame = 0; this.maskStep = -1; this.timer = undefined; this.root.hidden = true; }

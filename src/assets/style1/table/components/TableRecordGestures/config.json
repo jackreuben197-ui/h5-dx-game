@@ -1,0 +1,18 @@
+{
+  "w": "auto",
+  "h": "auto",
+  "anchor": { "x": 0, "y": 0 },
+  "paths": {},
+  "sizing": { "mode": "composite", "root": ".mx-table" },
+  "layout": {
+    "css": {},
+    "distanceRatio": 0.2,
+    "directionSlop": 10,
+    "horizontalRatio": 1.3,
+    "flickVelocity": 0.5,
+    "flickMinDistance": 30,
+    "velocityWindowMs": 100,
+    "clickGuardMs": 700,
+    "browserEdge": 24
+  }
+}

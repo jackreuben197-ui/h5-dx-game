@@ -15,6 +15,7 @@ export class TableMenuView {
   private trigger = element('button', 'mx-menu');
   private bb = element('button', 'mx-menu-item mx-menu-bb');
   private stand = element('button', 'mx-menu-item mx-menu-green');
+  private disband = element('button', 'mx-menu-item mx-menu-green');
   private store = element('p','mx-menu-store');
   private bringIn!: HTMLButtonElement;
   private bringOut!: HTMLButtonElement;
@@ -27,6 +28,8 @@ export class TableMenuView {
   constructor(leave: () => void, toggleBB?: () => boolean, standup?: () => Promise<void>, actions: {
     settings: () => void; rules: (insurance: boolean) => void;
     bringIn: () => void; bringOut?: () => void; keepSeat?: (keep: boolean) => Promise<void>;
+    disbandRoom?: () => void;
+    diagnostics?: () => void;
   } = {settings:()=>{},rules:()=>{},bringIn:()=>{}}, private showError: (error: unknown) => void = () => {}) {
     this.trigger.type = 'button';
     i18nLabel.bind(this.trigger, () => i18nMgr.Get('UIMine_btn_setting'), 'aria-label');
@@ -82,6 +85,15 @@ export class TableMenuView {
     exit.type = 'button'; background(exit, 'menuGreen');
     exit.append(element('span','mx-menu-green-label',()=>i18nMgr.Get('UITexas_Leave')));
     exit.onclick = () => { this.setOpen(false); leave(); };
+    this.disband.type = 'button'; this.disband.hidden = true;
+    this.disband.dataset.menuAction = 'disbandRoom';
+    this.disband.dataset.available = String(!!actions.disbandRoom);
+    background(this.disband, 'menuGreen');
+    this.disband.append(element('span','mx-menu-green-label',()=>i18nMgr.Get('UITexasRoomManagerOp0')));
+    this.disband.onclick = () => {
+      if (!this.state?.menu?.canDisband || this.state.matchID > 0) return;
+      this.setOpen(false); actions.disbandRoom?.();
+    };
     const row=(key:string,sprite:Sprite,click:()=>void,fontSize=55)=>{
       const b=element('button','mx-menu-item');b.type='button';background(b,sprite);b.style.setProperty('--menu-label-size',String(fontSize));
       b.dataset.menuAction=key;
@@ -99,7 +111,11 @@ export class TableMenuView {
         if(!this.disposed)this.showError(error);
       }).finally(()=>{if(!this.disposed)this.keep.disabled=false;});
     });
-    this.panel.append(this.store,personal,rules,this.insurance,this.bringIn,this.bringOut,this.keep,this.bb,this.stand,exit);
+    this.panel.append(this.store,personal,rules,this.insurance,this.bringIn,this.bringOut,this.keep,this.bb,this.stand,this.disband,exit);
+    if(actions.diagnostics){
+      const diagnostic=row('MX_UploadDiagnostics','menuSetting',actions.diagnostics,50);
+      this.panel.insertBefore(diagnostic,this.stand);
+    }
     this.overlay.append(shade, this.panel); this.overlay.inert = true;
     this.overlay.setAttribute('aria-hidden', 'true');
     this.overlay.onkeydown = event => {
@@ -125,6 +141,7 @@ export class TableMenuView {
   render(state: TableSnapshot): void {
     this.state=state;
     const seated=state.mySeat>0,m=state.menu;
+    this.disband.hidden=state.matchID>0||!m?.canDisband||this.disband.dataset.available!=='true';
     this.rules.hidden=state.matchID>0;this.insurance.hidden=state.matchID>0||!m?.insurance;
     this.bringIn.hidden=!seated||state.matchID>0;this.keep.hidden=!seated;
     this.bringOut.hidden=state.matchID>0||!seated||m?.retainType!==2;

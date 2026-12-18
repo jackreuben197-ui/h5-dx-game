@@ -1,7 +1,7 @@
 import { EventSource } from '../binding/EventSource.js';
 import { observable } from '../binding/observable.js';
 import type { UserPropData } from './UserPropData.js';
-export interface EmojiBroadcastData { type: number; userID: number; }
+export interface EmojiBroadcastData { type: number; userID: number; propCode?: string; }
 export interface ThrowPropBroadcastData { type: number; userID: number; targetUserID: number; }
 export interface DiamondGiftBroadcastData { senderID: number; receiverID: number; amount: number; }
 /** Room-local equivalent of CC prop list + SeatsStateManager pending emoji/event. */

@@ -20,7 +20,7 @@ test('every UI component has a consumed config; every generated CSS reference re
   for(const n of ['w','h'])assert.ok(c[n]==='auto'||Number.isFinite(c[n]),dir.name+'.'+n);
   for(const n of ['x','y'])assert.ok(c.anchor[n]>=0&&c.anchor[n]<=1,dir.name+'.anchor.'+n);
   assert.doesNotMatch(ts,/new URL\([^)]*resources|import\.meta\.glob/);
-  assert.ok(Object.keys(c.layout.css).length||/\b(?:config|viewConfig)\.(?:layout|w|h|paths)/.test(ts),dir.name+' must consume config');
+  assert.ok(Object.keys(c.layout.css).length||/\b(?:config|viewConfig)\.(?:layout|w|h|paths)/.test(ts)||/componentBox\([^;]*,\s*(?:config|viewConfig)\s*\)/.test(ts),dir.name+' must consume config');
   for(const key of Object.keys(c.layout.css)){const token='--mx-'+dir.name+'-'+key;tokens.add(token);assert.ok(css.includes('var('+token+')'),token+' must be used');assert.ok(styles.css.includes(token+':'));}
  }
  for(const match of css.matchAll(/var\((--mx-[A-Z][\w-]*)\)/g))assert.ok(tokens.has(match[1]),match[1]);

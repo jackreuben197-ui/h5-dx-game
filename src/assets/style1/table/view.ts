@@ -1,7 +1,9 @@
 import { tableDiagnostic, tableRendered } from '../../../core/TableDiagnostics.js';
 import { atlasCache, spineStats } from '../effects/spine/SpineMetrics.js';
 import { GameplayTableSettingView } from './components/GameplayTableSettingView/GameplayTableSettingView.js';
+import type { TableDiagnostics } from '../../../logic/TableDiagnostics.js';
 import { RecordDialogView } from './components/RecordDialogView/RecordDialogView.js';
+import { TableRecordGestures } from './components/TableRecordGestures/TableRecordGestures.js';
 import desktop from './layouts/desktop.json';
 import {desktopScale} from './layouts/landscape-layout.js';
 import { isIOSStandalone, supportsStageZoom, usesReducedTableRendering } from './layouts/stage-scaling.js';
@@ -97,6 +99,7 @@ import './appearance/appearance.css';
 import './layouts/desktop.css';
 export { prepare } from './resources.js';
 export class TableView {
+  private detachDiagnostics?: () => void;
   readonly root = element('section', 'mx-table');
   private readonly reducedRendering = usesReducedTableRendering(this.root.ownerDocument);
   private frame = element('div', 'mx-table-frame');
@@ -123,6 +126,7 @@ export class TableView {
   private mttReport?: MttReportView;
   private report?: ReportView;
   private history?: HistoryView;
+  private recordGestures?: TableRecordGestures;
   private gameRules = new GameRulesView();
   private insuranceRules: InsuranceRulesView;
   private playerInfo: PlayerInfoView;
@@ -207,7 +211,7 @@ export class TableView {
     command: (action: Action, amount?: number) => Promise<void>,
     leave: () => void,
     navigate?: (action: 'report' | 'replay' | 'emoji' | 'effect' | 'voice' | 'camera') => void,
-    private options: { ui?: TableUiConfig; preferences?: Settings; specialOperations?: SpecialOperations; emojis?: RoomEmojis; records?: RoomRecords; testControls?: HTMLElement; layout?: 'portrait' | 'auto'; components?: TableComponents; seating?: SeatingActions } = {},
+    private options: { diagnostics?: TableDiagnostics; ui?: TableUiConfig; preferences?: Settings; specialOperations?: SpecialOperations; emojis?: RoomEmojis; records?: RoomRecords; testControls?: HTMLElement; layout?: 'portrait' | 'auto'; components?: TableComponents; seating?: SeatingActions } = {},
   ) {
     this.settings=options.preferences??defaultSettings;
     this.sound = new TableSound(options.ui?.tableSounds, options.ui?.synchronizedRoundMotion,
@@ -319,7 +323,7 @@ export class TableView {
       this.seatEmoji = new SeatEmojiView(options.emojis, new TableEffectAnchors(this.root,id=>options.emojis!.seatForUser(id)).avatar, this.sound, options.ui?.effects);
     }
     const onNavigate = (action: 'report' | 'replay' | 'emoji' | 'effect' | 'voice' | 'camera') => {
-      if(action==='report'&&options.records?.data.mtt){this.mttReport?.open();return;}
+      if(action==='report'&&options.records?.data.mtt){this.emoji?.controller.close();this.history?.controller.close();this.mttReport?.open();return;}
       if (action === 'report' && this.report) { this.emoji?.controller.close(); this.history?.controller.close(); this.report.open(); }
       else if (action === 'replay' && this.history) { this.emoji?.controller.close(); this.report?.controller.close(); this.history.open(); }
       else if (action === 'emoji' && this.emoji) {
@@ -348,6 +352,7 @@ export class TableView {
       if(r?.calltime===1&&d?.callTime.state.stay)this.confirmDialog.open({owner:'calltime-leave',message:()=>StringHelper.Format(i18nMgr.Get('UICallTimeQuitRoom'),[r.calltimeWinLine,r.calltimeLimit,r.calltimeWinLine]),cancel:()=>CPErrorCode.LanguageDescription(10013),commit:()=>i18nMgr.Get('UITexas_LeaveTheTable'),onCancel:()=>{},onCommit:exit});
       else exit();
     };
+    let disbanding=false;
     this.menu = new TableMenuView(requestLeave, () => {
         this.settings.setShowBBToStorage(!this.settings.showBB);
         this.showBB = this.settings.showBB;
@@ -356,6 +361,7 @@ export class TableView {
         return this.showBB;
       }, options.seating ? async () => { if(this.squid)this.squid.standup();else await options.seating!.standup(); } : undefined, {
         settings:()=>this.personalSettings.open(),
+        diagnostics:options.diagnostics?()=>{void this.uploadDiagnostics();}:undefined,
         rules: insurance => {
           if (insurance) this.insuranceRules.open();
           else {
@@ -370,6 +376,16 @@ export class TableView {
         bringIn:()=>this.buyIn.open(0),
         bringOut:()=>{const state=this.data.info.snapshot;if(state)this.bringOut.open(state);},
         keepSeat:async keep=>{if(options.records?.data.mtt){await options.records.mttAutoOp?.(true);return;}if(!options.seating?.keepSeat)throw new Error('当前入口不支持留座');await options.seating.keepSeat(keep);},
+        disbandRoom:options.records?.disbandRoom?()=>this.confirmDialog.open({
+          owner:'admin-disband',message:()=>i18nMgr.Get('UITexasRoomManagerOpTips2'),
+          cancel:()=>CPErrorCode.LanguageDescription(10013),commit:()=>i18nMgr.Get('UI_Recharge_confirm'),onCancel:()=>{},
+          onCommit:()=>{
+            if(disbanding)return;disbanding=true;
+            void options.records!.disbandRoom!().then(()=>{
+              if(this.root.isConnected)this.toast.show(i18nMgr.Get('UITexasRoomManagerOpTips3'));
+            }).catch(error=>{if(this.root.isConnected)this.toast.show(error);}).finally(()=>{disbanding=false;});
+          },
+        }):undefined,
       }, error=>this.toast.show(error));
     this.settingsOff.push(this.settings.on(Settings.SHOW_BB,()=>{
       this.showBB=this.settings.showBB;const snapshot=this.data.info.snapshot;
@@ -451,7 +467,7 @@ export class TableView {
       this.insurance = new InsuranceView(specialOperations, options.seating, error => this.toast.show(error));
       this.squid=new SquidView(specialOperations,options.seating,this.confirmDialog,error=>this.toast.show(error),this.opening?.forKind('squid'),options.ui?.guideArt,()=>this.queueEntryButtons());
       this.stage.append(this.squid.root);
-      this.jackpot=new JackpotView(specialOperations.data,()=>options.records?.openJackpot?.(),()=>queueMicrotask(()=>{if(this.root.isConnected)this.resizeTable();}));
+      this.jackpot=new JackpotView(specialOperations.data,()=>options.records?.openJackpot?.(),()=>queueMicrotask(()=>{if(this.root.isConnected)this.resizeTable();}),message=>this.toast.show(message));
       this.stage.append(this.jackpot.root);
       if (options.records) {
         const chat = this.chat = new TableChatView(options.records,e=>this.toast.show(e),options.ui?.effects);
@@ -474,6 +490,11 @@ export class TableView {
       this.allInTest = new AllInTestView(this.effects, this.seatViews);
       options.testControls.append(this.allInTest.root);
     }
+    if (this.history && this.report && this.mttReport) {
+      this.recordGestures = new TableRecordGestures(this.root,
+        { dialog: this.history.dialog, open: () => onNavigate('replay') },
+        () => ({ dialog: options.records?.data.mtt ? this.mttReport!.dialog : this.report!.dialog, open: () => onNavigate('report') }));
+    }
     this.bindings.bind({ table: this.data.info });
     this.resize = new ResizeObserver(() => {
       if (currentDeskId() && catalog?.image(currentDeskId()) !== skinDesk) {
@@ -484,6 +505,11 @@ export class TableView {
     this.resize.observe(this.root);
     this.resize.observe(this.frame);
     this.resize.observe(this.viewport);
+    try { this.detachDiagnostics=options.diagnostics?.attach(this.root,()=>({
+      layout:this.layout.id,orientation:this.root.dataset.orientation,deskType:this.settings.deskType,
+      animatedDesk:this.tableAppearance.style!=='solid'&&DeskBackgroundView.animated(this.settings.deskType),
+      standalone:isIOSStandalone(window),scaling:this.stage.style.zoom?'zoom':this.stage.style.transform.startsWith('scale(')?'transform':'uninitialized',reducedRendering:this.reducedRendering,
+    })); } catch { /* Monitoring must never prevent entry. */ }
     this.entryObserver.observe(this.info);
     document.addEventListener('visibilitychange', this.onVisible);
     window.addEventListener('resize', this.onVisible);
@@ -493,12 +519,27 @@ export class TableView {
   }
   render(state: TableSnapshot): void {
     if (this.data.info.snapshot === state) return;
-    const old = this.previousTable;
-    this.resizeTable();
-    this.presenter.present({ ...state, players: state.players.map(player => player.userRid && this.remarkNames.has(player.userRid) && player.seat !== state.mySeat ? {...player, name: this.remarkNames.get(player.userRid)!} : player), showBB: this.showBB });
-    this.roundMotion?.render(old, state, [this.board.root, this.secondBoard.root], this.pot.total);
-    tableRendered();
-    if (!old) this.sampleTable();
+    const diagnostic=this.options.diagnostics,started=diagnostic?performance.now():0;
+    diagnostic?.update({roomID:state.roomID,matchID:state.matchID,handNum:state.handNum,mySeat:state.mySeat,actingSeat:state.actingSeat,gameType:state.gameType??0});
+    try {
+      const old = this.previousTable;
+      this.presenter.present({ ...state, players: state.players.map(player => player.userRid && this.remarkNames.has(player.userRid) && player.seat !== state.mySeat ? {...player, name: this.remarkNames.get(player.userRid)!} : player), showBB: this.showBB });
+      this.roundMotion?.render(old, state, [this.board.root, this.secondBoard.root], this.pot.total);
+      tableRendered();
+      if (!old) this.sampleTable();
+    } finally { diagnostic?.measure('render',performance.now()-started); }
+  }
+  private async uploadDiagnostics():Promise<void> {
+    if(!this.options.diagnostics)return;
+    try {
+      const id=await this.options.diagnostics.upload();
+      if(!this.root.isConnected || !this.options.diagnostics.available)return;
+      this.confirmDialog.open({owner:'diagnostics',compact:true,message:()=>`${i18nMgr.Get('MX_DiagnosticsUploaded')}\n${id}`,
+        cancel:()=>i18nMgr.Get('UIBackDialog_ticketsbtnClose'),commit:()=>i18nMgr.Get('MX_CopyDiagnosticID'),
+        onCancel:()=>{},onCommit:async()=>{
+          try{await navigator.clipboard.writeText(id);this.toast.show(i18nMgr.Get('adaptation10106'));}catch{this.toast.show(id);}
+        }});
+    } catch {if(this.root.isConnected && this.options.diagnostics.available)this.toast.show(i18nMgr.Get('MX_DiagnosticsUploadFailed'));}
   }
   @bindEvent(TableInfoData.CHANGE, 'table')
   private onTable(state: TableSnapshot | null): void {
@@ -506,7 +547,9 @@ export class TableView {
     this.roundMotion?.prepare(this.previousTable, state, this.pot.total);
     this.updatePotCollection(state);
     if (this.playerInfo.currentSeat && !state.players.some(player => player.seat === this.playerInfo.currentSeat && player.userRid === this.playerInfo.currentUserRID)) this.playerInfo.close();
-    if (!!state.secondCommunity?.length !== !!this.previousTable?.secondCommunity?.length) this.resizeTable();
+    // Host geometry has its own ResizeObserver/viewport/settings listeners.
+    // Betting packets do not resize every dialog and remeasure the whole table.
+    if (!this.previousTable || !!state.secondCommunity?.length !== !!this.previousTable.secondCommunity?.length) this.resizeTable();
     const positionMode = SeatPositionMotion.mode(this.previousTable, state);
     this.previousTable = state;
     for (const [id, view] of this.seatViews)
@@ -532,6 +575,7 @@ export class TableView {
     this.settlementWatch.render(state);
     this.coverHand(this.handVisibility.render(state));
     this.menu.render(state);
+    this.chat?.syncPermissions();
     this.tableTools?.render(state);
     this.allInTest?.update(state);
     this.queueEntryButtons();
@@ -784,6 +828,8 @@ export class TableView {
     tableDiagnostic('dx.release', 0);
     this.roundMotion?.cancel(4);
     this.clearPotCollection();
+    this.detachDiagnostics?.();
+    this.recordGestures?.destroy();
     this.entryObserver.disconnect();
     cancelAnimationFrame(this.entryFrame);
     this.roomInfo.destroy();

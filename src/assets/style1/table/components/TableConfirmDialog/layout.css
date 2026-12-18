@@ -1,0 +1,12 @@
+.mx-table-confirm.mx-confirm-compact .mx-confirm-panel {
+  aspect-ratio: auto;
+  justify-content: flex-start;
+  gap: var(--mx-TableConfirmDialog-compact-gap);
+}
+.mx-table-confirm.mx-confirm-compact .mx-confirm-body {
+  min-height: 0;
+}
+.mx-table-confirm.mx-confirm-compact .mx-confirm-message {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

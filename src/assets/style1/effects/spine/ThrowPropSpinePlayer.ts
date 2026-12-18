@@ -2,7 +2,7 @@ import type { EmojiSpineRenderer, EmojiAnchor } from './EmojiSpineRenderer.js';
 import { EmojiSpineAssets } from './EmojiSpineAssets.js';
 import type { TableSound } from '../../audio/TableSound.js';
 import type { ThrowPropBroadcastData } from '../../../../data/TexasGameRoomDataEmoji.js';
-import type { MagicEmojiDefinition } from '../../../../logic/MagicEmojiConfig.js';
+import type { SpineClipConfig } from './EmojiSpineAssets.js';
 
 import { THROW_PROP_EFFECTS } from './ThrowPropConfig.js';
 import { SkinPropPlayer } from './SkinPropPlayer.js';
@@ -39,7 +39,7 @@ export class ThrowPropSpinePlayer {
         if (this.dead || !place(where)) return;
         const key = `prop-${id}-${name}-${where}`; this.keys.add(key);
         let started = 0;
-        const config: MagicEmojiDefinition = {propCode:'throw',type:data.type,spine:`dynamic/prop/anim/${item.spine}`,animation:item.animation,sound:'',assetGroup:'prop'};
+        const config: SpineClipConfig = {propCode:'throw',type:data.type,spine:`dynamic/prop/anim/${item.spine}`,animation:item.animation,sound:'',assetGroup:'prop'};
         try {
           const played = await this.renderer.play(key,config,() => {
             const a = place(where), b = moveTo ? place(moveTo) : null;
@@ -47,7 +47,7 @@ export class ThrowPropSpinePlayer {
             if (!started) started = performance.now();
             const progress = b && moveMs > 0 ? Math.min(1,(performance.now()-started)/moveMs) : 0;
             const eased = progress * progress * (3 - 2 * progress);
-            return {x:a.x+(b ? (b.x-a.x)*eased : 0),y:a.y+(b ? (b.y-a.y)*eased : 0),scale:a.scale};
+            return {x:a.x+(b ? (b.x-a.x)*eased : 0),y:a.y+(b ? (b.y-a.y)*eased : 0),scale:a.scale,opacity:item.opacity};
           },!!item.loop,false,finished => { this.keys.delete(key); if (finished && !this.dead) after?.(); });
           if (played && item.sound && !this.dead) {
             const stop = this.sound.playExternalEffect(EmojiSpineAssets.url(`audio/prop/${item.sound}.ogg`));

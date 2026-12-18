@@ -28,6 +28,10 @@ export const supplement: Record<string, Record<string, string>> = {
   Fishbase_Desk_CrimsonVelvet: {cn:'绛红丝绒', zh:'絳紅絲絨', en:'Crimson Velvet', pt:'Veludo Carmesim'},
   Fishbase_Desk_JadeOnyx: {cn:'墨边翡翠', zh:'墨邊翡翠', en:'Onyx Jade', pt:'Jade e Ônix'},
   Fishbase_Desk_MeadowGreen: {cn:'春野新绿', zh:'春野新綠', en:'Spring Meadow', pt:'Prado de Primavera'},
+  MX_UploadDiagnostics:{cn:'上传诊断日志',zh:'上傳診斷日誌',en:'Upload diagnostics',pt:'Enviar diagnóstico'},
+  MX_DiagnosticsUploaded:{cn:'诊断日志已上传，诊断编号：',zh:'診斷日誌已上傳，診斷編號：',en:'Diagnostics uploaded. ID:',pt:'Diagnóstico enviado. ID:'},
+  MX_CopyDiagnosticID:{cn:'复制诊断编号',zh:'複製診斷編號',en:'Copy diagnostic ID',pt:'Copiar ID'},
+  MX_DiagnosticsUploadFailed:{cn:'诊断日志暂未上传，请稍后重试',zh:'診斷日誌暫未上傳，請稍後重試',en:'Diagnostics not uploaded. Try again later.',pt:'Diagnóstico não enviado. Tente mais tarde.'},
   // Compatibility with older H5 hosts and packaged runtimes lacking UICommon_Coin.
   UICommon_Coin:{cn:'币',zh:'幣',en:'Coins',pt:'Moedas'},
   MX_CoverHand:{cn:'盖住手牌',zh:'蓋住手牌',en:'Cover hand',pt:'Ocultar cartas'},

@@ -452,3 +452,6 @@
 
 .mx-room-info{background:none;border:0;padding:0;cursor:pointer}
 .mx-room-details{--su:var(--record-unit)}
+
+/* Keep vertical betting drags out of browser scrolling; the visible rail stays unchanged. */
+.mx-table .mx-operation[data-mode=raise] .mx-raise-range{touch-action:none;user-select:none;-webkit-user-select:none;left:-50%;right:auto;width:200%;}

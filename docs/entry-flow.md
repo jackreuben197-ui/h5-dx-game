@@ -94,7 +94,17 @@ H5 在同级独立 `../h5-game` 仓库维护，开发和发布也可通过 `MX_H
 
 只有 HTTP 在 MX 内直连。地址和超时放在 `src/config/HttpConfig.ts`，`HttpClient` 默认读取该配置，凭据仍来自外壳同步的登录上下文。WS 不配置地址、不创建连接，发包使用 `wsSend`，回包监听 `wsMessage`，重连恢复监听 `wsReconnected`。
 
-## 当前边界
+## 第三方商户接入
+
+H5 通过 `CocosBridge` 发送 `syncPartnerMode`，携带 token、partnerId、entryMode、clubId 、initializing 及有效 features。缓存返桌在 initializing=false 后恢复。`PartnerMode` 统一管理牌桌侧界面限制；token 更换、空 token 及宿主销毁时清理。显式 show / hide / redirect 沿用 H5 的计算结果，充值跳转通过 `partnerFeatureAction { key }` 回交 H5。
+
+购钻页签、目录 / 下单 / 交易员申请、玩家钻石余额与赠送入口、客服按钮均消费该状态。规则只控制功能，不改变牌桌协议、钱包归属、渠道 UC 计费或服务端授权。禁止将 diamond:hide 直接当作免费计费开关。
+
+牌桌实际进入 hidden 时，`MxGameClient` 发出 `h5Show { reason: 'tableHidden', roomId, matchId }`；异常返回兼容 `partnerLeaveTable`。只有这些明确退出消息才允许 H5 发起模式二钱包同步，客服等面板显示不能触发转出。销毁为 destroyed 状态，不伪装正常离桌。
+
+H5 恢复、外链及宿主事件约定见[跨端接入说明](../../h5-game/docs/development/integration.md)。测试中的模拟票据 / 资金不能替代真实票据、结算及钱包补偿验收。
+
+## 玩法覆盖边界
 
 2–9 人普通德州的核心消息、俱乐部钱包坐下/买入/补充/站起/带出/留座已接入，但不代表其他玩法和业务已完成。奥马哈4/5/6张、6+和保险（含EV）已接入并有真实牌局记录；加密牌、视频/人脸坐下、非俱乐部钱包等仍需逐项迁移；返回大厅不会自动发送带出请求。WIN/ALLIN、桌布、表情等有独立 Spine 渲染，牌谱/战绩已有详情与定向数据绑定。真实服务器验证和离线二进制回放必须区分记录；当前视觉验收状态以 AGENTS.md 为准。
 

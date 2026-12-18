@@ -33,6 +33,7 @@ export class ProtocolClient {
     private token: () => string,
     private timeoutMs = 10000,
     private decodeError?: (body: Uint8Array) => Error,
+    private timing?: (code: number, queueMs: number) => void,
   ) {
     this.off = transport.subscribe((message) => {
       if (message.action === 'wsReconnected') {
@@ -59,6 +60,7 @@ export class ProtocolClient {
         if (!this.disposed && epoch === this.epoch) {
           const packet = this.codec.decode(data);
           receivedPacket(packet, arrived);
+          try { this.timing?.(packet.code, performance.now() - arrived); } catch { /* Diagnostics cannot interrupt dispatch. */ }
           this.receive(packet);
         }
       };

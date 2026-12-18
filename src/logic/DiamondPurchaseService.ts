@@ -2,6 +2,8 @@ import { HostSessionData } from '../data/HostSessionData.js';
 import { RoomPanelCache } from './RoomPanelCache.js';
 import type { DiamondPurchase,DiamondCatalog,DiamondOrderRequest,DiamondReceipt,DiamondProduct,DiamondPayType,DiamondOrderNotice } from '../core/DiamondPurchase.js';
 import type { HttpClient } from '../net/http/HttpClient.js';
+import { partnerMode } from '../host/PartnerMode.js';
+import { i18nMgr } from '../i18n/i18nMgr.js';
 /** CC TradeStoreUtils/USDTDiamond price and request contracts, without an independent wallet. */
 export class DiamondPurchaseService implements DiamondPurchase {
   private notices=new Map<string,number>();
@@ -26,7 +28,10 @@ export class DiamondPurchaseService implements DiamondPurchase {
   }
   peek():DiamondCatalog|undefined{const value=this.cache.peek();return value?{...value,balance:this.session?.diamonds??value.balance}:undefined;}
   invalidate():void{this.cache.invalidate();}
-  catalog():Promise<DiamondCatalog>{return this.cache.get();}
+  catalog():Promise<DiamondCatalog>{
+    if(partnerMode.blocksPurchase)return Promise.reject(new Error(i18nMgr.Get('UIClub_Fail')));
+    return this.cache.get();
+  }
   static quote(item:DiamondProduct,pay:DiamondPayType):DiamondOrderRequest {
     const round=(n:number)=>Math.round(n*10000)/10000;
     const total=round(item.gold_count*pay.rate);
@@ -48,8 +53,14 @@ export class DiamondPurchaseService implements DiamondPurchase {
     return {...catalog,balance:this.session?.diamonds??wallet.diamonds_wallet.diamonds,isTrader,isApplying:!!applying?.list.length};
   }
   async order(request:DiamondOrderRequest):Promise<DiamondReceipt>{
+    if(partnerMode.blocksPurchase){
+      throw new Error(i18nMgr.Get('UIClub_Fail'));
+    }
     const result=await this.http.request<DiamondReceipt>('/api/order/user/usdt/recharge',request,{signal:this.signal});
     this.signal.throwIfAborted();this.invalidate();return result;
   }
-  async applyTrader():Promise<void>{await this.http.request('/api/user/trader/apply',{}, {signal:this.signal});this.signal.throwIfAborted();this.invalidate();}
+  async applyTrader():Promise<void>{
+    if(partnerMode.blocksPurchase)throw new Error(i18nMgr.Get('UIClub_Fail'));
+    await this.http.request('/api/user/trader/apply',{}, {signal:this.signal});this.signal.throwIfAborted();this.invalidate();
+  }
 }

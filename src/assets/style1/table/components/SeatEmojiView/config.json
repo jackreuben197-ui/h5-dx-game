@@ -13,7 +13,10 @@
     "wideRatio": 0.75,
     "screenWidth": 1440,
     "screenHeight": 2688,
-    "avatarSize": 199
+    "avatarSize": 199,
+    "emojiDurationMs": 3000,
+    "emojiSizeRatio": 1.8,
+    "emojiAnchorY": 0.25
   },
   "sizing": {
     "mode": "responsive",

@@ -36,6 +36,11 @@ export class ProtocolRoomData {
   readonly watch = new SettlementWatchData();
   mtt?: TexasGameRoomDataMtt;
   record?: RoomRecord.AsObject;
+  /** RoomRecord carries the same administrator flags used by the App. */
+  canManageRoom(action: 'disbandRoom' | 'userStandUp' | 'userLeave' | 'viewVideo'): boolean {
+    const admin = this.record?.roomAdmin;
+    return !!admin?.isAdmin && admin[action] === 1;
+  }
   snapshot?: (ServerMessageEnterRoom.AsObject | ServerMessageSyncEnter.AsObject) & { settlement?: Settlement };
   /** Restore only authoritative special operators after EnterRoom/SyncEnter. */
   restoreSpecialOperations(flopRound: number, turnRound: number): void {

@@ -153,7 +153,7 @@ test('live settlement watch uses CC 1029/1026/1013 fields and clears on hand cle
   assert.equal(new EnterRoomMapper(pb).map(data,target,3).watch,undefined);
 });
 
-test('Winner quotes live watch actions and reveal merges server cards into the same hand',async t=>{
+for (const replyCards of [[42],[2,18,36,42],[2,18,36,42,55]]) test(`Winner quotes live watch actions and merges reveal reply [${replyCards}] into the same hand`,async t=>{
   const transport=new FakeTransport(),host=new MxRoomHost(transport,{runtime:pb,timeoutMs:200}),abort=new AbortController(),updates=[];
   t.after(()=>{abort.abort();host.destroy();});
   const room=record(),entry=snapshot();room.setViewPlayerCards(1);
@@ -172,7 +172,7 @@ test('Winner quotes live watch actions and reveal merges server cards into the s
       shown.setPlayerCardsList([[6,9,24],[1,15,28],[2,16,29]].map(([seat,a,b])=>{const cards=new pb.PlayerCards();cards.setSeatId(seat);cards.setCardsList([a,b]);return cards;}));
       transport.frame(pb.Code.MSG_S_SHOWCARDS,1001,0,shown);
     }
-    else if(packet.code===pb.Code.MSG_D_SHOW_PUBLIC_CARDS){const reply=new pb.ServerMessageShowPublicCards();reply.setRound(pb.Def.Round.TURN);reply.setPublicCardsList([42]);transport.frame(packet.code,1001,0,reply);}
+    else if(packet.code===pb.Code.MSG_D_SHOW_PUBLIC_CARDS){const reply=new pb.ServerMessageShowPublicCards();reply.setRound(pb.Def.Round.TURN);reply.setPublicCardsList(replyCards);transport.frame(packet.code,1001,0,reply);}
   };
   await host.enter(target,abort.signal,update=>updates.push(update));
   const winner=new pb.ServerMessageWinner(),result=new pb.Result();winner.setHandNum(25);winner.setRound(pb.Def.Round.FLOP);result.setSeatId(4);winner.setResultsList([result]);
@@ -180,13 +180,14 @@ test('Winner quotes live watch actions and reveal merges server cards into the s
   await new Promise(resolve=>setTimeout(resolve,20));
   assert.deepEqual({peek:updates.at(-1).snapshot.watch.peek,reveal:updates.at(-1).snapshot.watch.reveal,peekCost:updates.at(-1).snapshot.watch.peekCost,revealCost:updates.at(-1).snapshot.watch.revealCost},{peek:true,reveal:true,peekCost:8,revealCost:5});
   await host.watchSettlement(target,'reveal',abort.signal);
-  assert.deepEqual(updates.at(-1).snapshot.community,[2,18,36,42]);
+  const expected=replyCards.length===1?[2,18,36,42]:replyCards;
+  assert.deepEqual(updates.at(-1).snapshot.community,expected);
   await new Promise(resolve=>setTimeout(resolve,20));
   await host.watchSettlement(target,'peek',abort.signal);
   await new Promise(resolve=>setTimeout(resolve,20));
   assert.deepEqual(updates.at(-1).snapshot.players.find(v=>v.seat===1).cards,[15,28]);
   assert.deepEqual(updates.at(-1).snapshot.players.find(v=>v.seat===2).cards,[16,29]);
-  assert.equal(updates.at(-1).snapshot.watch.reveal,true);
+  assert.equal(updates.at(-1).snapshot.watch.reveal,expected.length<5);
 });
 
 test('paid peek reveals opponents via CC ShowViewCards 1127 without 1101',async t=>{

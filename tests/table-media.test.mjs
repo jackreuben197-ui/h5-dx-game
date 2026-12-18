@@ -10,7 +10,7 @@ import {pb} from './helpers/protocol-fixture.mjs';
 const config=(type,mode,...switches)=>new VideoAntiCheatConfig(type,30,mode,...(switches.length?switches:[true,true,true,true,true,true,true]),1,1);
 // Run the room lifecycle against SDK/device boundaries; count live capture, not just UI flags.
 function mediaFixture(t,type=2,mode=0,record={}){
- const data=new ProtocolRoomData(),abort=new AbortController(),global=new GlobalConfigStore(),errors=[],tracks=[],clients=[],audioConfigs=[],subscriptions=[],standups=[];
+ const data=new ProtocolRoomData(),abort=new AbortController(),global=new GlobalConfigStore(),errors=[],tracks=[],clients=[],audioConfigs=[],subscriptions=[],standups=[],httpCalls=[];
  const diagnostics=[];t.mock.method(console,'warn',(...args)=>diagnostics.push(args));
  data.record={...new pb.RoomRecord().toObject(),rid:42,antiCheatType:type,antiCheatVideoType:mode,...record};
  data.snapshot={playersList:[{seatId:1,userRid:8},{seatId:2,userRid:9}],myInfo:{seatId:1},operatorList:[]};
@@ -37,7 +37,7 @@ function mediaFixture(t,type=2,mode=0,record={}){
   createClient(){
    const client={remoteUsers:[],published:[],handlers:new Map(),
     on(event,callback){this.handlers.set(event,callback);},removeAllListeners(){this.handlers.clear();},
-    async join(){},async leave(){this.left=true;this.published=[];},
+    async join(...args){this.joinArgs=args;},async leave(){this.left=true;this.published=[];},
     async publish(value){
      const list=Array.isArray(value)?value:[value];
      assert.equal(this.published.some(previous=>list.some(track=>track!==previous&&track.kind===previous.kind)),false,'old publication must be removed before publishing another track of the same kind');
@@ -51,10 +51,10 @@ function mediaFixture(t,type=2,mode=0,record={}){
   async createMicrophoneAudioTrack(config){audioConfigs.push(config);return createTrack('audio');},
   async createCameraVideoTrack(){return createTrack('video');}
  };
- const media=new TableMedia(data,8,{async request(){return 'test-token';}},global,abort.signal,error=>errors.push(error),0,async()=>{standups.push(data.snapshot.myInfo.seatId);});
+ const media=new TableMedia(data,8,{async request(path,body){httpCalls.push({path,body});return 'test-token';}},global,abort.signal,error=>errors.push(error),0,async()=>{standups.push(data.snapshot.myInfo.seatId);});
  media.loadSdk=async()=>({default:sdk});
  t.after(async()=>{abort.abort();await media.queue;});
- return {media,data,global,abort,errors,tracks,clients,sdk,createTrack,audioConfigs,subscriptions,standups,diagnostics,
+ return {media,data,global,abort,errors,tracks,clients,sdk,createTrack,audioConfigs,subscriptions,standups,diagnostics,httpCalls,
   get captures(){return tracks.filter(track=>track.kind==='audio'&&track.getMediaStreamTrack().readyState==='live').length;},
   async join(){media.sync();await media.queue;assert.equal(media.joined,true);}
  };
@@ -102,10 +102,11 @@ test('remote preferences apply before seating and preserve individual blocks on 
  const d=new ProtocolRoomData();d.record={antiCheatType:3};d.snapshot={playersList:[{userRid:8},{userRid:9},{userRid:10}]};
  const media=new TableMedia(d,8,{},new GlobalConfigStore(),new AbortController().signal,()=>{},0);
  await media.setRemoteEnabled('video',false);await media.setRemoteEnabled('audio',false);
+ d.snapshot.myInfo={seatId:1};d.snapshot.playersList[0].seatId=1;
  const viewers=[9,10].map(uid=>({uid,hasVideo:true,hasAudio:true}));
  media.client={remoteUsers:viewers,async subscribe(user,kind){
    if(kind==='video')user.videoTrack={stop(){}};
-   else user.audioTrack={setVolume(value){user.volume=value;},isPlaying:true};
+   else user.audioTrack={setVolume(value){user.volume=value;},isPlaying:true,stop(){this.isPlaying=false;},play(){this.isPlaying=true;}};
  },async unsubscribe(user,kind){delete user[kind+'Track'];}};
  media.joined=true;
  for(const user of viewers)await media.subscribe(user);
@@ -152,6 +153,32 @@ test('voice room listens without capture; repeated mic toggles stop and restart 
  assert.equal(f.captures,0);assert.equal(media.audio,undefined);assert.equal(media.microphone,false);
  assert.deepEqual(f.errors,[]);
  assert.deepEqual(f.standups,[],'normal mic toggles and standing must not be treated as permission loss');
+});
+
+test('voice join completes before language reporting and translation packets update subtitles',async(t)=>{
+ const f=mediaFixture(t),createClient=f.sdk.createClient;
+ let joined=false;
+ f.sdk.createClient=()=>{
+  const client=createClient(),join=client.join;
+  client.join=async(...args)=>{
+   assert.equal(f.httpCalls.some(call=>call.path==='/api/user/send_info'),false);
+   await join.apply(client,args);joined=true;
+  };
+  return client;
+ };
+ await f.join();
+ assert.equal(joined,true);
+ assert.equal(f.clients[0].joinArgs[2],'test-token');
+ const report=f.httpCalls.find(call=>call.path==='/api/user/send_info');
+ assert.ok(report?.body.client_language);assert.equal(report.body.room_id,42);assert.equal(report.body.match_id,0);
+ let subtitles=0;f.media.on(TableMedia.SUBTITLE,()=>subtitles++);
+ const payload=new TextEncoder().encode(JSON.stringify({uid:9,data_type:'translate',source_lang:'en-US',text:'Nice hand!',translations:{'zh-CN':'好牌！'},sentenceId:1,isFinal:true}));
+ const send=f.clients[0].handlers.get('stream-message');
+ send(4293888803,payload);await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(subtitles,0,'the transcription-only bot must remain ignored');
+ send(4293888813,payload);await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(subtitles,1);assert.equal(f.media.latestSubtitle.text,'好牌！');
+ assert.equal(f.media.voiceTranslationActive,true);assert.equal(f.media.subtitleHistory.length,1);
 });
 
 test('forced video room still starts audio and abort releases all capture',async(t)=>{
@@ -319,4 +346,119 @@ test('failed automatic standup remains in the room with a manual retry prompt an
  assert.equal(attempts,1);assert.equal(f.errors.length,2);assert.match(f.errors[1],/自动站起失败/);
  assert.equal(f.data.snapshot.myInfo.seatId,1);assert.equal(f.captures,0);
  f.media.sync();await f.media.queue;assert.equal(attempts,1);
+});
+
+
+function observe(f,admin={isAdmin:true,viewVideo:1}){
+ f.data.record.roomAdmin=admin;
+ f.data.snapshot.myInfo.seatId=0;
+ f.data.snapshot.playersList=f.data.snapshot.playersList.filter(p=>p.userRid!==8);
+}
+
+for(const [type,mode] of [[2,0],[3,VideoModel.FULL_TIME],[3,VideoModel.RANDOM],[3,VideoModel.SEQUENCE]])
+ test(`authorized observer receives table media without local capture: type=${type}, mode=${mode}`,async t=>{
+  let permissionQueries=0;
+  mockPermission(t,async()=>{permissionQueries++;return Object.assign(new EventTarget(),{state:'denied'});});
+  const f=mediaFixture(t,type,mode),{media}=f;observe(f);await f.join();
+  const client=f.clients[0],remote={uid:9,hasAudio:true,hasVideo:true},outsider={uid:90,hasAudio:true,hasVideo:true};
+  assert.equal(client.joinArgs[1],'rtc_d_1-0-42');assert.equal(client.joinArgs[3],8);
+  assert.deepEqual(f.httpCalls.find(call=>call.path.endsWith('/agora/token')).body,{channel_name:'rtc_d_1-0-42',role:1,uid:8});
+  client.remoteUsers.push(remote,outsider);
+  client.handlers.get('user-published')(remote);await media.subscribe(remote);await media.subscribe(outsider);
+  assert.deepEqual(f.subscriptions,type===3?[[9,'video'],[9,'audio']]:[[9,'audio']]);
+  assert.equal(remote.audioTrack.isPlaying,true);assert.equal(!!media.videoTrack(9),type===3);
+  assert.equal(media.videoTrack(90),undefined);assert.equal(permissionQueries,0);
+  assert.equal(media.canOpCamera,false);assert.equal(media.canOpMicrophone,false);assert.equal(media.canSwitchMask,false);
+  f.data.snapshot.operatorList=[{seatId:0}];media.sync();media.randomVerify();await media.queue;
+  await media.toggle('camera');await media.toggle('voice');await media.toggle('effect');
+  assert.equal(f.tracks.length,0);assert.equal(client.published.length,0);assert.deepEqual(f.standups,[]);
+  await media.toggleRemote('audio',9);assert.equal(remote.audioTrack.volumes.at(-1),0);
+  await media.toggleRemote('audio',9);assert.equal(remote.audioTrack.volumes.at(-1),100);
+  assert.deepEqual(f.errors,[]);
+ });
+
+for(const admin of [undefined,{isAdmin:false,viewVideo:1},{isAdmin:true,viewVideo:0},{isAdmin:true,userStandUp:1,userLeave:1,disbandRoom:1}])
+ test(`observer requires the explicit admin viewing permission: ${JSON.stringify(admin)}`,async t=>{
+  const f=mediaFixture(t,3,VideoModel.FULL_TIME);observe(f,admin);f.data.record.roomAdmin=admin;
+  f.media.sync();await f.media.queue;
+  assert.equal(f.media.joined,false);assert.equal(f.clients.length,0);assert.equal(f.httpCalls.length,0);assert.equal(f.tracks.length,0);
+ });
+
+for(const type of [0,1,4])test(`viewing permission does not join RTC in non-media room type=${type}`,async t=>{
+ const f=mediaFixture(t,type,VideoModel.FULL_TIME);observe(f);f.media.sync();await f.media.queue;
+ assert.equal(f.clients.length,0);assert.equal(f.media.joined,false);
+});
+
+test('admin observer, seat and stand transitions release capture and restore receive-only media',async t=>{
+ const f=mediaFixture(t,3,VideoModel.FULL_TIME),{media}=f;observe(f);await f.join();
+ const observer=f.clients[0];
+ f.data.snapshot.myInfo.seatId=1;f.data.snapshot.playersList.push({seatId:1,userRid:8});await f.join();
+ assert.equal(observer.left,true);assert.equal(f.captures,1);assert.equal(media.camera,true);
+ const tracks=[...f.tracks],seated=f.clients[1];observe(f);media.sync();
+ assert.ok(tracks.every(track=>track.closed),'standing releases local devices immediately');
+ await media.queue;assert.equal(seated.left,true);assert.equal(media.joined,true);assert.equal(f.captures,0);
+ assert.equal(f.tracks.length,2);assert.equal(f.clients[2].published.length,0);
+ const remote={uid:9,hasAudio:true,hasVideo:true};f.clients[2].remoteUsers.push(remote);await media.subscribe(remote);
+ assert.equal(remote.audioTrack.isPlaying,true);assert.ok(media.videoTrack(9));
+ f.data.record.roomAdmin.viewVideo=0;media.sync();await media.queue;
+ assert.equal(f.clients[2].left,true);assert.equal(remote.audioTrack.isPlaying,false);assert.equal(media.videoTrack(9),undefined);
+ assert.equal(media.joined,false);assert.deepEqual(f.errors,[]);
+});
+
+for(const exit of ['revoke','abort','seat'])test(`late observer join after ${exit} cannot retain an expired media session`,async t=>{
+ const f=mediaFixture(t,3,VideoModel.FULL_TIME);observe(f);
+ let releaseToken,started;
+ const waiting=new Promise(resolve=>{started=resolve;});
+ f.media.token=async()=>{started();return new Promise(resolve=>{releaseToken=resolve;});};
+ f.media.sync();await waiting;
+ if(exit==='abort')f.abort.abort();
+ else if(exit==='revoke'){f.data.record.roomAdmin.viewVideo=0;f.media.sync();}
+ else {f.data.snapshot.myInfo.seatId=1;f.data.snapshot.playersList.push({seatId:1,userRid:8});f.media.sync();}
+ f.media.token=async()=>'new-token';releaseToken('expired-token');await f.media.queue;
+ assert.equal(f.clients[0].left,true);assert.equal(f.clients[0].published.length,0);
+ assert.equal(f.clients[0].joinArgs,undefined,'a stale token must not be used to enter the channel');
+ assert.equal(f.media.joined,exit==='seat');assert.equal(f.captures,exit==='seat'?1:0);
+ assert.deepEqual(f.errors,[]);
+});
+
+test('avatar audio block silences an already playing track before the shared queue completes',async(t)=>{
+ const f=mediaFixture(t);await f.join();
+ const user={uid:9,hasAudio:true};f.clients[0].remoteUsers.push(user);await f.media.subscribe(user);
+ let release;f.media.run(()=>new Promise(resolve=>{release=resolve;}));await Promise.resolve();
+ const pending=f.media.toggleRemote('audio',9);
+ try{
+  assert.equal(f.media.remoteState('audio',9).blocked,true);
+  assert.equal(user.audioTrack.isPlaying,false);
+  assert.deepEqual(user.audioTrack.volumes,[100,0]);
+  assert.equal(f.media.audioEnabled(9),false);
+ }finally{release();await pending;}
+ await f.media.toggleRemote('audio',9);
+ assert.equal(user.audioTrack.isPlaying,true);assert.deepEqual(user.audioTrack.volumes,[100,0,100]);
+});
+
+test('avatar block applies immediately during an in-flight subscription and survives its late result',async(t)=>{
+ const f=mediaFixture(t);await f.join();
+ const client=f.clients[0],user={uid:9,hasAudio:true};client.remoteUsers.push(user);await f.media.subscribe(user);
+ user.hasVideo=true;f.media.remoteCamera=true;let release;client.subscribe=()=>new Promise(resolve=>{release=resolve;});
+ const subscribing=f.media.subscribe(user);
+ const pending=f.media.toggleRemote('audio',9);
+ try{assert.equal(user.audioTrack.isPlaying,false);assert.deepEqual(user.audioTrack.volumes,[100,0]);}
+ finally{release();await subscribing;await pending;}
+ f.media.resumeAudio();assert.equal(user.audioTrack.isPlaying,false);
+ user.audioTrack=undefined;user.hasVideo=false;
+ // A republished audio track must inherit the player's block before it can play.
+ client.subscribe=async(user)=>{user.audioTrack={isPlaying:false,volumes:[],setVolume(v){this.volumes.push(v);},stop(){this.isPlaying=false;},play(){this.isPlaying=true;}};};
+ await f.media.subscribe(user);
+ assert.deepEqual(user.audioTrack.volumes,[0]);assert.equal(user.audioTrack.isPlaying,false);
+});
+
+test('global listening toggle respects independently blocked players',async(t)=>{
+ const f=mediaFixture(t);await f.join();
+ const client=f.clients[0],users=[{uid:9,hasAudio:true},{uid:10,hasAudio:true}];
+ f.data.snapshot.playersList.push({seatId:3,userRid:10});client.remoteUsers.push(...users);
+ for(const user of users)await f.media.subscribe(user);
+ await f.media.toggleRemote('audio',9);
+ await f.media.toggleRemote('audio');assert.ok(users.every(user=>!user.audioTrack.isPlaying));
+ await f.media.toggleRemote('audio');
+ assert.equal(users[0].audioTrack.isPlaying,false);assert.equal(users[1].audioTrack.isPlaying,true);
 });

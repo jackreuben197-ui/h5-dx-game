@@ -11,3 +11,17 @@ test('own action countdown moves to Fold while opponents and keep-seat data stay
  mine.replace({...state,handEnded:true});assert.equal(mine.state.foldCountdown,false);
  mine.replace({...state,mySeat:1});assert.equal(mine.state.foldCountdown,false);
 });
+
+test('observing and sitting elsewhere preserve the same opponent countdown',()=>{
+ const seat=new SeatData(2);
+ const timer={seat:2,deadline:Date.now()/1000+30,totalTime:30};
+ const state={mySeat:0,seatCount:3,players:[],community:[],actions:[],handNum:1,presentation:'live',countdowns:[timer],actingSeat:2};
+ seat.replace(state);
+ assert.equal(seat.state.mine,false);
+ assert.equal(seat.state.foldCountdown,false);
+ assert.deepEqual(seat.state.countdown,timer);
+ seat.replace({...state,mySeat:1});
+ assert.equal(seat.state.mine,false);
+ assert.equal(seat.state.foldCountdown,false);
+ assert.deepEqual(seat.state.countdown,timer);
+});

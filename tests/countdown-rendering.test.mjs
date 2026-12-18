@@ -59,6 +59,22 @@ test('60 fps countdown bounds mask variants, keeps smooth motion and expires at 
     assert.equal(view.root.hidden, true);
     assert.equal(frames.size, 0, 'expired timers release their animation callback');
 
+    // Model a stalled/throttled browser: no frame callback runs for two seconds.
+    // Countdown does not depend on packets arriving once per second.
+    const stalledTimer = { seat: 1, deadline: now / 1000 + 10, totalTime: 10 };
+    view.render(stalledTimer);
+    assert.equal(view.root.dataset.remaining, '10');
+    advance(2000);
+    assert.equal(view.root.dataset.remaining, '8', 'a delayed frame skips elapsed seconds');
+    view.render({ ...stalledTimer });
+    assert.equal(view.root.dataset.remaining, '8', 'an unrelated snapshot cannot restart the clock');
+    assert.equal(frames.size, 1, 'repeated snapshots do not multiply frame loops');
+
+    const delayedPacketTimer = { seat: 1, deadline: now / 1000 + 10, totalTime: 10 };
+    advance(2000);
+    view.render(delayedPacketTimer);
+    assert.equal(view.root.dataset.remaining, '8', 'a packet arriving two seconds late keeps its original deadline');
+
     // A new timer and an extension must reset the cached gradient even at the same angle.
     view.render({ seat: 1, deadline: now / 1000 + 10, totalTime: 10 }, true);
     const ring = nodes.get('mx-seat-timer-ring');

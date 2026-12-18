@@ -107,12 +107,21 @@ export class ActionControls {
     this.range.step = '1';
     i18nLabel.bind(this.range, () => i18nMgr.Get("MX_RaiseAmount", [], "加注金额"), 'aria-label');
     this.range.onpointerdown = e => {
-      if (this.mode !== 'raise' || this.busy || !this.gesture.begin(e.pointerId,this.key,this.range.value)) return;
+      if (e.button !== 0 || this.mode !== 'raise' || this.busy || !this.gesture.begin(e.pointerId,this.key,this.range.value)) return;
+      e.preventDefault();
+      this.range.focus({preventScroll:true});
       this.range.setPointerCapture(e.pointerId);
+      this.updateSliderPointer(e.clientY);
     };
-    this.range.onpointermove = e => this.gesture.move(e.pointerId);
+    this.range.onpointermove = e => {
+      if(!this.gesture.owns(e.pointerId))return;
+      e.preventDefault();
+      this.gesture.move(e.pointerId);
+      this.updateSliderPointer(e.clientY);
+    };
     this.range.onpointercancel = this.range.onlostpointercapture = () => { this.gesture.cancel(); };
     this.range.onpointerup = e => {
+      if(this.gesture.owns(e.pointerId))this.updateSliderPointer(e.clientY);
       const completed=this.gesture.finish(e.pointerId,this.key,this.range.value);
       if (!completed || this.mode !== 'raise' || this.settings.tableSliderSubmit !== 'release') return;
       const selection = this.selection();
@@ -155,6 +164,17 @@ export class ActionControls {
     this.mode = 'actions';
     this.refresh();
     this.buttons.get(previousMode === 'raise' ? 'raise' : 'fold')?.focus();
+  }
+  private updateSliderPointer(clientY:number):void {
+    // Screen coordinates already include CSS zoom/transform and work on older mobile WebKit.
+    const rect=this.range.getBoundingClientRect();
+    if(rect.height<=0)return;
+    const thumb=this.range.parentElement?.querySelector('.mx-raise-thumb')?.getBoundingClientRect();
+    const inset=Math.min(rect.height/2-0.5,(thumb?.height??0)/2);
+    const progress=Math.max(0,Math.min(1,(rect.bottom-inset-clientY)/(rect.height-2*inset)));
+    this.range.value=String(Math.round(progress*Number(this.range.max)));
+    this.amount.hidden=false;
+    this.updateAmount();
   }
   private selection(): { action: Action; amount: number } | undefined {
     const b = this.state?.betting;

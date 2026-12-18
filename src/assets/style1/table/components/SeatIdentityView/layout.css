@@ -20,3 +20,5 @@
 .mx-table .mx-player-name {
   text-overflow: clip;
 }
+.mx-avatar{overflow:hidden}
+.mx-avatar-image{display:block;width:100%;height:100%;object-fit:cover;transform:scale(var(--mx-avatar-image-scale,1))}

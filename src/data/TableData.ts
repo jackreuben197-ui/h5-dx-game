@@ -19,9 +19,13 @@ export class TableData {
     this.seats.replace(snapshot);
     this.publicCards.replace(snapshot);
     this.secondPublicCards.replace({...snapshot,community:snapshot.secondCommunity??[],communityEmphasis:undefined});
-    this.pot.format = { smallBlind: snapshot.smallBlind ?? 0, showBB: snapshot.showBB ?? false };
+    const smallBlind = snapshot.smallBlind ?? 0, showBB = snapshot.showBB ?? false;
+    if (this.pot.format.smallBlind !== smallBlind || this.pot.format.showBB !== showBB)
+      this.pot.format = { smallBlind, showBB };
     this.pot.amount = snapshot.pot;
-    this.pot.pools = snapshot.pots ?? [];
+    const pools = snapshot.pots ?? [];
+    if (this.pot.pools.length !== pools.length || this.pot.pools.some((value, index) => value !== pools[index]))
+      this.pot.pools = pools;
   }
   destroy(): void {
     this.info.clear();

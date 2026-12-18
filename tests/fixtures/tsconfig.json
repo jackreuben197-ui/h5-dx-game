@@ -1,1 +1,1 @@
-{"extends":"../../tsconfig.json","include":["./layout-audit.ts","../../src/**/*.d.ts"]}
+{"extends":"../../tsconfig.json","include":["./layout-audit.ts","./observer-performance.ts","./diagnostics-audit.ts","../../src/**/*.d.ts"]}

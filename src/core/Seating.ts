@@ -1,4 +1,4 @@
-export interface BuyInWallet { club_id: number; gold: number; club_name: string; club_random_id?: number; club_logo?: string; }
+export interface BuyInWallet { club_id: number; gold: number; club_name: string; club_pretty_id?: number; club_random_id?: number; club_logo?: string; }
 export interface BuyInQuote {
   funding?: 'wallet' | 'score' | 'diamond';
   diamondBalance?: number;

@@ -10,7 +10,7 @@ export class BroadcastMsgRequest {
     constructor(private client: ProtocolClient, private pb: HoldemRuntime) {}
     execute(target: RoomTarget, signal: AbortSignal, session: HostSessionData, prop: UserPropData | null, type: number) {
         const msgType = this.pb.Def.BroadcastMsgType.BC_MSG_EMOJI;
-        const inner = JSON.stringify({ name: session.nickname, type, user_id: session.userRID, target_user_id: 0, message: '', msgType, time: Date.now(), sex: session.sex, headUrl: session.avatar });
+        const inner = JSON.stringify({ name: session.nickname, type, propCode: prop?.propCode, user_id: session.userRID, target_user_id: 0, message: '', msgType, time: Date.now(), sex: session.sex, headUrl: session.avatar });
         const room = new this.pb.Room(); room.setRoomId(target.roomID); room.setMatchId(target.matchID);
         const body = new this.pb.ClientMessageBroadcastMsg(); body.setRoom(room);
         body.setConsume(!prop || EmojiPropRules.isPropFree(prop) ? this.pb.Def.ConsumeType.CT_NONE : prop.priceID as Parameters<typeof body.setConsume>[0]);

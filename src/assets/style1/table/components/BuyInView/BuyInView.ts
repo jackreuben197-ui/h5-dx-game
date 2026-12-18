@@ -1,3 +1,4 @@
+import { partnerMode } from '../../../../../host/PartnerMode.js';
 import { AnchoredPopup } from '../../AnchoredPopup.js';
 import { componentBox } from '../../ComponentBox.js';
 import config from './config.json';
@@ -50,8 +51,13 @@ export class BuyInView {
   private tabs=element('div','mx-buyin-tabs');
   private purchase?:DiamondPurchaseView;
   private diamondTab=false;
+  private offPartner: () => void;
   private frame?:{width:number;height:number};
   constructor(private controller: BuyInController,private records?:RoomRecords,confirmDialog?:TableConfirmDialog) {
+    this.offPartner=partnerMode.subscribe(()=>{
+      if(partnerMode.blocksPurchase){this.diamondTab=false;this.purchase?.close();}
+      this.refreshTabs();
+    });
     this.settings=new GameplayTableSettingView(controller.settings);
     this.cancel.type='button';this.cancel.onclick=()=>controller.skipNotices();
     i18nMgr.register(this);
@@ -157,12 +163,13 @@ export class BuyInView {
     this.confirm.disabled=s.busy;this.close.disabled=s.busy;this.slider.disabled=s.busy||q?.min===q?.max;this.auto.disabled=s.busy;
   }
   private changeTab(diamond:boolean):void{
+    if(diamond&&(partnerMode.isHidden('diamond')||partnerMode.intercept('recharge')))return;
     this.diamondTab=diamond&&!this.records?.config.global.isChannelDiamondFreeMode;
     if(this.diamondTab)void this.purchase?.open();else this.purchase?.close();
     this.refreshTabs();
   }
   private refreshTabs():void{
-    const enabled=!!this.purchase&&!this.records?.config.global.isChannelDiamondFreeMode&&this.controller.data.state.step==='amount';
+    const enabled=!!this.purchase&&!partnerMode.isHidden('diamond')&&!partnerMode.isHidden('recharge')&&!this.records?.config.global.isChannelDiamondFreeMode&&this.controller.data.state.step==='amount';
     this.tabs.hidden=!enabled;this.title.hidden=enabled;
     const diamond=enabled&&this.diamondTab;
     this.panel.classList.toggle('mx-buyin-diamond-tab',diamond);
@@ -185,5 +192,5 @@ export class BuyInView {
     this.root.style.setProperty('--dialog-width',`${Math.min(width-config.layout.widthGap,config.layout.panelWidth*unit)}px`);
     this.wallet.positionList();
   }
-  destroy(): void { this.wallet.destroy();this.purchase?.destroy();this.settings.destroy();this.bindings.destroy();this.root.remove(); }
+  destroy(): void { this.offPartner();this.wallet.destroy();this.purchase?.destroy();this.settings.destroy();this.bindings.destroy();this.root.remove(); }
 }

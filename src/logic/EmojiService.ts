@@ -9,7 +9,7 @@ import type { ProtocolClient } from '../net/ProtocolClient.js';
 import type { HoldemRuntime } from '../net/ProtocolRuntime.js';
 import { BroadcastMsgRequest } from '../net/requests/BroadcastMsgRequest.js';
 import { EmojiPropRules } from './EmojiPropRules.js';
-import MagicEmojiConfig from './MagicEmojiConfig.js';
+import { emojiProtocolType, resolveEmojiResources } from './EmojiResources.js';
 import { i18nMgr } from '../i18n/i18nMgr.js';
 import { GameplayChatPropType } from './GameplayChatPropType.js';
 import TexasGameRoomDataChat from '../data/TexasGameRoomDataChat.js';
@@ -56,12 +56,13 @@ export class EmojiService implements RoomEmojis {
         if (!this.canSend()) throw new Error(i18nMgr.Get('MX_EmojiSitFirst', [], '请先坐下再发送表情'));
         if (this.sending) return;
         const current = this.data.propList.find(p => p.propID === prop.propID && p.propCode === prop.propCode);
-        const config = current && MagicEmojiConfig.getByPropCode(current.propCode);
-        if (!current || !config) throw new Error(i18nMgr.Get('MX_EmojiUnavailable', [], '该表情暂不可用，请重新打开'));
+        const resources = current && current.propType === GameplayChatPropType.CHAT_PROP && resolveEmojiResources(current.langConfig, i18nMgr.getResourceLocale());
+        if (!current || !resources) throw new Error(i18nMgr.Get('MX_EmojiUnavailable', [], '该表情暂不可用，请重新打开'));
         this.sending = true;
-        this.data.setPendingEmoji({type: config.type, userID: this.session.userRID});
+        const type = emojiProtocolType(current.propCode);
+        this.data.setPendingEmoji({type, propCode: current.propCode, userID: this.session.userRID});
         try {
-            const task = new BroadcastMsgRequest(this.client, this.pb).execute(this.target, this.signal, this.session, current, config.type);
+            const task = new BroadcastMsgRequest(this.client, this.pb).execute(this.target, this.signal, this.session, current, type);
             // Same inventory consumption as CC; not a second diamond purchase.
             if (current.propAmount > 0) void this.consume(current).catch(() => undefined);
             const result = await task;

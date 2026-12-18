@@ -35,3 +35,15 @@ test('preloaded catalog is reused, concurrent opens deduplicate and mutations in
  await svc.applyTrader();await svc.catalog();assert.equal(calls,7);
  abort.abort();assert.equal(svc.peek(),undefined);assert.throws(()=>svc.catalog(),{name:'AbortError'});
 });
+test('approved order reloads server-filtered channels instead of retaining the first-only channel',async()=>{
+ const abort=new AbortController();let approved=false;
+ const firstOnly={id:1,first_recharge_only:true},normal={id:2,first_recharge_only:false};
+ const svc=new DiamondPurchaseService({request:async(path)=>{
+  if(path.endsWith('/price/list'))return {list:[],pay_types:approved?[normal]:[firstOnly,normal]};
+  if(path.endsWith('/info'))return {user:{trader_expire_time:Date.now()/1000+60}};
+  return {diamonds_wallet:{diamonds:123}};
+ }},abort.signal);
+ assert.deepEqual((await svc.catalog()).pay_types,[firstOnly,normal]);
+ approved=true;svc.notifyOrder({orderNo:'approved',status:2});
+ assert.deepEqual((await svc.catalog()).pay_types,[normal]);abort.abort();
+});

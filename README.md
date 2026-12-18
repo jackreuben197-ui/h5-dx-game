@@ -113,7 +113,7 @@ const game = mountMxGame(containerDiv, { layout: 'portrait' });
 | `src/table/dialog-glass.css` | 统一弹窗蒙版、透明玻璃和扩散光晕；菜单保留非对称例外 |
 | `src/effects/spine` | WIN/ALLIN、桌布、表情渲染及锁定的 Spine 3.8 runtime |
 | `src/i18n` | 共享 i18n 适配和临时 supplement，未来归并外部词库 |
-| `src/assets` | 只放原资源、图集和来源清单；Spine 在 `spine/`，表情音效在 `audio/emoji/` |
+| `src/assets` | 只放原资源、图集和来源清单；互动特效 Spine 在 `spine/`，表情动画和音效由 CMS 远端配置提供 |
 | `scripts` | 资源复制与构建图集脚本 |
 
 `components` 工厂支持替换座位、公共牌、底池等 UI。金额沿用 CC 工具类，ShowBB 不重复实现。配置弹窗读取当前房间数据与权限，不能手填展示状态。
@@ -147,7 +147,7 @@ npm run assets:import -- /实际的/h5-cc-game
 npm run assets:pack
 ```
 
-第二条只在明确要重做图集时使用；日常 UI 开发无需执行。`image-sources.json` 和 `emoji-sources.json` 记录来源。
+第二条只在明确要重做图集时使用；日常 UI 开发无需执行。`image-sources.json` 记录图片来源；表情资源不再内置或从 Cocos 导入。
 
 国际化沿用 `@silenthill/h5-cc-i18n`；用户已同意暂时保留 `src/i18n/supplement.ts` 的新增词条，以后统一迁入 i18n 项目。所有界面应支持即时切语言。
 

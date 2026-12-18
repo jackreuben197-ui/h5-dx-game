@@ -4,7 +4,6 @@ import type {Action,RoomHost,RoomTarget,TableSnapshot,TableUpdate} from '../../s
 import type {BuyInSelection,BuyInQuote} from '../../src/core/Seating.js';
 import type {RoomRecords} from '../../src/core/RoomRecords.js';
 import type {RoomEmojis} from '../../src/core/RoomEmojis.js';
-import MagicEmojiConfig from '../../src/logic/MagicEmojiConfig.js';
 import {DemoFeatures} from '../../src/demo/DemoFeatures.js';
 import {ProtocolRuntime} from '../../src/net/ProtocolRuntime.js';
 import type {HoldemRuntime} from '../../src/net/ProtocolRuntime.js';
@@ -28,6 +27,7 @@ export class AuditHost implements RoomHost {
   const pb=this.pb!,data=this.features.data;this.features.sync(this.state);
   Object.assign(data.record!,{rid:this.state.roomID,tribeId:1,name:'离线全元素验收',gameType:1,pokerType:1,insuranceOn:1,secondPcsOn:1,viewPlayerCards:1,chatType:1,calltime:0,jackpot:1,antiCheatType:['media-video','profile-admin','profile-video'].includes(this.options.scene)?3:this.options.scene==='media-voice'?2:0,micSeatSwitch:1,micMiddleSwitch:1,videoSeatSwitch:1,videoMiddleSwitch:1,powerSaving:1,powerSavingSeatSwitch:1,powerSavingMiddleSwitch:1});
   Object.assign(data.snapshot!.roomInfo!,{smallBlind:10,currentMinRate:100,currentMaxRate:1000,limitIp:true,limitGps:true,insuranceMode:1,antiCheatType:data.record!.antiCheatType});
+  if(this.options.scene==='friend-invite'){Object.assign(data.record!,{originType:4,invitationCode:'0263815',jackpot:1,jackpotId:3});data.jackpot.restore(data.record);}
   if(this.options.scene==='flow-ante')data.snapshot!.roomInfo!.ante=10;
   if(this.options.scene==='intro-mushroom'){data.record!.mushroomBase=100;localStorage.removeItem('mx-mushroom-intro-hidden');}
   if(this.options.scene==='intro-critical'){data.record!.criticalHit=1;data.record!.ante=100;localStorage.removeItem('mx-critical-hit-intro-hidden');}
@@ -42,7 +42,7 @@ export class AuditHost implements RoomHost {
   if(this.options.scene==='profile-admin')Object.assign(data.record!,{roomAdmin:{isAdmin:true,userStandUp:1,userLeave:1}});
   this.syncPlayers();data.tableSettings.update(data.record,data.snapshot!.roomInfo,data.snapshot!.handInfo);data.tableSettings.roomPermissions={kick_player:1,stand_player:1,manage:1};
   this.records=auditRecords(this.features,pb,()=>this.state,c=>this.publish(c),this.log,this.options.scene);
-  this.emojis={data:data.emoji,config:this.features.config.global,userRID:99+this.options.hero,canSend:()=>this.state.mySeat>0,seatForUser:id=>this.state.players.find(p=>p.userRid===id)?.seat,refresh:async()=>{data.emoji.propList=MagicEmojiConfig.DEFINITIONS.map((definition,i)=>({propID:i+1,propType:1,priceID:1,propCode:definition.propCode,rawPrice:0,payPrice:0,subscriptionName:'离线表情',propAmount:99,gamePropID:definition.type,propTypeCategory:1,propTypeCategoryName:'免费',propTypeCategoryIcon:''}));data.emoji.propList.push(...['tomato','flower','kiss','good','cheers','touch','shark','chicken','boxing','money','fish','baseball'].map((code,i)=>({propID:100+i,propType:4,priceID:1,propCode:code+'_Button',rawPrice:5,payPrice:5,subscriptionName:'',propAmount:0,gamePropID:600+i,propTypeCategory:2,propTypeCategoryName:'钻石',propTypeCategoryIcon:''})));},sendPicker:async type=>{data.emoji.emojiEvent({type,userID:99+this.options.hero});},send:async p=>{data.emoji.emojiEvent({type:p.gamePropID,userID:99+this.options.hero});},throwProp:async(id,_p,type)=>{data.emoji.throwPropEvent({type,userID:99+this.options.hero,targetUserID:id});}};
+  this.emojis={data:data.emoji,config:this.features.config.global,userRID:99+this.options.hero,canSend:()=>this.state.mySeat>0,seatForUser:id=>this.state.players.find(p=>p.userRid===id)?.seat,refresh:async()=>{data.emoji.propList=[];data.emoji.propList.push(...['tomato','flower','kiss','good','cheers','touch','shark','chicken','boxing','money','fish','baseball'].map((code,i)=>({propID:100+i,propType:4,priceID:1,propCode:code+'_Button',rawPrice:5,payPrice:5,subscriptionName:'',propAmount:0,gamePropID:600+i,propTypeCategory:2,propTypeCategoryName:'钻石',propTypeCategoryIcon:''})));},sendPicker:async type=>{data.emoji.emojiEvent({type,userID:99+this.options.hero});},send:async p=>{data.emoji.emojiEvent({type:p.gamePropID,userID:99+this.options.hero});},throwProp:async(id,p,type)=>{data.emoji.throwPropEvent({type:type||p.gamePropID,userID:99+this.options.hero,targetUserID:id});}};
   if(this.options.scene.startsWith('media-')||['profile-admin','profile-video'].includes(this.options.scene)){const media=new AuditMedia(data,this.features.config.global,this.signal!);data.media=media;this.records={...this.records,media};this.state.antiCheatType=data.record!.antiCheatType;}
   if(this.options.scene.startsWith('mtt-')){const m=data.mtt=new Mtt(data,pb);m.matchName='离线赛事';m.gameStarted=true;this.state.matchID=900001;
    if(this.options.scene==='mtt-wait')m.applyWillStart(Date.now()/1000+60);

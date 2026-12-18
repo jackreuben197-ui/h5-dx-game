@@ -1,3 +1,4 @@
+import { partnerMode } from '../../../../../host/PartnerMode.js';
 import { resourceURL } from '../../ResourcePath.js';
 import config from './config.json';
 import type { Player } from '../../../../../core/types.js';
@@ -25,6 +26,7 @@ const props = [
 
 /** Seat avatar -> CC PlayerInfo's read-only header, Data and All-in pages. */
 export class PlayerInfoView {
+  private offPartner = partnerMode.subscribe(() => { if (!this.root.hidden) this.render(); });
   readonly dialog = new RecordDialogView(() => t('MX_PlayerStats', '玩家资料'), () => this.close());
   readonly root = this.dialog.root;
   private readonly resourceStyle=this.root.style.setProperty('--mx-profile-gift-background',`url("${resourceURL(config.paths.giftBackground)}")`);
@@ -70,7 +72,7 @@ export class PlayerInfoView {
       if (profile?.basic?.remark_name !== undefined) this.onRemark?.(player.userRid!, profile.basic.remark_name, profile.basic.nick_name || player.name);
       this.dialog.status.textContent = profile ? '' : t('MX_NoData', '暂无数据');
       this.render();
-      if (!this.records.config.global.isChannelDiamondFreeMode) void this.records.diamondBalance().then(value => {if (generation === this.generation&&balanceRevision===this.balanceRevision) {this.balance = value; this.render();}}).catch(() => undefined);
+      if (!partnerMode.isHidden('diamond') && !this.records.config.global.isChannelDiamondFreeMode) void this.records.diamondBalance().then(value => {if (generation === this.generation&&balanceRevision===this.balanceRevision) {this.balance = value; this.render();}}).catch(() => undefined);
       if (this.canManage()) void this.records.playerMuted(player.userRid!).then(value => {if (generation === this.generation) {this.muted = value; this.render();}}).catch(() => undefined);
       if (this.canUseProps()) void this.emojis?.refresh().then(() => {if (generation === this.generation) this.render();}).catch(() => undefined);
     } catch (error) {
@@ -103,7 +105,7 @@ export class PlayerInfoView {
   private isOther(): boolean { return !!this.records && !!this.player?.userRid && this.player.userRid !== this.records.userRID; }
   private seated(): boolean { return !!this.records?.data.snapshot?.playersList.some(p => p.userRid === this.records?.userRID && p.seatId > 0); }
   private canUseProps(): boolean { return this.isOther() && this.seated() && !!this.emojis?.seatForUser(this.player!.userRid!); }
-  private canGift(): boolean { return this.isOther() && this.seated() && !this.records!.config.global.isChannelDiamondFreeMode; }
+  private canGift(): boolean { return this.isOther() && this.seated() && !partnerMode.isHidden('diamond') && !this.records!.config.global.isChannelDiamondFreeMode; }
   private canManage(): boolean { return this.isOther() && !!this.records?.data.record?.roomAdmin?.isAdmin; }
   private async run(action: () => Promise<void>, done?: () => void): Promise<void> {
     if (this.busy) return;
@@ -290,7 +292,7 @@ export class PlayerInfoView {
 
   private renderBalance(): void {
     this.dialog.panel.querySelector('.mx-player-profile-balance')?.remove();
-    if (this.root.hidden || this.records?.config.global.isChannelDiamondFreeMode) return;
+    if (this.root.hidden || partnerMode.isHidden('diamond') || this.records?.config.global.isChannelDiamondFreeMode) return;
     const balance=element('div','mx-player-profile-balance');
     const icon=element('span','mx-player-profile-balance-icon');
     SpriteAtlas.paint(icon,config.paths.recordDiamond);
@@ -341,9 +343,9 @@ export class PlayerInfoView {
     if (this.canManage()) {
       const controls = element('div','mx-player-profile-controls');
       const add = (label: string, click: () => void) => {const button = element('button','',label); button.type='button'; button.onclick=click; controls.append(button);};
-      const admin = this.records!.data.record!.roomAdmin!;
-      if (admin.userStandUp === 1) add(t('MX_AdminStand','站起玩家'), () => this.confirm(() => i18nMgr.Get('UITexasRoomManagerOpTips7',[this.profile?.basic?.nick_name || this.player!.name],'确定将{0}从当前牌桌站起吗？'), () => void this.run(() => this.records!.managePlayer(this.player!.userRid!,'stand'), () => this.close())));
-      if (admin.userLeave === 1) add(t('MX_AdminLeave','踢出玩家'), () => this.confirm(() => i18nMgr.Get('UITexasRoomManagerOpTips8',[this.profile?.basic?.nick_name || this.player!.name],'确定将{0}踢出当前牌桌吗？'), () => void this.run(() => this.records!.managePlayer(this.player!.userRid!,'leave'), () => this.close())));
+      const data = this.records!.data;
+      if (data.canManageRoom('userStandUp')) add(t('MX_AdminStand','站起玩家'), () => this.confirm(() => i18nMgr.Get('UITexasRoomManagerOpTips7',[this.profile?.basic?.nick_name || this.player!.name],'确定将{0}从当前牌桌站起吗？'), () => void this.run(() => this.records!.managePlayer(this.player!.userRid!,'stand'), () => this.close())));
+      if (data.canManageRoom('userLeave')) add(t('MX_AdminLeave','踢出玩家'), () => this.confirm(() => i18nMgr.Get('UITexasRoomManagerOpTips8',[this.profile?.basic?.nick_name || this.player!.name],'确定将{0}踢出当前牌桌吗？'), () => void this.run(() => this.records!.managePlayer(this.player!.userRid!,'leave'), () => this.close())));
       add(this.muted ? t('MX_Unmute','取消禁言') : t('MX_Mute','禁言'), () => void this.run(() => this.records!.setPlayerMuted(this.player!.userRid!,!this.muted), () => {this.muted = !this.muted; this.renderActions();}));
       actions.append(controls);
     }
@@ -372,5 +374,5 @@ export class PlayerInfoView {
     this.root.style.setProperty('--player-profile-unit', `${scale}px`);
   }
   close(): void { clearTimeout(this.refreshTimer); this.offBalance?.();this.offBalance=undefined; ++this.generation; this.dialog.show(false); this.player = undefined; this.profile = undefined; this.confirmDialog?.close('player-admin'); this.dialog.panel.querySelector('.mx-player-profile-actions')?.remove(); this.dialog.status.textContent = ''; }
-  destroy(): void { this.close(); this.dialog.destroy(); }
+  destroy(): void { this.offPartner(); this.close(); this.dialog.destroy(); }
 }

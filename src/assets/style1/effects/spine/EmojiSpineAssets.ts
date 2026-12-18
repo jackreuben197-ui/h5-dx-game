@@ -1,18 +1,19 @@
-import type { MagicEmojiDefinition } from '../../../../logic/MagicEmojiConfig.js';
 import { tableDiagnostic } from '../../../../core/TableDiagnostics.js';
 import { atlasCache } from './SpineMetrics.js';
-export type SpineClipConfig = Pick<MagicEmojiDefinition, 'spine' | 'animation'> & Partial<Pick<MagicEmojiDefinition, 'propCode' | 'type' | 'sound'>> & {assetGroup?: 'emoji' | 'prop' | 'diamond'; loopSeconds?: number; setupSeconds?: number; importScale?: number; file?: (name: string) => string};
+export interface SpineClipConfig {
+    spine: string; animation: string; propCode?: string; type?: number; sound?: string; assetGroup?: 'prop' | 'diamond';
+    loopSeconds?: number; setupSeconds?: number; importScale?: number; file?: (name: string) => string;
+}
 export interface EmojiSpineAsset { atlas: string; binary: Uint8Array; images: Map<string, HTMLImageElement>; }
 /** Original multi-page Spine atlases, loaded per category/effect; Vite hashes URLs at build. */
 export class EmojiSpineAssets {
-    private static urls = import.meta.glob<string>(['../../resources/spine/emoji/**/*', '../../resources/audio/emoji/**/*', '../../resources/spine/prop/**/*', '../../resources/audio/prop/**/*', '../../resources/spine/diamond/**/*'], {eager: true, query: '?url', import: 'default'});
+    private static urls = import.meta.glob<string>(['../../resources/spine/prop/**/*', '../../resources/audio/prop/**/*', '../../resources/spine/diamond/**/*'], {eager: true, query: '?url', import: 'default'});
     private static pending = new Map<string, Promise<EmojiSpineAsset>>();
     static url(path: string): string {
         const url = this.urls[`../../resources/${path}`];
         if (!url) throw new Error(`Missing emoji asset: ${path}`);
         return new URL(url, import.meta.url).href;
     }
-    static sound(config: MagicEmojiDefinition): string { return this.url(`audio/emoji/${config.sound.split('/').at(-1)}.mp3`); }
     static load(config: SpineClipConfig): Promise<EmojiSpineAsset> {
         let pending = this.pending.get(config.spine);
         if (!pending) {
@@ -34,7 +35,7 @@ export class EmojiSpineAssets {
         return pending;
     }
     private static async read(config: SpineClipConfig): Promise<EmojiSpineAsset> {
-        const path = config.assetGroup === 'diamond' ? `spine/diamond/${config.spine.split('/').at(-1)}` : `spine/${config.assetGroup || 'emoji'}/${config.spine.split('/').slice(-2).join('/')}`;
+        const path = config.assetGroup === 'diamond' ? `spine/diamond/${config.spine.split('/').at(-1)}` : `spine/${config.assetGroup || 'prop'}/${config.spine.split('/').slice(-2).join('/')}`;
         const read = async (suffix: string) => {
             const url = config.file ? config.file(config.spine.split('/').at(-1)! + suffix) : this.url(path + suffix);
             const response = await fetch(url, {signal: AbortSignal.timeout(15000)});

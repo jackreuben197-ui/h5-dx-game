@@ -1,7 +1,7 @@
+import { partnerMode } from '../../../../../host/PartnerMode.js';
 import { resourceURL } from '../../ResourcePath.js';
 import config from './config.json';
 import { ChatEmojiView } from '../ChatEmojiView/ChatEmojiView.js';
-import MagicEmojiConfig from '../../../../../logic/MagicEmojiConfig.js';
 import type { RoomRecords } from '../../../../../core/RoomRecords.js';
 import Chat, { type TexasChatMessage } from '../../../../../data/TexasGameRoomDataChat.js';
 import { BindingScope } from '../../../../../binding/BindingScope.js';
@@ -27,10 +27,14 @@ export class TableChatView {
   private quick=element('div','mx-chat-quick');
   private quickButton=element('button','mx-chat-quick-button');
   private bullet=element('input','');
+  private sending=false;
   private bindings=new BindingScope(this);
   private rows=new Map<TexasChatMessage,HTMLElement>();
+  private offPartner: () => void;
   private dead=false;private quickData:unknown=[];
   constructor(private records:RoomRecords,private error:(e:unknown)=>void, private art?: import('../../../../../ui/TableEffectArt.js').TableEffectArt){
+    this.offPartner=partnerMode.subscribe(()=>{this.support.hidden=partnerMode.isHidden('customer_service');});
+    this.support.hidden=partnerMode.isHidden('customer_service');
     const data=records.data;
     window.visualViewport?.addEventListener('resize',this.fitKeyboard);
     window.visualViewport?.addEventListener('scroll',this.fitKeyboard);
@@ -38,7 +42,7 @@ export class TableChatView {
     const assets = {send:resourceURL(config.paths.send),quick:resourceURL(config.paths.quick),panel:resourceURL(config.paths.panel)};
     this.dialog=new RecordDialogView(()=>`${data.record?.name??''}\n#${records.target.roomID}`,()=>this.close(),'left',config.layout.dockTop);
     this.dialog.root.classList.add('mx-chat-dialog');
-    this.emoji=new ChatEmojiView(this.dialog.body);this.dialog.panel.append(this.emoji.root);
+    this.emoji=new ChatEmojiView(this.dialog.body, data.emoji);this.dialog.panel.append(this.emoji.root);
     for(const [key,url] of Object.entries(assets))this.dialog.root.style.setProperty(`--chat-${key}`,`url("${url}")`);
     SpriteAtlas.paint(this.button,config.paths.chat);this.button.append(element('span','',()=>i18nMgr.Get('MX_Chat')));
     this.button.hidden=!!data.mtt;this.button.onclick=()=>this.open();
@@ -50,14 +54,14 @@ export class TableChatView {
     this.support.append(supportBackground,element('span','mx-support-label',()=>i18nMgr.Get('MX_Support')),supportIcon);
     this.support.onclick=()=>void records.supportChat?.().catch(error);
     this.input.maxLength=80;
-    i18nLabel.bind(this.input,()=>i18nMgr.Get('UIWallet_Text10'),'placeholder');
+    i18nLabel.bind(this.input,()=>i18nMgr.Get(data.chat.sendBlockedKey??'UIWallet_Text10'),'placeholder');
     i18nLabel.bind(this.input,()=>i18nMgr.Get('MX_Chat'),'aria-label');
     this.send.setAttribute('aria-label',i18nMgr.Get('MX_ChatSend'));
     this.send.onclick=()=>void this.submit();this.input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();void this.submit();}};
     this.quickButton.type='button';
     this.quickButton.setAttribute('aria-label',i18nMgr.Get('MX_ChatQuick'));
     this.setQuickOpen(false);
-    this.quickButton.onclick=()=>this.setQuickOpen(this.quick.hidden);
+    this.quickButton.onclick=()=>{this.syncPermissions();if(!this.quickButton.disabled)this.setQuickOpen(this.quick.hidden);};
     const modes=element('div','mx-chat-modes');
     for(const [value,key] of [[false,'MX_Chat'],[true,'MX_ChatAndDanmu']] as const){const label=element('label',''),radio=element('input','');radio.type='radio';radio.name=`chat-mode-${records.target.roomID}`;radio.checked=!value;radio.onchange=()=>{this.bullet.checked=value;};label.append(radio,element('span','',()=>i18nMgr.Get(key)));modes.append(label);}
     const inputField=element('div','mx-chat-input-field');inputField.append(this.input);
@@ -65,19 +69,27 @@ export class TableChatView {
     this.dialog.body.append(this.welcome,this.list);this.dialog.footer.append(this.quick,modes,composer);
     this.dialog.body.onscroll=()=>{if(this.dialog.body.scrollTop<20&&data.chat.hasMoreHistory)void records.chatHistory?.(true).catch(error);};
     this.bindings.bind({chat:data.chat});
+    this.syncPermissions();
   }
   open():void{
     if(this.records.data.mtt)return;
-    this.bullet.checked=false;this.dialog.footer.querySelectorAll<HTMLInputElement>('.mx-chat-modes input').forEach((radio,index)=>radio.checked=index===0);
-    this.records.data.chat.setChatDialogOpen(true);this.input.value='';this.dialog.show(true);this.fitKeyboard();this.render();
+    this.syncPermissions();this.records.data.chat.setChatDialogOpen(true);this.input.value='';this.dialog.show(true);this.fitKeyboard();this.render();
     this.scrollBottom();void this.records.chatHistory?.(false,this.records.data.chat.needsLatestHistorySync).catch(this.error);
     void this.records.chatQuickMessages?.().then(raw=>{if(!this.dead){this.quickData=raw;this.renderQuick();}}).catch(this.error);
   }
   close():void{this.records.data.chat.setChatDialogOpen(false);this.dialog.show(false);this.setQuickOpen(false);this.emoji.clear();}
   private async submit(text=this.input.value,clearInput=true):Promise<void>{
-    if(this.dead||this.send.disabled||!text.trim())return;this.send.disabled=true;
+    this.syncPermissions();
+    if(this.dead||this.send.disabled||!text.trim())return;this.sending=true;this.syncPermissions();
     try{await this.records.sendChat?.(text,this.bullet.checked);if(!this.dead&&clearInput&&this.input.value===text)this.input.value='';}
-    catch(e){this.error(e);}finally{if(!this.dead)this.send.disabled=false;}
+    catch(e){this.error(e);}finally{this.sending=false;if(!this.dead)this.syncPermissions();}
+  }
+  syncPermissions():void{
+    const key=this.records.data.chat.sendBlockedKey,blocked=key!==null;
+    if(blocked&&!this.input.disabled)this.input.blur();
+    this.input.disabled=blocked;this.send.disabled=blocked||this.sending;this.quickButton.disabled=blocked||this.sending;
+    this.input.placeholder=i18nMgr.Get(key??'UIWallet_Text10');
+    if(blocked)this.setQuickOpen(false);
   }
   @bindEvent(Chat.NEW_MESSAGE_ALERT_CHANGED,'chat')
   private alert():void{this.button.classList.toggle('mx-chat-unread',this.records.data.chat.hasNewMessageAlert);}
@@ -99,9 +111,9 @@ export class TableChatView {
     const row=element('article','mx-chat-message'),avatar=element('img','mx-chat-avatar');avatar.alt='';avatar.src=m.headUrl;avatar.onerror=()=>{avatar.hidden=true;};
     const content=element('div','mx-chat-content'),meta=element('div','mx-chat-meta');meta.append(element('span','',m.name),element('time','',m.time));
     const bubble=element('div','mx-chat-bubble',m.emojiType===undefined?m.content:i18nMgr.Get('UITexas_mainmenu_emoji'));
-    const picker=m.emojiType!==undefined && this.art?.emoji(m.emojiType);
+    const picker=!m.emojiPropCode && m.emojiType!==undefined && this.art?.emoji(m.emojiType);
     if(picker){const image=element('img','mx-picker-thumb');image.src=picker.thumbnail;image.alt=bubble.textContent??'';bubble.className='mx-chat-emoji-slot';bubble.replaceChildren(image);}
-    else if(m.emojiType!==undefined&&MagicEmojiConfig.getByType(m.emojiType)){bubble.className='mx-chat-emoji-slot';bubble.textContent='';bubble.dataset.chatEmoji=String(m.emojiType);}
+    else if(m.emojiType!==undefined){bubble.className='mx-chat-emoji-slot';bubble.textContent='';bubble.dataset.chatEmoji=String(m.emojiType);if(m.emojiPropCode)bubble.dataset.chatEmojiCode=m.emojiPropCode;}
     content.append(meta,bubble);row.append(avatar,content);return row;
   }
   private scrollBottom():void{this.dialog.body.scrollTop=this.dialog.body.scrollHeight;}
@@ -138,5 +150,5 @@ export class TableChatView {
     this.dialog.panel.style.maxHeight=`${Math.max(0,viewport.offsetTop+viewport.height-top)}px`;
   };
   resize(width:number,height:number):void{this.dialog.onFrameResize(width,height);const unit=Math.min(width/config.layout.screenWidth,width>height?config.layout.desktopWidth/config.layout.panelWidth:Infinity);this.dialog.root.style.setProperty('--record-unit',`${unit}px`);this.dialog.root.style.setProperty('--chat-width',`${config.layout.panelWidth*unit}px`);this.fitKeyboard();}
-  destroy():void{window.visualViewport?.removeEventListener('resize',this.fitKeyboard);window.visualViewport?.removeEventListener('scroll',this.fitKeyboard);window.removeEventListener('h5:viewport-stable',this.fitKeyboard);this.dead=true;this.close();this.bindings.destroy();this.dialog.destroy();this.danmu.destroy();this.emoji.destroy();this.button.remove();this.support.remove();}
+  destroy():void{this.offPartner();window.visualViewport?.removeEventListener('resize',this.fitKeyboard);window.visualViewport?.removeEventListener('scroll',this.fitKeyboard);window.removeEventListener('h5:viewport-stable',this.fitKeyboard);this.dead=true;this.close();this.bindings.destroy();this.dialog.destroy();this.danmu.destroy();this.emoji.destroy();this.button.remove();this.support.remove();}
 }

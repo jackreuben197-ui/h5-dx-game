@@ -13,7 +13,8 @@ export function handleBroadcastExtra(extra: Uint8Array | string, context: Messag
     const inner = parseBroadcastInner(extra); if (!inner) return;
     const userID = Number(inner.user_id || 0), type = Number(inner.type || 0);
     if (!userID || userID === context.session.userRID || userID === context.session.userID) return;
-    if (isPickerEmojiType(type) || type >= getMagicEmojiTypeBase()) context.data.emoji.emojiEvent({type, userID});
+    const propCode = typeof inner.propCode === 'string' ? inner.propCode : undefined;
+    if (isPickerEmojiType(type) || type >= getMagicEmojiTypeBase() || (inner.msgType === 1 && propCode)) context.data.emoji.emojiEvent({type, userID, ...(propCode ? {propCode} : {})});
     else if (type >= getThrowPropTypeBase() && type <= PropsID.PROPSBASEBALL) {
         const targetUserID = Number(inner.target_user_id || 0);
         if (targetUserID) context.data.emoji.throwPropEvent({type, userID, targetUserID});

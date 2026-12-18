@@ -1,3 +1,5 @@
+import { i18nMgr } from '../i18n/i18nMgr.js';
+import { partnerMode } from '../host/PartnerMode.js';
 import { RoomPanelCache } from './RoomPanelCache.js';
 import { DiamondPurchaseService } from './DiamondPurchaseService.js';
 import { TableChatService } from './TableChatService.js';
@@ -94,6 +96,7 @@ export class RoomRecordsService implements RoomRecords {
         this.transport.send('showPanel',{panelType:'safetyGuard',props:{tribeId,roomId:this.target.roomID,selfRandomId:this.userRID,canReport}});
     }
     async supportChat():Promise<void>{
+        if(partnerMode.intercept('customer_service'))return;
         let clubId=this.data.record?.clubId??0;
         if(this.data.record?.goldType===1){
             try{const wallet=await this.supportClub();if(wallet.club_id)clubId=wallet.club_id;}catch{this.signal.throwIfAborted();}
@@ -294,12 +297,12 @@ export class RoomRecordsService implements RoomRecords {
     }
     private requireManager(userRID: number, action?: 'stand' | 'leave'): void {
         this.requireOther(userRID);
-        const admin = this.data.record?.roomAdmin;
-        if (!admin?.isAdmin || (action === 'stand' && admin.userStandUp !== 1) || (action === 'leave' && admin.userLeave !== 1)) throw new Error('没有房主操作权限');
+        const allowed = action ? this.data.canManageRoom(action === 'stand' ? 'userStandUp' : 'userLeave') : !!this.data.record?.roomAdmin?.isAdmin;
+        if (!allowed) throw new Error('没有房主操作权限');
     }
     private requireGift(userRID: number): void {
         this.requireOther(userRID);
-        if (this.config.global.isChannelDiamondFreeMode || !this.data.snapshot?.playersList.some(p => p.userRid === this.userRID && p.seatId > 0)) throw new Error('当前不能赠送钻石');
+        if (partnerMode.isHidden('diamond') || this.config.global.isChannelDiamondFreeMode || !this.data.snapshot?.playersList.some(p => p.userRid === this.userRID && p.seatId > 0)) throw new Error('当前不能赠送钻石');
     }
     async savePlayerRemark(userRID: number, remark: string): Promise<void> {
         this.requireOther(userRID);
@@ -325,7 +328,12 @@ export class RoomRecordsService implements RoomRecords {
         this.requireManager(userRID, action);
         await this.post(action === 'stand' ? '/api/roomcenter/room/user_stand_up' : '/api/roomcenter/room/user_leave', {room_id: this.target.roomID, user_random_id: userRID});
     }
+    async disbandRoom(): Promise<void> {
+        if (this.target.matchID > 0 || !this.data.canManageRoom('disbandRoom')) throw new Error('没有房主操作权限');
+        await this.post('/api/roomcenter/room/disband', {room_id: this.target.roomID});
+    }
     async diamondBalance(): Promise<number> {
+        if(partnerMode.isHidden('diamond'))return 0;
         const revision=this.session?.diamondRevision;
         const value = await this.post<{diamonds_wallet?: {diamonds?: number}}>('/api/user/user_diamonds_wallet', {});
         const balance=Number(value?.diamonds_wallet?.diamonds || 0);
@@ -333,6 +341,7 @@ export class RoomRecordsService implements RoomRecords {
         return balance;
     }
     async giftDiamonds(userRID: number, amount: number): Promise<void> {
+        if(partnerMode.isHidden('diamond'))throw new Error(i18nMgr.Get('UIClub_Fail'));
         this.requireGift(userRID);
         if (![10, 50, 100, 200, 500, 1000].includes(amount)) throw new Error('无效钻石数量');
         await this.post('/api/user/diamond/send', {target_user_id: userRID, send_type: 2, amount, room_id: this.target.roomID});

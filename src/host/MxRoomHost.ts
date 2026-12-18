@@ -4,6 +4,7 @@ import { AntiCheatRoomVideo } from '../net/messages/other/AntiCheatRoomVideo.js'
 import { TableMedia } from '../media/TableMedia.js';
 import { UserUsdtOrderNotify } from '../net/messages/other/UserUsdtOrderNotify.js';
 import { RoomPanelCache } from '../logic/RoomPanelCache.js';
+import { TableDiagnostics } from '../logic/TableDiagnostics.js';
 import type { BuyInWallet } from '../core/Seating.js';
 import { MttRoomLifecycle } from '../logic/MttRoomLifecycle.js';
 import { EnterRoomRequest } from '../net/requests/EnterRoomRequest.js';
@@ -45,6 +46,7 @@ import { AddTimeRequest } from '../net/requests/AddTimeRequest.js';
 import { AgreePostRequest } from '../net/requests/AgreePostRequest.js';
 import { ShowdownRequest } from '../net/requests/ShowdownRequest.js';
 import { SettlementWatchRequest } from '../net/requests/SettlementWatchRequest.js';
+import { mergeViewedPublicCards } from '../logic/MergeViewedPublicCards.js';
 import { i18nMgr } from '../i18n/i18nMgr.js';
 import { canWatchPlayerCards, canWatchPublicCards } from '../logic/ViewPlayerCardsConfig.js';
 import { DiamondConfigType, resolvePrivateUcDiamondConfigType } from '../logic/DiamondConfigType.js';
@@ -55,6 +57,7 @@ import { EnterRoomMapper } from '../logic/EnterRoomMapper.js';
 import { BettingMapper } from '../logic/BettingMapper.js';
 import type { HostTransport } from './HostTransport.js';
 interface RoomContext {
+  diagnostics?: TableDiagnostics;
   target: RoomTarget;
   signal: AbortSignal;
   receive: (event: TableUpdate) => void;
@@ -78,6 +81,7 @@ interface RoomContext {
 }
 /** HTTP / WS orchestration. Handlers update room data; projection drives observable UI models. */
 export class MxRoomHost implements RoomHost {
+  getDiagnostics(): TableDiagnostics | undefined { return this.current?.diagnostics; }
   readonly globalConfig = new GlobalConfigStore();
   readonly privateUc = new PrivateUcChargeStore();
   readonly diamonds: DiamondModel;
@@ -189,11 +193,13 @@ export class MxRoomHost implements RoomHost {
       return new Error(error
         ? CPErrorCode.ServerErrorDescription(error.status) || error.message || `服务端拒绝房间请求（${error.status}）`
         : '服务端拒绝房间请求（99）');
-    });
+    }, (code, queueMs) => this.current?.diagnostics?.packet(code, queueMs));
     this.off.push(this.client.subscribe((packet) => this.receive(packet)));
     this.off.push(this.client.onError((error) => this.recover(error)));
     this.off.push(
       transport.subscribe((message) => {
+        if (['wsClosed','wsReconnecting','wsReconnected','wsReconnectFailed'].includes(message.action))
+          this.current?.diagnostics?.connection(message.action);
         const configPayload=message.payload as {raw?:Record<string,unknown>;items?:Parameters<PrivateUcChargeStore['setFromH5Sync']>[0]['items']}|undefined;
         if(message.action==='syncGlobalConfig' && configPayload?.raw)this.globalConfig.setConfig(configPayload.raw);
         if(message.action==='syncDiamondConfig' && configPayload?.raw){
@@ -201,10 +207,14 @@ export class MxRoomHost implements RoomHost {
         }
         if(message.action==='syncPrivateUcChargeConfig')this.privateUc.setFromH5Sync({items:configPayload?.items});
         const previousToken = this.session.token;
+        const previousUser = this.session.userID;
         this.session.update(message.action, message.payload);
+        if (message.action==='syncUser' && previousUser!==this.session.userID)
+          this.current?.diagnostics?.destroy();
         if (message.action === 'syncUserClub' && this.current?.entered && this.roomData.snapshot && this.pb)
           this.current.receive({ type: 'snapshot', snapshot: this.project(this.roomData, this.current.target) });
         if (previousToken && previousToken !== this.session.token) {
+          this.current?.diagnostics?.destroy();
           this.current = undefined;
           this.roomData.clear();
           this.diamonds.clearConfig();this.privateUc.setFromH5Sync({items:[]});this.globalConfig.setConfig({});
@@ -285,6 +295,7 @@ export class MxRoomHost implements RoomHost {
     receive: (update: TableUpdate) => void,
   ): Promise<TableSnapshot> {
     if (!this.session.token) throw new Error('未收到 H5 登录上下文，请从 H5 房间入口进入');
+    this.current?.diagnostics?.destroy();
     this.mttLifecycle?.destroy(); this.mttLifecycle=undefined;
     const context: RoomContext = (this.current = {
       target,
@@ -299,6 +310,7 @@ export class MxRoomHost implements RoomHost {
     signal.addEventListener(
       'abort',
       () => {
+        context.diagnostics?.destroy();
         if (this.current === context) {
           this.current = undefined;
           this.roomData.clear();
@@ -317,6 +329,8 @@ export class MxRoomHost implements RoomHost {
     const snapshot = this.project(data,target);
     this.roomData.media?.destroy();
     this.roomData = data;
+    context.diagnostics = TableDiagnostics.forHttp({roomID:target.roomID,matchID:target.matchID,
+      roomType:target.roomType,gameType:data.record?.gameType??0}, this.http, signal);
     if([2,3].includes(data.record?.antiCheatType??0))
       data.media = new TableMedia(data,this.session.userRID,this.http,this.globalConfig,signal,message=>this.transport.send('showToast',{message}),target.matchID,async()=>{
         if(this.current===context&&this.roomData===data&&!signal.aborted)await this.requestStandup(context,signal);
@@ -413,6 +427,7 @@ export class MxRoomHost implements RoomHost {
   private apply(packet: Packet, context: RoomContext): void {
     if (this.current !== context || context.signal.aborted || !this.router?.accepts(packet.code))
       return;
+    const diagnostics = context.diagnostics, started = diagnostics ? performance.now() : 0;
     // Transaction: a malformed delta never leaves half-mutated seats behind.
     const code = this.pb!.Code;
     const phase = packet.code === code.MSG_S_START_INFO ? 'dx.deal'
@@ -461,6 +476,8 @@ export class MxRoomHost implements RoomHost {
       if (phase) tableDiagnostic(phase, 3);
       this.roomData.snapshot = original;
       this.recover(error);
+    } finally {
+      diagnostics?.measure('apply', performance.now() - started);
     }
   }
   private disableActions(context: RoomContext): void {
@@ -864,7 +881,7 @@ export class MxRoomHost implements RoomHost {
         const result=await request.reveal(target,round,signal);
         if(this.watchCurrent(context,handNum)){
           const hand=this.roomData.snapshot!.handInfo!;
-          hand.publicCardsList=[...hand.publicCardsList,...result.publicCardsList];
+          hand.publicCardsList=mergeViewedPublicCards(hand.publicCardsList,result.publicCardsList);
           if(result.publicCards2List.length)hand.secondPublicCardsList=[...hand.publicCardsList.slice(0,5-result.publicCards2List.length),...result.publicCards2List];
           watch.revealRound=Number(result.round)||0;
           watch.reveal=hand.publicCardsList.length<5;
@@ -902,6 +919,7 @@ export class MxRoomHost implements RoomHost {
     c.standupTask=task;return task;
   }
   destroy(): void {
+    this.current?.diagnostics?.destroy();
     this.guestSitdown.cancel();
     this.mttLifecycle?.destroy();
     this.off.forEach((off) => off());

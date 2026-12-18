@@ -259,3 +259,32 @@ test('peek/reveal merge only changes the targeted replay and emits new reference
  assert.equal(data.replay.current.pub_cards,'5,6,7,8,0');assert.equal(events,3);
  data.clear();assert.equal(data.replay.getCached(24),undefined);assert.equal(data.replay.current,null);
 });
+
+
+test('each room admin action requires its own flag, including while observing',async t=>{
+ const c=await setup(t),{records:r}=c,data=c.host.roomData;
+ data.snapshot.myInfo.seatId=0;
+ data.snapshot.playersList=data.snapshot.playersList.filter(p=>p.userRid!==104);
+ const admin=data.record.roomAdmin={isAdmin:true,disbandRoom:0,userStandUp:0,userLeave:0,viewVideo:0};
+ const actions={
+  disbandRoom:()=>r.disbandRoom(),
+  userStandUp:()=>r.managePlayer(105,'stand'),
+  userLeave:()=>r.managePlayer(105,'leave'),
+ };
+ const paths={disbandRoom:'/room/disband',userStandUp:'/room/user_stand_up',userLeave:'/room/user_leave'};
+ for(const enabled of ['viewVideo',...Object.keys(actions)]){
+  for(const key of ['viewVideo',...Object.keys(actions)])admin[key]=key===enabled?1:0;
+  for(const [key,run] of Object.entries(actions)){
+   const before=c.httpCalls.length;
+   if(key!==enabled){await assert.rejects(run(),/权限/);assert.equal(c.httpCalls.length,before);}
+   else {await run();assert.ok(c.httpCalls.at(-1).url.endsWith(paths[key]));assert.deepEqual(c.httpCalls.at(-1).body,key==='disbandRoom'?{room_id:1001}:{room_id:1001,user_random_id:105});}
+  }
+  const mapped=new EnterRoomMapper(pb).map(data,{roomID:1001,matchID:0,roomType:0},0);
+  assert.equal(mapped.menu.canDisband,enabled==='disbandRoom');
+ }
+ Object.assign(admin,{isAdmin:false,disbandRoom:1,userStandUp:1,userLeave:1,viewVideo:1});
+ for(const run of Object.values(actions))await assert.rejects(run(),/权限/);
+ for(const key of ['disbandRoom','userStandUp','userLeave','viewVideo'])assert.equal(data.canManageRoom(key),false);
+ admin.isAdmin=true;admin.disbandRoom=0;await assert.rejects(r.disbandRoom(),/权限/);
+ admin.disbandRoom=1;r.target.matchID=99;await assert.rejects(r.disbandRoom(),/权限/);
+});

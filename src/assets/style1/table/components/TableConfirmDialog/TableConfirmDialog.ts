@@ -6,6 +6,7 @@ import { i18nLabel } from '../../../../../i18n/i18nLabel.js';
 import { SpriteAtlas } from '../../SpriteAtlas.js';
 import { element } from '../../dom.js';
 import { dialogFrame } from '../DialogSurface/DialogSurface.js';
+import './layout.css';
 const confirmTextBg = resourceURL(config.paths.confirmTextBg);
 const confirmCancel = resourceURL(config.paths.confirmCancel);
 
@@ -13,6 +14,7 @@ export interface TableConfirmOptions {
   owner: string;
   singleButton?: boolean;
   longContent?: boolean;
+  compact?: boolean;
   highlightNumbers?: boolean;
   title?: () => string;
   message: () => string;
@@ -62,6 +64,7 @@ export class TableConfirmDialog {
     this.current = options;
     this.cancel.hidden=!!options.singleButton;
     this.root.classList.toggle('mx-confirm-long',!!options.longContent);
+    this.root.classList.toggle('mx-confirm-compact',!!options.compact);
     this.root.classList.toggle('mx-confirm-single',!!options.singleButton);
     this.title.hidden = !options.title;
     if (options.title) i18nLabel.bind(this.title, options.title);

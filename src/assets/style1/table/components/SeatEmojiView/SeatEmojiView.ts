@@ -6,7 +6,9 @@ import type { EmojiSpineRenderer } from '../../../effects/spine/EmojiSpineRender
 import type { DiamondGiftEffect } from '../../../effects/DiamondGiftEffect.js';
 import { ThrowPropSpinePlayer } from '../../../effects/spine/ThrowPropSpinePlayer.js';
 import { TexasGameRoomDataEmoji, type EmojiBroadcastData, type ThrowPropBroadcastData, type DiamondGiftBroadcastData } from '../../../../../data/TexasGameRoomDataEmoji.js';
-import MagicEmojiConfig from '../../../../../logic/MagicEmojiConfig.js';
+import { findEmojiProp, resolveEmojiResources } from '../../../../../logic/EmojiResources.js';
+import { i18nMgr } from '../../../../../i18n/i18nMgr.js';
+import { RemoteEmojiPlayer } from '../../../effects/RemoteEmojiPlayer.js';
 import { BindingScope } from '../../../../../binding/BindingScope.js';
 import { bindEvent } from '../../../../../binding/bindEvent.js';
 import type { TableSound } from '../../../audio/TableSound.js';
@@ -18,13 +20,16 @@ export class SeatEmojiView {
     private renderer?: EmojiSpineRenderer;
     private pending?: Promise<EmojiSpineRenderer>;
     private dead = false;
-    private active = new Map<number, object>();
-    private sounds = new Map<number, () => void>();
+    private emojiPlayer: RemoteEmojiPlayer;
     private propPlayer?: ThrowPropSpinePlayer;
     private diamond?: DiamondGiftEffect;
     private diamondPending?: Promise<DiamondGiftEffect>;
+    private active = new Map<number, object>();
+    private sounds = new Map<number, () => void>();
     constructor(private service: RoomEmojis, private avatar: (userRID:number)=>HTMLElement|null, private sound: TableSound, private art?: TableEffectArt) {
+        this.emojiPlayer = new RemoteEmojiPlayer(this.root, sound, viewConfig.layout);
         this.bindings.bind({emoji: service.data});
+        i18nMgr.register(this);
         if(!service.config.isChannelDiamondFreeMode)
             void import('../../../effects/DiamondGiftEffect.js').then(({DiamondGiftEffect})=>DiamondGiftEffect.preload()).catch(()=>undefined);
     }
@@ -64,31 +69,49 @@ export class SeatEmojiView {
         } catch (error) {if (!this.dead) console.warn('[MX prop] load failed',error);}
     }
     private async play(data: EmojiBroadcastData): Promise<void> {
-        const picker = this.art?.emoji(data.type);
-        const legacy = picker ? null : MagicEmojiConfig.getByType(data.type);
-        const config = picker?.clip ?? legacy; if (!config) return;
+        const picker = data.propCode ? undefined : this.art?.emoji(data.type);
+        if (!picker) {
+            this.renderer?.stop(String(data.userID));
+            this.active.delete(data.userID);
+            this.sounds.get(data.userID)?.(); this.sounds.delete(data.userID);
+            this.playRemote(data);
+            return;
+        }
+        this.emojiPlayer.stop(data.userID);
         const token = {}; this.active.set(data.userID, token);
         this.sounds.get(data.userID)?.(); this.sounds.delete(data.userID);
         try {
             const renderer = await this.getRenderer();
             if (this.dead || this.active.get(data.userID) !== token) return;
-            const played = await renderer.play(String(data.userID), config, () => {
+            const played = await renderer.play(String(data.userID), picker.clip, () => {
                 const seat = this.service.seatForUser(data.userID);
                 if (!seat || this.active.get(data.userID) !== token) return null;
                 const avatar = this.avatar(data.userID);
                 if (!avatar) return null;
                 const r = avatar.getBoundingClientRect();
                 return {x: r.left + r.width / 2, y: r.top + r.height / 4, scale: r.width / viewConfig.layout.avatarSize, maxSize: r.width * 220 / viewConfig.layout.avatarSize};
-            }, !!picker, !!picker, () => {
+            }, true, true, () => {
                 if (this.active.get(data.userID) !== token) return;
                 this.active.delete(data.userID); this.sounds.get(data.userID)?.(); this.sounds.delete(data.userID);
             });
             if (played && this.active.get(data.userID) === token) {
-                const {EmojiSpineAssets} = await import('../../../effects/spine/EmojiSpineAssets.js');
-                const url = picker?.sound ?? (legacy && EmojiSpineAssets.sound(legacy));
+                const url = picker.sound;
                 if (url && !this.dead && this.active.get(data.userID) === token) this.sounds.set(data.userID, this.sound.playExternalEffect(url));
             }
         } catch (error) { if (!this.dead) console.warn('[MX emoji] animation load failed', error); }
     }
-    destroy(): void { this.dead = true; this.bindings.destroy(); this.active.clear(); this.sounds.forEach(stop => stop()); this.sounds.clear(); this.propPlayer?.destroy(); this.diamond?.destroy(); this.renderer?.destroy(); this.root.remove(); }
+    refreshLanguage(): void { if (!this.dead) this.emojiPlayer.refreshResources(); }
+    private playRemote(data: EmojiBroadcastData): void {
+        const resolve = () => {
+            const prop = findEmojiProp(this.service.data.propList, data);
+            return resolveEmojiResources(prop?.langConfig, i18nMgr.getResourceLocale());
+        };
+        const resources = resolve();
+        if (!resources) return;
+        this.emojiPlayer.play(data.userID, resources, () => {
+            if (!this.service.seatForUser(data.userID)) return null;
+            return this.avatar(data.userID)?.getBoundingClientRect() ?? null;
+        }, resolve);
+    }
+    destroy(): void { this.dead = true; this.bindings.destroy(); this.active.clear(); this.sounds.forEach(stop => stop()); this.sounds.clear(); this.emojiPlayer.destroy(); this.propPlayer?.destroy(); this.diamond?.destroy(); this.renderer?.destroy(); this.root.remove(); }
 }

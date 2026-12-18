@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import {pb,FakeTransport,outbound,record,snapshot} from './helpers/protocol-fixture.mjs';
 import {MxRoomHost} from '../.test-build/host/MxRoomHost.js';
 import {EmojiPropRules} from '../.test-build/logic/EmojiPropRules.js';
-import MagicEmojiConfig from '../.test-build/logic/MagicEmojiConfig.js';
+import {resolveEmojiResources} from '../.test-build/logic/EmojiResources.js';
+import {i18nMgr} from '../.test-build/i18n/i18nMgr.js';
 import {TexasGameRoomDataEmoji} from '../.test-build/data/TexasGameRoomDataEmoji.js';
 const tick=()=>new Promise(r=>setImmediate(r));
-const prop=(overrides={})=>({prop_id:1,prop_type:1,price_id:1,prop_code:'smoke',raw_price:9,pay_price:3,start_time:0,end_time:9999999999,subscription_name:'',prop_amount:0,game_prop_id:0,prop_type_category:1,prop_type_category_name:'分类',prop_type_category_icon:'https://test.invalid/icon.png',...overrides});
+const prop=(overrides={})=>({prop_id:1,prop_type:1,price_id:1,prop_code:'smoke',raw_price:9,pay_price:3,start_time:0,end_time:9999999999,subscription_name:'',prop_amount:0,game_prop_id:0,prop_type_category:1,prop_type_category_name:'分类',prop_type_category_icon:'https://test.invalid/icon.png',lang_config:{default_lang:'zh_CN',resources:[{lang:'zh_CN',animation_url:'https://test.invalid/default.webp',sound_url:'https://test.invalid/default.mp3'}]},...overrides});
 async function setup(t, props=[prop()], useProp=()=>Response.json({code:0,data:{}})) {
  const transport=new FakeTransport(),session=new AbortController(),sent=[],http=[];
  const host=new MxRoomHost(transport,{runtime:pb,timeoutMs:500,http:{baseUrl:'https://test.invalid/api',fetch:async(url,options)=>{
@@ -30,7 +31,7 @@ async function setup(t, props=[prop()], useProp=()=>Response.json({code:0,data:{
 function extra(userID,type=710) {return new TextEncoder().encode(JSON.stringify({code:1000,data:JSON.stringify({user_id:userID,type,name:'中文昵称',msgType:1})}));}
 function reply(c,status=0){const msg=new pb.ServerMessageBroadcastMsg();msg.setStatus(status);c.transport.frame(pb.Code.MSG_D_BROADCAST_MSG,1001,0,msg)}
 function echo(c,userID,room=1001){const msg=new pb.ServerMessageGetMsg();msg.setExtra(extra(userID));c.transport.frame(pb.Code.MSG_S_GET_MSG,room,0,msg)}
-test('CC prop mapping preserves discount windows, subscriptions, inventory and category limits',()=>{
+test('CC prop mapping preserves discount windows, subscriptions, inventory and all CMS categories',()=>{
  assert.equal(EmojiPropRules.map([prop()],100)[0].payPrice,3);
  assert.equal(EmojiPropRules.map([prop({end_time:99})],100)[0].payPrice,9);
  assert.equal(EmojiPropRules.isPropFree(EmojiPropRules.map([prop({subscription_name:'VIP'})])[0]),true);
@@ -38,8 +39,18 @@ test('CC prop mapping preserves discount windows, subscriptions, inventory and c
  assert.equal(EmojiPropRules.isPropFree(EmojiPropRules.map([prop({raw_price:0,pay_price:0})])[0]),false,'CC free eligibility is subscription/inventory, not price');
  const list=Array.from({length:7},(_,i)=>Array.from({length:12},(_,j)=>prop({prop_id:i*12+j,prop_type_category:7-i}))).flat();
  const categories=EmojiPropRules.categories(EmojiPropRules.map([...list,prop({prop_code:'unknown'}),prop({prop_type:4})]));
- assert.deepEqual(categories.map(c=>c.id),[1,2,3,4,5]);assert.ok(categories.every(c=>c.items.length===10));
- assert.equal(MagicEmojiConfig.DEFINITIONS.length,17);
+ assert.deepEqual(categories.map(c=>c.id),[1,2,3,4,5,6,7]);assert.equal(categories.reduce((n,c)=>n+c.items.length,0),85);
+ assert.ok(categories[0].items.some(item=>item.data.propCode==='unknown'),'CMS additions do not require a local whitelist');
+});
+test('DX built-in emoji still sends without a CMS prop or extra charge',async t=>{
+ const c=await setup(t,[]);
+ const pending=c.service.sendPicker(515);await tick();
+ const packet=c.sent.find(p=>p.code===pb.Code.MSG_D_BROADCAST_MSG);
+ const body=pb.ClientMessageBroadcastMsg.deserializeBinary(packet.body);
+ const data=JSON.parse(JSON.parse(new TextDecoder().decode(body.getExtra_asU8())).data);
+ assert.equal(body.getConsume(),pb.Def.ConsumeType.CT_NONE);
+ assert.equal(data.type,515);assert.equal('propCode' in data,false);
+ reply(c);await pending;
 });
 test('Emoji uses H5 binary bridge, waits for 1019, ignores self echo and scopes 1121 by room',async t=>{
  const c=await setup(t),plays=[];c.service.data.on(TexasGameRoomDataEmoji.EMOJI,e=>plays.push(e));
@@ -50,7 +61,7 @@ test('Emoji uses H5 binary bridge, waits for 1019, ignores self echo and scopes 
  const envelope=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(body.extra),s=>s.charCodeAt(0))));
  const inner=JSON.parse(envelope.data);assert.equal(inner.name,'中文昵称');assert.equal(inner.user_id,104);assert.equal(inner.type,710);assert.equal(inner.target_user_id,0);assert.equal(inner.sex,2);
  echo(c,104);echo(c,904);await tick();assert.equal(plays.length,0);
- reply(c);await pending;assert.deepEqual(plays,[{type:710,userID:104}]);
+ reply(c);await pending;assert.deepEqual(plays,[{type:710,propCode:'smoke',userID:104}]);
  reply(c);echo(c,104);echo(c,105,999);await tick();assert.equal(plays.length,1);
  echo(c,105);await tick();assert.deepEqual(plays[1],{type:710,userID:105});assert.equal(c.updates.length,0,'emoji does not republish a whole table snapshot');
  const propCalls=c.http.filter(item=>item.body.api_list?.includes(62));
@@ -172,4 +183,42 @@ test('late inventory consumption cannot update props after leaving the room',asy
  finish(Response.json({code:0,data:{}}));await tick();
  assert.deepEqual(c.service.data.propList,[]);assert.equal(changes,afterLeave);
  assert.equal(c.http.filter(call=>call.body.api_list?.includes(62)).length,1);
+});
+
+test('CMS-only emoji rejects missing resources, supports new prop codes and keeps protocol self-echo deduplication',async t=>{
+ const c=await setup(t,[prop({prop_id:40,prop_code:'custom-party'}),prop({prop_id:41,lang_config:null})]),plays=[];
+ c.service.data.on(TexasGameRoomDataEmoji.EMOJI,e=>plays.push(e));
+ assert.deepEqual(EmojiPropRules.categories(c.service.data.propList).flatMap(c=>c.items.map(i=>i.data.propCode)),['custom-party']);
+ await assert.rejects(c.service.send(c.service.data.propList[1]),/暂不可用/);
+ const pending=c.service.send(c.service.data.propList[0]);await tick();
+ const request=pb.ClientMessageBroadcastMsg.deserializeBinary(c.sent.find(p=>p.code===pb.Code.MSG_D_BROADCAST_MSG).body).toObject();
+ const inner=JSON.parse(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(request.extra),c=>c.charCodeAt(0)))).data);
+ assert.equal(inner.propCode,'custom-party');assert.equal(inner.type,0);assert.equal(inner.msgType,1);
+ assert.equal(inner.lang,undefined);assert.equal(inner.language,undefined);
+ reply(c);await pending;assert.deepEqual(plays,[{type:0,propCode:'custom-party',userID:104}]);
+ const remote=new pb.ServerMessageGetMsg();
+ const broadcast=userID=>new TextEncoder().encode(JSON.stringify({code:1000,data:JSON.stringify({...inner,user_id:userID})}));
+ remote.setExtra(broadcast(104));c.transport.frame(pb.Code.MSG_S_GET_MSG,1001,0,remote);await tick();assert.equal(plays.length,1);
+ remote.setExtra(broadcast(105));c.transport.frame(pb.Code.MSG_S_GET_MSG,1001,0,remote);await tick();
+ assert.deepEqual(plays[1],{type:0,propCode:'custom-party',userID:105});
+ assert.equal(c.host.roomData.chat.messages.at(-1).emojiPropCode,'custom-party');
+});
+
+test('receiver language changes use room-cached CMS resources and independent field fallback without refetch',async t=>{
+ const lang_config={default_lang:'zh_CN',resources:[
+  {lang:'zh_CN',animation_url:'https://test.invalid/cn.webp',sound_url:'https://test.invalid/cn.mp3'},
+  {lang:'es_ES',animation_url:'https://test.invalid/es.webp',sound_url:''},
+  {lang:'en_US',animation_url:'',sound_url:'https://test.invalid/en.mp3'},
+ ]};
+ const c=await setup(t,[prop({lang_config})]),mapped=c.service.data.propList[0];
+ t.after(()=>i18nMgr.setLanguage('cn'));
+ for(const [language,animation,sound] of [['es-ES','es','cn'],['en_US','cn','en'],['fr','cn','cn']]){
+  assert.equal(i18nMgr.setLanguage(language),true);
+  const result=resolveEmojiResources(mapped.langConfig,i18nMgr.getResourceLocale());
+  assert.equal(result.animationUrls[0],`https://test.invalid/${animation}.webp`);
+  assert.equal(result.soundUrl,`https://test.invalid/${sound}.mp3`);
+  assert.deepEqual(EmojiPropRules.categories(c.service.data.propList)[0].items[0].resources,result);
+  await c.service.refresh();
+ }
+ assert.equal(c.http.filter(item=>item.body.api_list?.includes(62)).length,1);
 });

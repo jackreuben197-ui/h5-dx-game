@@ -17,6 +17,7 @@ export interface TexasChatMessage {
      * 有值则为表情消息（msgType=1），undefined 为文字消息。
      */
     emojiType?: number;
+    emojiPropCode?: string;
 }
 
 export interface TexasDanmuMessage {
@@ -57,6 +58,15 @@ export default class TexasGameRoomDataChat extends EventSource {
     constructor(roomData: ProtocolRoomData) {
         super();
         this.roomData = roomData;
+    }
+
+    /** RoomRecord chatType: 0 closed, 1 seated players (and room admins), 2 everyone. */
+    public get sendBlockedKey(): string | null {
+        const { record, snapshot, mtt } = this.roomData;
+        if (mtt || !record || !snapshot || ![1, 2].includes(record.chatType)) return 'UICommon_HasBeenMute';
+        if (record.chatType === 1 && !record.roomAdmin?.isAdmin && !((snapshot.myInfo?.seatId ?? 0) > 0))
+            return 'UITexasUnSendChat';
+        return null;
     }
 
     /** 当前时间的 HH:mm 展示串 */
@@ -236,7 +246,7 @@ export default class TexasGameRoomDataChat extends EventSource {
             return a.id === b.id;
         }
         if (a.timestamp <= 0 || b.timestamp <= 0 || a.timestamp !== b.timestamp) return false;
-        return a.userID === b.userID && a.content === b.content && a.emojiType === b.emojiType;
+        return a.userID === b.userID && a.content === b.content && a.emojiType === b.emojiType && a.emojiPropCode === b.emojiPropCode;
     }
 
     private static _compareMessage(a: TexasChatMessage, b: TexasChatMessage): number {
