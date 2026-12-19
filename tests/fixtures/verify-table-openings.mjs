@@ -69,7 +69,10 @@ try {
           await image.waitFor({ state: 'visible' });
           const playing = await image.elementHandle();
           await page.locator('#audit-controls button').getByText('离桌', { exact: true }).evaluate(el => el.click());
-          await page.waitForFunction(el => !el.isConnected && !el.hasAttribute('src'), playing, { timeout: 900 });
+          await page.waitForFunction(el => !el.isConnected && !el.onload && !el.onerror, playing, { timeout: 900 });
+          // Removing src on a detached image can register a viewport listener.
+          assert.ok((await playing.getAttribute('src'))?.includes(clip.file));
+          await playing.dispose();
         }
         assert.equal(await page.locator('canvas.mx-emoji-canvas').count(), 0);
         assert.equal(await page.evaluate(() => window.openingDraws), 0);

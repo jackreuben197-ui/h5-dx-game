@@ -226,6 +226,7 @@ export class TableMedia extends EventSource {
     const ids=new Set(this.data.snapshot?.playersList.map(p=>p.userRid));
     for(const id of this.blockedVideo)if(!ids.has(id))this.blockedVideo.delete(id);
     for(const id of this.blockedAudio)if(!ids.has(id))this.blockedAudio.delete(id);
+    for(const id of this.audioRelease.keys())if(!ids.has(id))this.cancelAudioRelease(id);
     for(const user of this.client?.remoteUsers??[])if(!ids.has(Number(user.uid))){
       user.videoTrack?.stop();user.audioTrack?.stop();
       if(user.videoTrack)void this.client?.unsubscribe(user,'video').catch(()=>{});
@@ -250,8 +251,8 @@ export class TableMedia extends EventSource {
       const channel=`rtc_d_1-${this.matchID}-${this.data.record!.rid}`;
       client.on('token-privilege-will-expire',()=>{void this.token(channel).then(token=>{if(valid())return client.renewToken(token);}).catch(error=>this.fail(error));});
       client.on('user-published',user=>{if(valid())void this.subscribe(user).then(()=>{if(valid())this.changed();}).catch(error=>this.fail(error));});
-      client.on('user-unpublished',(user,kind)=>{if(kind==='video')user.videoTrack?.stop();else user.audioTrack?.stop();this.changed();});
-      client.on('user-left',user=>{user.videoTrack?.stop();user.audioTrack?.stop();this.speaking.delete(Number(user.uid));this.changed();});
+      client.on('user-unpublished',(user,kind)=>{if(kind==='video')user.videoTrack?.stop();else {this.cancelAudioRelease(Number(user.uid));user.audioTrack?.stop();}this.changed();});
+      client.on('user-left',user=>{this.cancelAudioRelease(Number(user.uid));user.videoTrack?.stop();user.audioTrack?.stop();this.speaking.delete(Number(user.uid));this.changed();});
       client.on('connection-state-change',(state,previous,reason)=>{if(valid()){this.diagnose(`connection:${previous}->${state}`,{code:reason});this.changed();}});
       client.on('user-info-updated',()=>this.changed());
       client.on('stream-message',(uid,payload)=>{if(valid()&&payload instanceof Uint8Array)void this.handleStreamMessage(Number(uid),payload,client,generation);});
@@ -297,6 +298,28 @@ export class TableMedia extends EventSource {
     finally{this.busy=false;this.changed();}
   }
   private subscribing=new Map<string,Promise<void>>();
+  private audioRelease=new Map<number,ReturnType<typeof setTimeout>>();
+  private listening(uid:number):boolean {return this.remoteMicrophone&&!this.blockedAudio.has(uid);}
+  private cancelAudioRelease(uid:number):void {
+    clearTimeout(this.audioRelease.get(uid));
+    this.audioRelease.delete(uid);
+  }
+  /** Silence immediately, but keep the subscription briefly for quick toggles. */
+  private scheduleAudioRelease(user:IAgoraRTCRemoteUser):void {
+    const uid=Number(user.uid),client=this.client,generation=this.generation;
+    if(!client||this.audioRelease.has(uid))return;
+    const timer=setTimeout(()=>{
+      void this.run(async()=>{
+        if(this.audioRelease.get(uid)!==timer)return;
+        this.audioRelease.delete(uid);
+        if(this.disposed||client!==this.client||generation!==this.generation||this.listening(uid)||
+           !client.remoteUsers.includes(user)||!user.audioTrack)return;
+        await client.unsubscribe(user,'audio');
+        if(client===this.client&&generation===this.generation)this.changed();
+      }).catch(()=>{});
+    },10000);
+    this.audioRelease.set(uid,timer);
+  }
   private subscribe(user:IAgoraRTCRemoteUser):Promise<void> {
     const uid=Number(user.uid),client=this.client,generation=this.generation;
     if(!client||!this.canJoin||!this.data.snapshot?.playersList.some(p=>p.userRid===uid))return Promise.resolve();
@@ -307,7 +330,7 @@ export class TableMedia extends EventSource {
       const video=user.videoTrack,audio=user.audioTrack;
       if(user.hasVideo&&this.remoteCamera&&!this.blockedVideo.has(uid)&&!user.videoTrack)await client.subscribe(user,'video');
       if(!valid()){user.videoTrack?.stop();return;}
-      if(user.hasAudio&&!user.audioTrack)await client.subscribe(user,'audio');
+      if(user.hasAudio&&this.listening(uid)&&!user.audioTrack)await client.subscribe(user,'audio');
       if(!valid()){user.audioTrack?.stop();return;}
       this.applyRemoteAudio(user);
       if(video!==user.videoTrack||audio!==user.audioTrack)this.changed();
@@ -316,12 +339,13 @@ export class TableMedia extends EventSource {
   }
   /** Apply listening choices immediately, even while a subscription or local capture is pending. */
   private applyRemoteAudio(user:IAgoraRTCRemoteUser):void {
+    const uid=Number(user.uid),allowed=this.listening(uid);
+    if(allowed)this.cancelAudioRelease(uid);
     const track=user.audioTrack;
     if(!track)return;
-    const allowed=this.remoteMicrophone&&!this.blockedAudio.has(Number(user.uid));
     const volume=allowed?100:0;
     if(this.playbackVolumes.get(track)!==volume){track.setVolume(volume);this.playbackVolumes.set(track,volume);}
-    if(!allowed){if(track.isPlaying)track.stop();this.speaking.delete(Number(user.uid));}
+    if(!allowed){if(track.isPlaying)track.stop();this.speaking.delete(uid);this.scheduleAudioRelease(user);}
     else if(!track.isPlaying)track.play();
   }
   videoTrack(uid:number):VideoTrack|undefined {
@@ -472,6 +496,7 @@ export class TableMedia extends EventSource {
     this.activeSubtitles=[];this.subtitleHistory=[];this.voiceTranslationActive=false;
   }
   private async leave():Promise<void> {
+    for(const uid of this.audioRelease.keys())this.cancelAudioRelease(uid);
     clearInterval(this.volumeTimer);this.volumeTimer=undefined;
     this.clearSubtitles();
     this.joined=false;this.camera=false;this.microphone=false;this.maskId=0;this.speaking.clear();this.blockedAudio.clear();this.blockedVideo.clear();

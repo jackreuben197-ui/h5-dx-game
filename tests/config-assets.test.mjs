@@ -25,6 +25,16 @@ test('new config paths are discovered without a manifest; duplicate paths share 
  await writeFile(join(root,'Button/config.json'),JSON.stringify({paths:{fold:'missing.png'}}));assert.throws(()=>scanConfigs(root),/Button.*paths.fold/);
  assert.throws(()=>resourcePath(resource,'../escape.png'),/relative path/);
 });
+test('each card face set and the shared UI have independent atlas pages',async t=>{
+ const root=await fixture(t),resource=join(root,'resources');
+ const paths=['raw/cards/1.png','raw/cards1/1.png','raw/ui/button.png','raw/cards/2.png'];
+ for(const dir of ['cards','cards1','ui'])await mkdir(join(resource,'raw',dir),{recursive:true});
+ for(const path of paths)await sharp({create:{width:4,height:4,channels:4,background:'blue'}}).png().toFile(join(resource,path));
+ const {pages,frames}=await packImages(new Map(paths.map(path=>[path,{}])),resource,join(resource,'generated'),{width:32,maxHeight:32});
+ assert.equal(pages.length,3);
+ assert.equal(frames[paths[0]].page,frames[paths[3]].page);
+ assert.equal(new Set(paths.slice(0,3).map(path=>frames[path].page)).size,3);
+});
 test('atlas overflow splits pages and an image keeps its complete original path key',async t=>{
  const root=await fixture(t),resource=join(root,'resources');
  for(const path of ['first.png','second.png'])await sharp({create:{width:20,height:20,channels:4,background:'blue'}}).png().toFile(join(resource,path));

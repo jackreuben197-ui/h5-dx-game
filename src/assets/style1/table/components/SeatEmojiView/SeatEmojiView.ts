@@ -30,8 +30,6 @@ export class SeatEmojiView {
         this.emojiPlayer = new RemoteEmojiPlayer(this.root, sound, viewConfig.layout);
         this.bindings.bind({emoji: service.data});
         i18nMgr.register(this);
-        if(!service.config.isChannelDiamondFreeMode)
-            void import('../../../effects/DiamondGiftEffect.js').then(({DiamondGiftEffect})=>DiamondGiftEffect.preload()).catch(()=>undefined);
     }
     @bindEvent(TexasGameRoomDataEmoji.EMOJI, {dataSource: 'emoji', initIgnore: true})
     private onEmoji(data: EmojiBroadcastData): void { void this.play(data); }

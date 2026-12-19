@@ -9,6 +9,22 @@ export interface EmojiSpineAsset { atlas: string; binary: Uint8Array; images: Ma
 export class EmojiSpineAssets {
     private static urls = import.meta.glob<string>(['../../resources/spine/prop/**/*', '../../resources/audio/prop/**/*', '../../resources/spine/diamond/**/*'], {eager: true, query: '?url', import: 'default'});
     private static pending = new Map<string, Promise<EmojiSpineAsset>>();
+    private static sizes = new Map<string, number>();
+    private static readonly budget = 8 * 1024 * 1024;
+    private static remember(key: string, asset: EmojiSpineAsset): void {
+        let bytes = asset.binary.byteLength;
+        for (const img of asset.images.values()) bytes += img.naturalWidth * img.naturalHeight * 4;
+        this.sizes.set(key, bytes);
+        atlasCache.bytes += bytes;
+        // Drop only cache references. In-flight decoders and live GL textures own their images.
+        for (const [old, size] of this.sizes) {
+            if (atlasCache.bytes <= this.budget) break;
+            this.pending.delete(old);
+            this.sizes.delete(old);
+            atlasCache.bytes -= size;
+        }
+        atlasCache.count = this.sizes.size;
+    }
     static url(path: string): string {
         const url = this.urls[`../../resources/${path}`];
         if (!url) throw new Error(`Missing emoji asset: ${path}`);
@@ -16,13 +32,14 @@ export class EmojiSpineAssets {
     }
     static load(config: SpineClipConfig): Promise<EmojiSpineAsset> {
         let pending = this.pending.get(config.spine);
+        const size = this.sizes.get(config.spine);
+        if (size !== undefined) {
+            this.sizes.delete(config.spine);
+            this.sizes.set(config.spine, size);
+        }
         if (!pending) {
             pending = this.read(config).then(asset => {
-                if (!config.loopSeconds) {
-                    atlasCache.count++;
-                    atlasCache.bytes += asset.binary.byteLength;
-                    for (const img of asset.images.values()) atlasCache.bytes += img.naturalWidth * img.naturalHeight * 4;
-                }
+                if (!config.loopSeconds) this.remember(config.spine, asset);
                 return asset;
             }).catch(error => {
                 tableDiagnostic('dx.asset', 3, error?.name === 'TimeoutError' ? 1 : 2);

@@ -1,9 +1,16 @@
 import spine from '../../../../effects/spine/vendor/spine38.js';
 import { trackSpine } from './SpineMetrics.js';
+import { usesReducedTableRendering } from '../../table/layouts/stage-scaling.js';
 import { EmojiSpineAssets, type SpineClipConfig } from './EmojiSpineAssets.js';
 export interface EmojiAnchor { x: number; y: number; scale: number; rotation?: number; opacity?: number; maxSize?: number; clip?: DOMRectReadOnly; }
 export type EffectAnchor = (elapsed: number, duration: number) => EmojiAnchor | null;
 interface Bounds { x: number; y: number; size: number; }
+interface ClipEntry {
+    task: Promise<spine.SkeletonData>;
+    textures: spine.webgl.GLTexture[];
+    users: number;
+    bytes: number;
+}
 interface Playing { skeleton: spine.Skeleton; state: spine.AnimationState; duration: number; elapsed: number; loop: boolean; limit?: number; anchor: EffectAnchor; bounds?: Bounds; complete?: (finished: boolean) => void; }
 /** One transparent context for all previews or all seat emojis; no game engine dependencies. */
 export class EmojiSpineRenderer {
@@ -13,8 +20,9 @@ export class EmojiSpineRenderer {
     private batch: spine.webgl.PolygonBatcher;
     private renderer: spine.webgl.SkeletonRenderer;
     private projection = new spine.webgl.Matrix4();
-    private textures: spine.webgl.GLTexture[] = [];
-    private data = new Map<string, Promise<spine.SkeletonData>>();
+    private data = new Map<string, ClipEntry>();
+    private idleTimer?: ReturnType<typeof setTimeout>;
+    private readonly reduced = usesReducedTableRendering(document);
     private bounds = new Map<string, Bounds>();
     private playing = new Map<string, Playing>();
     private tokens = new Map<string, object>();
@@ -22,7 +30,11 @@ export class EmojiSpineRenderer {
     private last = 0;
     private dead = false;
     private lost = false;
-    private visibility = () => { this.last = 0; if (document.hidden) this.cancelFrame(); else this.wake(); };
+    private visibility = () => {
+        this.last = 0;
+        if (document.hidden) { this.cancelFrame(); this.shrink(); }
+        else if (this.playing.size) this.wake();
+    };
     private contextLost = (event: Event) => { event.preventDefault(); this.lost = true; this.cancelFrame(); };
     private contextRestored = () => {
         try { this.context.restorables.slice().forEach(r => r.restore()); this.lost = false; this.wake(); }
@@ -59,22 +71,66 @@ export class EmojiSpineRenderer {
         reader.scale = config.importScale ?? 1;
         return reader.readSkeletonData(asset.binary);
     }
-    private load(config: SpineClipConfig): Promise<spine.SkeletonData> {
-        let task = this.data.get(config.spine);
-        if (!task) {
-            task = this.decode(config, this.textures).catch(error => { this.data.delete(config.spine); throw error; });
-            this.data.set(config.spine, task);
+    private load(config: SpineClipConfig): ClipEntry {
+        const key = config.spine;
+        let entry = this.data.get(key);
+        if (!entry) {
+            const textures: spine.webgl.GLTexture[] = [];
+            const task = this.decode(config, textures).then(data => {
+                entry!.bytes = textures.reduce((sum, texture) => {
+                    const image = texture.getImage();
+                    return sum + image.width * image.height * 4;
+                }, 0);
+                return data;
+            }).catch(error => {
+                textures.splice(0).forEach(texture => texture.dispose());
+                this.data.delete(key);
+                throw error;
+            });
+            entry = {task, textures, users: 0, bytes: 0};
         }
-        return task;
+        this.data.delete(key);
+        this.data.set(key, entry);
+        entry.users++;
+        return entry;
+    }
+    private trim(budget: number): void {
+        let bytes = 0;
+        for (const entry of this.data.values()) bytes += entry.bytes;
+        for (const [key, entry] of this.data) {
+            if (budget && bytes <= budget) break;
+            if (entry.users && !this.dead) continue;
+            entry.textures.splice(0).forEach(texture => texture.dispose());
+            this.data.delete(key);
+            bytes -= entry.bytes;
+        }
+    }
+    private shrink(): void {
+        clearTimeout(this.idleTimer);
+        this.idleTimer = undefined;
+        this.trim(0);
+        if (this.canvas.width !== 1 || this.canvas.height !== 1) this.canvas.width = this.canvas.height = 1;
+    }
+    private scheduleIdle(): void {
+        if (this.dead || this.playing.size || this.idleTimer !== undefined) return;
+        this.idleTimer = setTimeout(() => this.shrink(), 5000);
     }
     async play(key: string, config: SpineClipConfig, anchor: EffectAnchor, loop = false, fit = false, complete?: (finished: boolean) => void): Promise<boolean> {
         this.stop(key);
         const token = {}; this.tokens.set(key, token);
         // Release large picker textures when this avatar finishes or is replaced.
         const owned = config.loopSeconds ? [] as spine.webgl.GLTexture[] : undefined;
-        const release = () => owned?.splice(0).forEach(texture => texture.dispose());
+        const entry = owned ? undefined : this.load(config);
+        const release = () => {
+            owned?.splice(0).forEach(texture => texture.dispose());
+            if (entry) {
+                entry.users--;
+                this.trim((this.reduced ? 4 : 8) * 1024 * 1024);
+            }
+            this.scheduleIdle();
+        };
         try {
-            const data = await (owned ? this.decode(config, owned) : this.load(config));
+            const data = await (owned ? this.decode(config, owned) : entry!.task);
             if (this.dead || this.tokens.get(key) !== token) { release(); return false; }
             const skeleton = new spine.Skeleton(data), state = new spine.AnimationState(new spine.AnimationStateData(data));
             const animation = config.animation ? data.findAnimation(config.animation) : data.animations[0];
@@ -86,6 +142,7 @@ export class EmojiSpineRenderer {
             const bounds = fit ? this.measure(data, {...config, animation: animation.name}) : undefined;
             this.playing.set(key, {skeleton, state, duration: config.setupSeconds ?? animation.duration, limit: config.loopSeconds, elapsed: 0, loop, anchor, bounds,
                 complete: finished => { release(); complete?.(finished); }});
+            clearTimeout(this.idleTimer); this.idleTimer = undefined;
             this.wake(); return true;
         } catch (error) {
             release();
@@ -108,13 +165,18 @@ export class EmojiSpineRenderer {
         this.bounds.set(key, result); return result;
     }
     stop(key: string, finished = false): void { this.tokens.delete(key); const item = this.playing.get(key); this.playing.delete(key); item?.complete?.(finished); this.wake(); }
-    clear(): void { this.tokens.clear(); this.playing.forEach(item => item.complete?.(false)); this.playing.clear(); this.wake(); }
+    clear(): void { this.tokens.clear(); this.playing.forEach(item => item.complete?.(false)); this.playing.clear(); this.scheduleIdle(); this.wake(); }
     private wake(): void { if (!this.frame && !this.dead && !this.lost && !document.hidden) this.frame = requestAnimationFrame(this.draw); }
     private draw = (time: number): void => {
         this.frame = 0; if (this.dead || this.lost) return;
         try {
             const rect = this.layer.getBoundingClientRect(); if (!rect.width || !rect.height) { this.last = 0; return; }
-            const dpr = Math.min(devicePixelRatio || 1, 2), width = Math.max(1, Math.round(rect.width * dpr)), height = Math.max(1, Math.round(rect.height * dpr));
+            if (!this.playing.size) {
+                const gl = this.context.gl;
+                gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+                this.last = 0; this.scheduleIdle(); return;
+            }
+            const dpr = Math.min(devicePixelRatio || 1, this.reduced ? 1.5 : 2), width = Math.max(1, Math.round(rect.width * dpr)), height = Math.max(1, Math.round(rect.height * dpr));
             if (this.canvas.width !== width || this.canvas.height !== height) { this.canvas.width = width; this.canvas.height = height; }
             const gl = this.context.gl; gl.viewport(0, 0, width, height); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
             const dt = this.last ? Math.min((time - this.last) / 1000, .1) : 0; this.last = time;
@@ -156,7 +218,8 @@ export class EmojiSpineRenderer {
         if (this.dead) return; this.dead = true; this.cancelFrame(); this.clear();
         document.removeEventListener('visibilitychange', this.visibility);
         this.canvas.removeEventListener('webglcontextlost', this.contextLost); this.canvas.removeEventListener('webglcontextrestored', this.contextRestored);
-        this.textures.forEach(t => t.dispose()); this.batch.dispose(); this.shader.dispose(); this.canvas.remove();
+        clearTimeout(this.idleTimer);
+        this.trim(0); this.batch.dispose(); this.shader.dispose(); this.canvas.remove();
         this.context.gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
 }

@@ -19,7 +19,7 @@ export class TableSound {
   private settlementSoundHandled = false;
   private bgm?: HTMLAudioElement;
   private bgmSegment?: MediaElementSegment;
-  private effects = new Set<HTMLAudioElement>();
+  private effects = new Set<() => void>();
   private disposed = false;
   private urls?: typeof import('./assets.js');
   private generation = 0;
@@ -85,12 +85,17 @@ export class TableSound {
   playPotCollection(): void { this.effect('collectPot'); }
 
   /** Room effects use the same mute/visibility lifecycle as table sound. */
-  playExternalEffect(url: string): () => void {
+  playExternalEffect(url: string, owner?: Set<() => void>): () => void {
     if (this.disposed || !this.enabled || document.hidden) return () => {};
     const audio = new Audio(url);
-    const stop = () => { audio.pause(); audio.removeAttribute('src'); audio.remove(); this.effects.delete(audio); };
+    const stop = () => {
+      if (!this.effects.delete(stop)) return;
+      owner?.delete(stop);
+      audio.onended = audio.onerror = null;
+      audio.pause(); audio.removeAttribute('src'); audio.remove();
+    };
     audio.onended = stop; audio.onerror = stop;
-    this.effects.add(audio); this.root.append(audio);
+    this.effects.add(stop); owner?.add(stop); this.root.append(audio);
     void audio.play().catch(stop);
     return stop;
   }
@@ -149,7 +154,7 @@ export class TableSound {
   private stop(): void {
     this.clips.stop();
     this.bgm?.pause();
-    this.effects.forEach(a => { a.pause(); a.removeAttribute('src'); a.remove(); }); this.effects.clear();
+    this.effects.forEach(stop => stop());
   }
   destroy(): void {
     if(this.turnTimer)clearInterval(this.turnTimer);

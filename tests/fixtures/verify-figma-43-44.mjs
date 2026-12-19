@@ -42,16 +42,19 @@ try{
    const designScale=panel.width/317.03*375/1242;
    const header=await page.locator('.mx-squid-result-header').boundingBox();
    assert.ok(Math.abs(header.height-125*designScale)<.1);
-   assert.equal(await page.locator('.mx-squid-result-header').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(5, 231, 174)');
+   const fishbase=await page.locator('.mx-squid-result-header').evaluate(e=>!!e.closest('.mx-game[data-skin-family="fishbase"]'));
+   assert.equal(await page.locator('.mx-squid-result-header').evaluate(e=>getComputedStyle(e).backgroundColor),fishbase?'rgba(0, 0, 0, 0)':'rgb(5, 231, 174)');
    assert.equal(await page.locator('.mx-squid-result-card').evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(255, 255, 255, 0.13)');
    const rowHeights=await page.locator('.mx-squid-result-row').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().height));
    assert.ok(rowHeights.every(h=>Math.abs(h-177*designScale)<.1));
    await page.waitForTimeout(500);await page.locator('#audit-stage').screenshot({path:`${out}/${scene}-${layout}-${width}.png`});
    await page.locator('.mx-squid-result').click({position:{x:2,y:2}});assert.equal(await page.locator('.mx-squid-result').isVisible(),false);
+   assert.equal(await page.locator('.mx-squid-result .mx-special-content > *').count(),0);
    results.push({layout,width,height,check:scene+' geometry/rows/reward/sign/dismiss',result:'pass'});
   }
  }
  await load('squid-result-figma','classic',375,812);await page.locator('.mx-squid-result').waitFor();await page.locator('.mx-squid-result').waitFor({state:'hidden',timeout:6500});results.push({check:'automatic close after five seconds',result:'pass'});
+ assert.equal(await page.locator('.mx-squid-result .mx-special-content > *').count(),0);
  assert.deepEqual(errors,[]);
 }finally{await browser.close();await writeFile(out+'/results.json',JSON.stringify(results,null,2));}
 console.log(results.length+' Figma 43/44 checks passed');

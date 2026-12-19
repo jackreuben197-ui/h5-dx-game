@@ -21,6 +21,10 @@
     0 calc(14 * var(--mx-glass-unit)) calc(50 * var(--mx-glass-unit)) rgba(0,0,0,.25);
   backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
 }
+.mx-dialog-glass.mx-squid-result-light{
+  background:linear-gradient(135deg,rgba(43,55,61,.95),rgba(20,28,36,.94));
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+}
 .mx-settings-panel.mx-dialog-glass{--mx-glass-unit:var(--settings-unit,.3px)}
 .mx-buyin-panel.mx-dialog-glass{--mx-glass-unit:var(--mx-setup-unit,.3px)}
 .mx-record-panel.mx-dialog-glass{--mx-glass-unit:var(--record-unit,.3px)}

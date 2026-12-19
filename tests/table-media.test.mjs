@@ -110,10 +110,11 @@ test('remote preferences apply before seating and preserve individual blocks on 
  },async unsubscribe(user,kind){delete user[kind+'Track'];}};
  media.joined=true;
  for(const user of viewers)await media.subscribe(user);
- assert.deepEqual(viewers.map(u=>[u.volume,!!u.videoTrack]),[[0,false],[0,false]]);
+ assert.deepEqual(viewers.map(u=>[!!u.audioTrack,!!u.videoTrack]),[[false,false],[false,false]]);
  await media.toggleRemote('audio',9);await media.toggleRemote('video',9);
  await media.setRemoteEnabled('audio',true);await media.setRemoteEnabled('video',true);
- assert.deepEqual(viewers.map(u=>[u.volume,!!u.videoTrack]),[[0,false],[100,true]]);
+ assert.equal(viewers[0].audioTrack,undefined);
+ assert.deepEqual(viewers.map(u=>[u.volume,!!u.videoTrack]),[[undefined,false],[100,true]]);
  await media.setRemoteEnabled('video',false);assert.equal(viewers[1].videoTrack,undefined);assert.equal(viewers[1].volume,100);
  media.client=undefined;media.destroy();await media.queue;
 });
@@ -449,7 +450,34 @@ test('avatar block applies immediately during an in-flight subscription and surv
  // A republished audio track must inherit the player's block before it can play.
  client.subscribe=async(user)=>{user.audioTrack={isPlaying:false,volumes:[],setVolume(v){this.volumes.push(v);},stop(){this.isPlaying=false;},play(){this.isPlaying=true;}};};
  await f.media.subscribe(user);
- assert.deepEqual(user.audioTrack.volumes,[0]);assert.equal(user.audioTrack.isPlaying,false);
+ assert.equal(user.audioTrack,undefined,'do not resubscribe to a blocked publication');
+ await f.media.toggleRemote('audio',9);
+ assert.deepEqual(user.audioTrack.volumes,[100]);assert.equal(user.audioTrack.isPlaying,true);
+});
+
+test('prolonged remote mute releases only audio and sync does not subscribe again until enabled',async t=>{
+ const f=mediaFixture(t);await f.join();
+ t.mock.timers.enable({apis:['setTimeout']});
+ const client=f.clients[0],user={uid:9,hasAudio:true},released=[];
+ client.remoteUsers.push(user);
+ client.unsubscribe=async(u,kind)=>{released.push(kind);u.audioTrack=undefined;};
+ await f.media.subscribe(user);
+ await f.media.toggleRemote('audio',9);
+ t.mock.timers.tick(9000);
+ await f.media.toggleRemote('audio',9);
+ t.mock.timers.tick(2000);await f.media.queue;
+ assert.deepEqual(released,[]);assert.equal(user.audioTrack.isPlaying,true);
+ await f.media.setRemoteEnabled('audio',false);
+ t.mock.timers.tick(5000);f.media.sync();await f.media.subscribe(user);
+ t.mock.timers.tick(5000);await f.media.queue;
+ assert.deepEqual(released,['audio']);assert.equal(user.audioTrack,undefined);
+ f.media.sync();await f.media.subscribe(user);
+ assert.equal(f.subscriptions.length,1);
+ await f.media.setRemoteEnabled('audio',true);
+ assert.equal(f.subscriptions.length,2);assert.equal(user.audioTrack.isPlaying,true);
+ await f.media.toggleRemote('audio',9);
+ f.media.destroy();await f.media.queue;
+ assert.equal(f.media.audioRelease.size,0);
 });
 
 test('global listening toggle respects independently blocked players',async(t)=>{

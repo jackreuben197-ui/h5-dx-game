@@ -19,6 +19,23 @@ function element() {
     setAttribute(key, value) { this.attributes[key] = value; },
   };
 }
+test('registration sweeps stale references without refreshing live labels or requiring a language change', () => {
+  // Use an isolated registry and simulate cleared WeakRefs without relying on GC timing.
+  class Registry extends i18nMgr {
+    static labels = new Set();
+    static registrations = 0;
+    static sweep;
+  }
+  const stale = Array.from({ length: 150 }, () => ({ deref: () => undefined }));
+  for (const ref of stale) Registry.labels.add(ref);
+  let refreshed = 0;
+  const live = Array.from({ length: 160 }, () => ({ refreshLanguage() { refreshed++; } }));
+  for (const label of live) Registry.register(label);
+  assert.equal(Registry.labels.size, live.length);
+  assert.equal(refreshed, 0);
+  Registry.refreshAllLabel();
+  assert.equal(refreshed, live.length);
+});
 test('shared CC language aliases, labels and hand types change synchronously in four languages', async () => {
   await i18nMgr.initLanguage();
   const node = element();

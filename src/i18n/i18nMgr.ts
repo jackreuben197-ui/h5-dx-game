@@ -12,14 +12,33 @@ export class i18nMgr {
   private static fallback?: typeof import('@silenthill/h5-cc-i18n/runtime').default;
   private static pending?: Promise<void>;
   private static labels = new Set<WeakRef<Refreshable>>();
+  private static registrations = 0;
+  private static sweep?: Iterator<WeakRef<Refreshable>>;
   private static clubLinkMode?: boolean;
   static setClubLinkMode(enabled: boolean): void {
     if (this.clubLinkMode === enabled) return;
     this.clubLinkMode = enabled;
     this.refreshAllLabel();
   }
-  static register(label: Refreshable): void { this.labels.add(new WeakRef(label)); }
+  static register(label: Refreshable): void {
+    this.labels.add(new WeakRef(label));
+    // Card views churn even when the locale never changes. Sweep at twice the
+    // insertion rate with bounded work and no timer or live label refresh.
+    if (++this.registrations < 32) return;
+    this.registrations = 0;
+    this.sweep ??= this.labels.values();
+    for (let i = 0; i < 64; i++) {
+      const entry = this.sweep.next();
+      if (entry.done) {
+        this.sweep = undefined;
+        break;
+      }
+      if (!entry.value.deref()) this.labels.delete(entry.value);
+    }
+  }
   static refreshAllLabel(): void {
+    this.sweep = undefined;
+    this.registrations = 0;
     for (const ref of [...this.labels]) {
       const label = ref.deref();
       if (label) label.refreshLanguage(); else this.labels.delete(ref);

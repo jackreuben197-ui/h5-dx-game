@@ -23,6 +23,20 @@ export class PreloadingView {
   private shownProgress = 0;
   private lastFrame = 0;
   private loadingTarget?: ClientState['target'];
+  private artVisible = true;
+  private motionLayers = new Map<HTMLImageElement, string>();
+  private setArtVisible(visible: boolean): void {
+    if (this.artVisible === visible) return;
+    this.artVisible = visible;
+    if (visible) this.preloadImages();
+    else this.root.style.backgroundImage = 'none';
+    this.bar.style.backgroundImage = visible ? `url("${this.art?.track ?? LoadingAssets.track}")` : 'none';
+    if (this.art) this.fill.style.backgroundImage = visible ? `url("${this.art.fill}")` : 'none';
+    for (const [image, url] of this.motionLayers) {
+      if (visible) image.src = url;
+      else image.removeAttribute('src');
+    }
+  }
   private paintPercent(percent: number): void {
     this.bar.setAttribute('aria-valuenow', String(percent));
     this.fill.style.width = `${percent}%`;
@@ -60,6 +74,7 @@ export class PreloadingView {
       const layer = (name: string, url: string) => {
         const image = element('img', name);
         image.alt = '';
+        this.motionLayers.set(image, url);
         image.src = url;
         return image;
       };
@@ -88,7 +103,7 @@ export class PreloadingView {
     this.root.append(this.group, this.error);
     this.resize = new ResizeObserver(([entry]) => {
       const { width, height } = entry!.contentRect;
-      if (!width || !height) return;
+      if (!width || !height || !this.artVisible) return;
       if (this.art) {
         const wide = width > height * config.layout.wideRatio;
         this.applyBackground(wide);
@@ -107,6 +122,7 @@ export class PreloadingView {
   }
   render(state: ClientState): void {
     this.root.hidden = state.phase === 'table';
+    this.setArtVisible(!this.root.hidden && state.phase !== 'hidden' && state.phase !== 'destroyed');
     const failed = state.phase === 'error';
     this.group.hidden = failed;
     this.error.hidden = !failed;

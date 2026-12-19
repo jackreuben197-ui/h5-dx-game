@@ -38,8 +38,8 @@ export class OpeningSpineEffect {
       clearTimeout(timer);
       resize.disconnect();
       image.onload = image.onerror = null;
+      // Clearing src after detaching can retain the image via a viewport listener.
       image.remove();
-      image.removeAttribute('src');
       this.images.delete(kind);
     };
     this.images.set(kind, dispose);

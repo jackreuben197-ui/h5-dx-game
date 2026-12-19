@@ -1,15 +1,14 @@
-import cardConfig from './components/CardView/config.json';
 import settings from '../../../data/TexasGamePersonalSettings.js';
-import { resources, imageReady, imageURLs } from './resources.js';
+import { resources, imageReady, selectDesk, selectDeck } from './resources.js';
 /** Load only the selected full-size desk / alternate deck, retaining decoded images. */
 export class AppearanceResources {
   static async desk(type: number, skinUrl?: string): Promise<string> {
     const url = skinUrl ?? resources.desks[String(type)] ?? resources.desk;
+    selectDesk(url);
     await imageReady(url); return url;
   }
   static async cards(type: number): Promise<void> {
-    if (type !== 2) return;
-    const urls = imageURLs(Object.values(cardConfig.paths.facesAlt));
+    const urls = selectDeck(type);
     await Promise.all(urls.map(imageReady));
   }
   static async prepareSelected(): Promise<void> {
