@@ -798,7 +798,7 @@ export class TableView {
       const frame=this.frame.getBoundingClientRect();
       const contentFrame=new DOMRect(frame.left+this.frame.clientLeft,frame.top+this.frame.clientTop,this.frame.clientWidth,this.frame.clientHeight);
       this.handVisibility.place(contentFrame,this.navigation.root.getBoundingClientRect(),
-        this.settlementWatch.root.getBoundingClientRect(),handObstacles);
+        this.settlementWatch.root,handObstacles);
       const bounds=this.seatViews.get(state.mySeat||1)?.entryActionsBounds?.();
       const info=this.info.getBoundingClientRect(),stage=this.stage.getBoundingClientRect();
       if(!bounds||!info.height||!this.layout.unit)return;

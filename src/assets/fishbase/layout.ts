@@ -5,11 +5,44 @@ import { LayoutBalanced } from '../style1/table/layouts/LayoutBalanced.js';
 import { LayoutOval } from '../style1/table/layouts/LayoutOval.js';
 import { LayoutClassic } from '../style1/table/layouts/LayoutClassic.js';
 import type { TableSnapshot } from '../../core/types.js';
+import { handCardCount } from '../../logic/HandCardCount.js';
 import handCards from '../style1/table/components/HandCardsView/config.json' with { type: 'json' };
 import { tableLayouts } from '../style1/table/layouts/TableLayoutProfile.js';
+import bettingMetrics from '../style1/table/layouts/betting-layout.json' with { type: 'json' };
 
 // Design coordinates (440 × 782), clockwise from the local bottom seat.
 const eightSeats = [[220,596],[30,438],[30,324],[30,214],[220,166],[410,214],[410,324],[410,438]] as const;
+const opponentSize = { oval: 65, balanced: 66 };
+
+class FishbaseBettingLayout extends BettingLayout {
+  override positions(state: TableSnapshot, publicCardScale = 1) {
+    const seats = super.positions(state, publicCardScale);
+    const hero = seats.get(state.mySeat);
+    if (!hero || !state.mySeat || this.landscape || this.bettingLayout === 'original') return seats;
+
+    if (this.id === 'classic') {
+      // Keep the protruding chip clear of wider hands, including before the deal.
+      const count = Math.max(handCardCount(state.gameType ?? 0),
+        state.players.find(player => player.seat === state.mySeat)?.cards.length ?? 0);
+      hero.betX -= (count > 2 ? 8 : 16) * 199 / bettingMetrics.avatarSize;
+      return seats;
+    }
+
+    // The betting area and the opponent avatars scale independently on short screens.
+    const unit = hero.scale * 199 / bettingMetrics.avatarSize;
+    const ring = this.id === 'oval' ? 'oval' : 'balanced';
+    const potTop = bettingMetrics.center[ring].potTop * unit;
+    const clearance = 6 * Math.max(unit, 1 / this.unit);
+    for (const [id, seat] of seats) {
+      if (id === state.mySeat || seat.x <= this.width * .2 || seat.x >= this.width * .8) continue;
+      // DX balance starts 5 units below the avatar. Reserve 17 for the plate including its border.
+      const avatar = seat.scale * 199;
+      const bottom = avatar / 2 + (5 + 17) * avatar / opponentSize[ring];
+      seat.y = Math.min(seat.y, potTop - clearance - bottom);
+    }
+    return seats;
+  }
+}
 
 class FishbaseClassicLayout extends LayoutClassic {
   protected override readonly anchorLowerBetsToAvatar = true;
@@ -39,7 +72,7 @@ class FishbaseClassicLayout extends LayoutClassic {
 }
 
 export function createFishbaseLayout(id: TableLayoutId, chipStyle: 'classic' | 'professional' = 'professional') {
-  if (id === 'classic') return new BettingLayout(new FishbaseClassicLayout());
+  if (id === 'classic') return new FishbaseBettingLayout(new FishbaseClassicLayout());
   if (id !== 'balanced' && id !== 'oval') return defaultTableUi.createLayout(id);
   const base = tableLayouts[id];
   const profile = {
@@ -47,10 +80,10 @@ export function createFishbaseLayout(id: TableLayoutId, chipStyle: 'classic' | '
     spectatorBottomHand: true,
     anchors: {...base.anchors, 8: eightSeats},
     avatar: id === 'balanced' ? 67 : 53,
-    opponentAvatar: id === 'balanced' ? 66 : 65,
+    opponentAvatar: opponentSize[id],
     insetSideBets: id === 'balanced' && chipStyle === 'professional',
     heroBetDropRatio: 0.25,
     emptyAvatar: base.opponentAvatar,
   };
-  return new BettingLayout(id === 'balanced' ? new LayoutBalanced(profile) : new LayoutOval(profile));
+  return new FishbaseBettingLayout(id === 'balanced' ? new LayoutBalanced(profile) : new LayoutOval(profile));
 }

@@ -1,13 +1,59 @@
-import { tableLayouts } from '../style1/table/layouts/TableLayoutProfile.js';
-import { handCardCount } from '../../logic/HandCardCount.js';
-
 type Point = readonly [number, number];
 type Box = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
 
 const settlementPositions = new WeakMap<HTMLElement, { layoutKey: string; offset: Point }>();
 
+/** Keep an opponent's D on its own seat, even when the board or a payout is visible. */
+function opponentBadge(table: HTMLElement, seat: HTMLElement, avatar: DOMRect, viewport: DOMRect,
+  diameter: number, belowBalance: boolean): Point {
+  const w = avatar.width, cx = avatar.left + w / 2, cy = avatar.top + avatar.height / 2;
+  const r = diameter / 2, gap = Math.max(3, w * .05);
+  const obstacles: DOMRect[] = [];
+  const collect = (scope: Element, selector: string) => {
+    for (const node of scope.querySelectorAll(selector)) {
+      const box = node.getBoundingClientRect();
+      if (box.width && box.height && getComputedStyle(node).visibility === 'visible') obstacles.push(box);
+    }
+  };
+  collect(seat, '.mx-seat-squid,.mx-seat-squid span,.mx-avatar-mic,.mx-player-action,.mx-card-slot,.mx-seat-bet,.mx-seat-bet-chip,.fish-win-anchor,.fish-seat-loss');
+  const id = seat.dataset.seat;
+  collect(table, `.mx-seat-bets[data-seat="${id}"] :is(.mx-seat-bet,.mx-seat-bet-chip),.mx-seat-action[data-seat="${id}"] .mx-player-action`);
+  const info = seat.querySelector('.mx-player-info')?.getBoundingClientRect();
+  if (info?.height) obstacles.push(info);
+  const candidates: Point[] = [];
+  if (belowBalance && info?.height) {
+    // Leave room for the next seat and for the top player's bet below the balance.
+    const classic = table.dataset.tableLayout === 'classic';
+    const center = classic ? info.left + info.width / 2 : cx;
+    const y = info.bottom + gap + r;
+    candidates.push([center,y]);
+    if (classic) {
+      // A detached bet may sit directly under the balance. Include the protruding chip.
+      const bottom = obstacles.reduce((edge,b) => b.left < center+r && b.right > center-r
+        ? Math.max(edge,b.bottom) : edge, info.bottom);
+      if (bottom > info.bottom && bottom < info.bottom+w) candidates.push([center,bottom+gap+r]);
+    }
+    collect(table, `.mx-seat:not([data-seat="${id}"]) :is(.mx-avatar-hit,.mx-player-action,.mx-seat-squid),.mx-pot,.mx-quick-bet,.mx-board`);
+    const side = cx < viewport.left + viewport.width / 2 ? 1 : -1;
+    const offset = classic ? w * .8 : w * .55;
+    candidates.push([cx+side*offset,y], [cx-side*offset,y],
+      [info.right+gap+r,info.bottom-r], [info.left-gap-r,info.bottom-r]);
+  }
+  // Card backs may switch sides. Prefer the same lower-left corner on both sides.
+  const left = avatar.left+r, right = avatar.right-r;
+  // The professional chip can extend below the top seat's bet. Use half the gap above its balance.
+  const drop = !belowBalance && seat.dataset.edge === 'top' && info?.height
+    ? Math.max(0, info.top - avatar.bottom) / 2 : 0;
+  const bottom = avatar.bottom-r+drop;
+  candidates.push([left,bottom],[right,bottom],[left,cy],[right,cy],[cx,bottom]);
+  const clear = ([x,y]: Point) => x-r >= viewport.left && x+r <= viewport.right &&
+    y-r >= viewport.top && y+r <= viewport.bottom &&
+    !obstacles.some(b => x+r+1 > b.left && x-r-1 < b.right && y+r+1 > b.top && y-r-1 < b.bottom);
+  return candidates.find(clear) ?? [cx,bottom];
+}
+
 /** All comparisons use viewport pixels; only the final point is converted to seat-local units. */
-export function positionDealer(table: HTMLElement, count: number, bottomSeat: number, dual: boolean, gameType: number): boolean {
+export function positionDealer(table: HTMLElement, count: number, bottomSeat: number, dual: boolean): boolean {
   const badge = table.querySelector<HTMLElement>('.mx-seat > .mx-dealer:not([hidden])');
   const seat = badge?.parentElement;
   if (!badge || !seat) return false;
@@ -31,48 +77,30 @@ export function positionDealer(table: HTMLElement, count: number, bottomSeat: nu
     (table.dataset.bettingLayout === 'mixed' || table.dataset.bettingLayout === 'round');
   const diameter = bettingHero ? w * .498 : classic ? 30 * classicUnit : w * (portrait && ring ? 20.9 / referenceWidth : .38);
   const radius = diameter / 2 + 2;
+  const place = ([x,y]: Point) => {
+    badge.style.setProperty('--fish-dealer-size',diameter/zoom+'px');
+    badge.style.setProperty('--fish-dealer-x',(x-frame.left)/zoom+'px');
+    badge.style.setProperty('--fish-dealer-y',(y-frame.top)/zoom+'px');
+    return seat.getAnimations().some(animation => animation.playState === 'running');
+  };
+  if (portrait && slot !== 0 && (ring || classic || layout === 'original')) {
+    settlementPositions.delete(badge);
+    return place(opponentBadge(table, seat, avatar, viewport, diameter, !ring));
+  }
   let preferred: Point = slot === 0 ? [-.72, .16] : [0, -.5 - radius / w];
   if (ring && portrait) {
-    // Both ring layouts share the display slots; only the middle side seats tuck into the avatar.
-    const anchors = tableLayouts.balanced.anchors[count];
-    const anchor = anchors?.[slot];
-    const side = anchor?.[0] === 30 || anchor?.[0] === 410;
-    const middle = side && anchor?.[1] === 324;
-    const dir = side ? inward : 1;
     const heroWidth = ovalHero ? referenceWidth : 72;
-    preferred = slot === 0 ? [-42 / heroWidth, 10 / heroWidth]
-      : middle ? [dir * 32 / 70, -32 / 70] : [dir * 51.5 / 70, 50.2 / 70];
+    preferred = [-42 / heroWidth, 10 / heroWidth];
   }
   if (classic) {
-    const anchor = tableLayouts.classic.anchors[count]?.[slot];
-    const expanded = count > 6 && !dual && handCardCount(gameType) !== 6;
-    if (slot === 0) {
-      const fold = seat.classList.contains('mx-seat-mine')
-        ? table.querySelector('.mx-operation-fold')?.getBoundingClientRect() : null;
-      if (fold?.width && fold.height) {
-        preferred = [(fold.right + 17 * classicUnit - cx) / w, (fold.top - 17 * classicUnit - cy) / w];
-      } else {
-        const cards = Array.from(seat.querySelectorAll('.mx-hole-cards .mx-card-slot'))
-          .map(card => card.getBoundingClientRect()).filter(card => card.width);
-        preferred = [0, (Math.min(avatar.top, ...cards.map(card => card.top)) - 18 * classicUnit - cy) / w];
-      }
-    } else if (anchor) {
-      const top = anchor[1] === 98, middle = anchor[1] === 340, lower = anchor[1] === 517;
-      const dir = top ? 1 : inward;
-      let x = dir * (expanded && dir < 0 ? 55 : 47);
-      let y = top ? -40 : -44.6;
-      if (middle && expanded) {
-        const board = table.querySelector('.mx-board')?.getBoundingClientRect();
-        const gap = board ? (dir > 0 ? board.left - avatar.right : avatar.left - board.right) : 0;
-        x = dir * 65;
-        y = gap >= 8 * classicUnit ? 13 : -19;
-      } else if (middle && dual) {
-        x = 0;
-        y = -67.2;
-      } else if (!expanded && !top) {
-        y = middle ? -58 : lower ? 50 : -44.6;
-      }
-      preferred = [x / 62, y / 62];
+    const fold = seat.classList.contains('mx-seat-mine')
+      ? table.querySelector('.mx-operation-fold')?.getBoundingClientRect() : null;
+    if (fold?.width && fold.height) {
+      preferred = [(fold.right + 17 * classicUnit - cx) / w, (fold.top - 17 * classicUnit - cy) / w];
+    } else {
+      const cards = Array.from(seat.querySelectorAll('.mx-hole-cards .mx-card-slot'))
+        .map(card => card.getBoundingClientRect()).filter(card => card.width);
+      preferred = [0, (Math.min(avatar.top, ...cards.map(card => card.top)) - 18 * classicUnit - cy) / w];
     }
   }
   // Each board's frame reserves all five cards even before the flop. Allow for a raised winning card.
@@ -150,8 +178,5 @@ export function positionDealer(table: HTMLElement, count: number, bottomSeat: nu
     }
     settlementPositions.set(badge, {layoutKey, offset:[best[0]-cx,best[1]-cy]});
   }
-  badge.style.setProperty('--fish-dealer-size',diameter/zoom+'px');
-  badge.style.setProperty('--fish-dealer-x',(best[0]-frame.left)/zoom+'px');
-  badge.style.setProperty('--fish-dealer-y',(best[1]-frame.top)/zoom+'px');
-  return seat.getAnimations().some(animation => animation.playState === 'running');
+  return place(best);
 }

@@ -103,6 +103,35 @@ try{
     assert.equal(await toggle.isVisible(),false,'observer has no hand switch');
     behaviorCases++;
   }
+  // DX settlement: after dealing both remaining cards only the peek button remains.
+  for(const [width,height,dealer,betting] of [[398,694,3,'round'],[398,694,8,'round'],[367,640,3,'mixed']]){
+    await page.setViewportSize({width,height});
+    await load(page,'classic','watch',{skin:'fishbase',seats:8,hero:1,dealer,betting});
+    const toggle=page.locator('.mx-hand-visibility');
+    const watch=page.locator('.mx-settlement-watch');
+    const reveal=watch.locator('button').filter({hasText:'发发看'});
+    const peek=watch.locator('button').filter({hasText:'偷偷看'});
+    for(const remaining of [2,1,0]){
+      await tick(page);
+      const d=await toggle.boundingBox();
+      assert.ok(Math.abs(d.x+d.width-width)<1,'DX hand switch stays on the right edge');
+      assert.equal(await watch.locator('button:visible').count(),remaining);
+      const obstacles=await page.locator('.mx-seat[data-seat="8"] :is(.mx-player-info,.mx-dealer):visible,.mx-navigation').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+      if(remaining){
+        const w=await watch.boundingBox();
+        assert.ok(Math.abs(w.x+w.width-width)<1 && d.y+d.height<w.y,'right-side controls are separate');
+        assert.ok(obstacles.every(b=>!overlaps(b,w)),'purchase group clears dealer, balance and navigation');
+      }
+      assert.ok(obstacles.every(b=>!overlaps(b,d)),'switch clears dealer, balance and navigation');
+      await toggle.click();
+      assert.equal(await toggle.textContent(),'打开手牌');
+      await toggle.click();
+      assert.equal(await toggle.textContent(),'盖住手牌');
+      if(remaining===2){await reveal.click();await tick(page);await reveal.click();}
+      if(remaining===1)await peek.click();
+      geometryCases++;
+    }
+  }
   assert.deepEqual(errors,[]);
   console.log(`${geometryCases} hand visibility geometry/round-trip cases and ${behaviorCases} lifecycle/animation/selection cases passed`);
 }finally{await browser.close();}
