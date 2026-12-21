@@ -26,10 +26,14 @@ export interface HistoryPanelState {
     buying?: boolean;
     quoteLoading?: boolean;
 }
+function emptyHistoryState(): HistoryPanelState {
+    return { open: false, page: 0, total: 0, details: false, loading: false, collecting: false, error: '', collected: false };
+}
+
 export class HistoryController extends EventSource {
     static readonly CHANGE = 'HISTORY_PANEL_CHANGE';
     @observable(HistoryController.CHANGE)
-    state: HistoryPanelState = { open: false, page: 0, total: 0, details: false, loading: false, collecting: false, error: '', collected: false };
+    state: HistoryPanelState = emptyHistoryState();
     private generation = 0;
     private quoteGeneration = 0;
     private bindings = new BindingScope(this);
@@ -55,7 +59,20 @@ export class HistoryController extends EventSource {
         if (total)
             void this.go(total);
     }
-    close(): void { ++this.generation; ++this.quoteGeneration; this.state = { ...this.state, open: false, loading: false }; }
+    close(): void {
+        ++this.generation;
+        ++this.quoteGeneration;
+        // Drop the parsed hand and quote, but keep in-flight actions locked until they settle.
+        const { buying, collecting } = this.state;
+        this.state = { ...emptyHistoryState(), buying, collecting };
+        this.records.data.replay.releaseCurrent();
+    }
+    private finishAction(action: 'buying' | 'collecting', generation: number): void {
+        this.state = { ...this.state, [action]: false };
+        // open() may have deferred the first page while the previous action was pending.
+        if (this.state.open && generation !== this.generation && !this.state.data && this.state.page > 0)
+            void this.go(this.state.page);
+    }
     details(): void { this.state = { ...this.state, details: !this.state.details }; }
     async go(page: number): Promise<void> {
         if (this.state.loading || this.state.buying || this.state.collecting || !Number.isInteger(page) || page < 1 || page > this.state.total)
@@ -66,6 +83,9 @@ export class HistoryController extends EventSource {
             const data = await this.records.replay(page);
             if (generation !== this.generation)
                 return;
+            // A rapid reopen can join a request whose change event already fired.
+            if (data && data.s.hand === page && !this.state.data)
+                this.records.data.replay.current = { ...data };
             if (data)
                 void this.refreshQuote();
             if (data && this.state.model?.hasMe) {
@@ -81,6 +101,8 @@ export class HistoryController extends EventSource {
         finally {
             if (generation === this.generation)
                 this.state = { ...this.state, loading: false };
+            else if (!this.state.open && this.records.data.replay.current?.s.hand === page)
+                this.records.data.replay.releaseCurrent();
         }
     }
     async refreshQuote(): Promise<void> {
@@ -125,7 +147,7 @@ export class HistoryController extends EventSource {
                 this.state = { ...this.state, error: error instanceof Error ? error.message : String(error) };
         }
         finally {
-            this.state = { ...this.state, buying: false };
+            this.finishAction('buying', generation);
         }
     }
     async collect(): Promise<void> {
@@ -144,7 +166,7 @@ export class HistoryController extends EventSource {
                 this.state = { ...this.state, error: error instanceof Error ? error.message : String(error) };
         }
         finally {
-            this.state = { ...this.state, collecting: false };
+            this.finishAction('collecting', generation);
         }
     }
     destroy(): void { this.offBalance?.();this.close(); this.bindings.destroy(); super.clear(); }
