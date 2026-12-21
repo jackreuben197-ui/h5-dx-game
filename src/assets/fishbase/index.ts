@@ -10,6 +10,7 @@ import { positionDealer } from './dealer.js';
 import { fishbaseFeltPalette } from './feltPalette.js';
 import './table.css';
 import './table-icons.css';
+import './betting.css';
 import './seats.css';
 import './dialog-controls.css';
 import './diamond-purchase.css';

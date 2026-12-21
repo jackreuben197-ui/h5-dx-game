@@ -1,0 +1,44 @@
+/* DX owns the paint. Shared betting-layout.css owns geometry, hit areas and timers. */
+.mx-game[data-skin-family="fishbase"] {
+  --fish-bet-fold: rgb(253 50 74 / 80%);
+  --fish-bet-action: rgb(91 186 242 / 70%);
+}
+
+.mx-game[data-skin-family="fishbase"] .mx-table[data-orientation="portrait"]:is([data-betting-layout="round"], [data-betting-layout="mixed"]) {
+  & :is(.mx-operation-button, .mx-raise-confirm, .mx-auto-operation button) {
+    /* Override both atlas sprites and the shared gradient without clipping the countdown. */
+    background-image: none !important;
+    background-color: var(--fish-bet-fill, var(--fish-bet-action));
+    --mx-betting-stroke: rgb(255 255 255 / 32%);
+    box-shadow: inset 0 2px 4px #ffffff40, inset 0 -2px 4px #09203724, 0 2px 5px #0002;
+    color: white;
+    text-shadow: 0 1px 2px #0004;
+  }
+
+  & :is(.mx-operation-fold, .mx-auto-fold) {
+    --fish-bet-fill: var(--fish-bet-fold);
+  }
+}
+
+/* Keep the three thumbnails in sync with DX, including the original layout. */
+.mx-game[data-skin-family="fishbase"] .mx-settings-quick {
+  & .mx-bp-fold-img { display: none; }
+  & :is(.mx-bp-fold, .mx-bp-raise, .mx-bp-call) {
+    background: var(--fish-bet-action);
+    box-shadow: inset 0 1px 1px #ffffff40;
+  }
+  & .mx-bp-fold {
+    background: var(--fish-bet-fold);
+    border-radius: calc(4 * var(--bp-u));
+  }
+  & [data-betting-layout="round"] .mx-bp-fold { border-radius: 50%; }
+  & [data-betting-layout="mixed"] .mx-bp-fold { border-radius: calc(3.5 * var(--bp-u)); }
+
+  & .mx-betting-layout-option[aria-pressed="true"] {
+    background: var(--fish-red-tint);
+    border-color: var(--fish-red);
+    & .mx-betting-layout-label { color: white; }
+    & .mx-betting-layout-radio { border-color: var(--fish-red); }
+    & .mx-betting-layout-radio::after { background: var(--fish-red); }
+  }
+}
