@@ -33,6 +33,7 @@ export interface TexasDanmuMessage {
  *  - 若服务端不向发送者推送 1121，则在 1019 成功后由聊天视图同步最新服务端历史
  */
 export default class TexasGameRoomDataChat extends EventSource {
+    public static readonly CACHE_LIMIT = 2000;
     public static readonly MESSAGE_ADDED = 'MESSAGE_ADDED';
     public static readonly OUTGOING_TEXT_CONFIRMED = 'OUTGOING_TEXT_CONFIRMED';
     public static readonly HISTORY_PAGE_MERGED = 'HISTORY_PAGE_MERGED';
@@ -195,10 +196,20 @@ export default class TexasGameRoomDataChat extends EventSource {
     public addMessage(msg: TexasChatMessage, showAlert: boolean = false): void {
         if (this._messages.some(current => this._isSameMessage(current, msg))) return;
         this._messages.push(msg);
+        this.trimMessages();
         if (showAlert && !this._chatDialogOpen) {
             this.hasNewMessageAlert = true;
         }
         this._notifyMessageAdded(msg);
+    }
+
+    private trimMessages(): void {
+        const excess = this._messages.length - TexasGameRoomDataChat.CACHE_LIMIT;
+        if (excess <= 0) return;
+        this._messages.splice(0, excess);
+        // Live broadcasts may not have server IDs. Keep the sync cursor as a fallback.
+        this._oldestHistoryID = this._messages[0]?.id ?? this._oldestHistoryID;
+        this._hasMoreHistory = true;
     }
 
     private _notifyMessageAdded(msg: TexasChatMessage): void { this.emit(TexasGameRoomDataChat.MESSAGE_ADDED, msg); }
@@ -222,7 +233,11 @@ export default class TexasGameRoomDataChat extends EventSource {
         }
         const added: TexasChatMessage[] = [];
         for (const msg of history) {
-            if (!this._messages.some(current => this._isSameMessage(current, msg))) {
+            const existing = this._messages.find(current => this._isSameMessage(current, msg));
+            if (existing) {
+                // Keep the object used by the visible row when history supplies its server ID.
+                if (msg.id !== undefined) existing.id ??= msg.id;
+            } else {
                 this._messages.push(msg);
                 added.push(msg);
             }
@@ -236,6 +251,7 @@ export default class TexasGameRoomDataChat extends EventSource {
         }
         const cursorAdvanced = initial || (pageOldestID !== null && (previousOldestID === null || pageOldestID < previousOldestID));
         this._hasMoreHistory = hasMore && pageOldestID !== null && cursorAdvanced;
+        this.trimMessages();
         this._notifyHistoryPageMerged(added, initial);
     }
 

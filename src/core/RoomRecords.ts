@@ -3,6 +3,7 @@ import type { DiamondModel } from '../data/DiamondModel.js';
 import type { PrivateUcChargeStore } from '../data/PrivateUcChargeStore.js';
 import type { HistoryQuote } from './HistoryQuote.js';
 import type { ProtocolRoomData } from '../data/ProtocolRoomData.js';
+import type { TexasChatMessage } from '../data/TexasGameRoomDataChat.js';
 import type { ReplayHandData } from '../data/ReplayHandData.js';
 import type { TexasReportRoundMode } from '../data/TexasGameRoomDataReport.js';
 import type { PlayerProfile } from './PlayerProfile.js';
@@ -25,6 +26,7 @@ export interface RoomRecords {
         matchID: number;
     };
     chatHistory?(older?:boolean,force?:boolean):Promise<void>;
+    chatHistoryPage?(before:number):Promise<{messages:TexasChatMessage[];oldest:number|null;hasMore:boolean}>;
     sendChat?(text:string,danmu:boolean):Promise<void>;
     chatQuickMessages?():Promise<unknown>;
     diamondPurchase?: import('./DiamondPurchase.js').DiamondPurchase;

@@ -48,8 +48,15 @@ export class TableChatService {
     if(!chat.beginHistoryLoad(older,force))return;
     const revision=chat.latestHistoryRevision;
     try{
+      const page=await this.readPage(older?chat.oldestHistoryID:null);
+      chat.mergeHistoryPage(page.messages,page.prologue,page.fromHistory,page.oldest,page.hasMore,!older);
+      if(!older){chat.markLatestHistorySynced(revision);if(chat.needsLatestHistorySync)await this.history(false,true);}
+    }catch(error){chat.failHistoryLoad();throw error;}
+  }
+  // Deep scroll can read a page without replacing the room's recent-message cache.
+  async readPage(before:number|null){
       const result=await this.http.request<{data:Record<string,unknown>[];prologue?:string}>('/api/chat/room/message/sync',{
-        room_id:this.target.roomID,block_user_random_ids:[],is_cowboy:0,msg_types:[0,1,3],limit:20,...(older?{before_id:chat.oldestHistoryID}:{})
+        room_id:this.target.roomID,block_user_random_ids:[],is_cowboy:0,msg_types:[0,1,3],limit:20,...(before!==null?{before_id:before}:{})
       },{signal:this.signal});this.signal.throwIfAborted();
       if(!Array.isArray(result.data))throw new Error('聊天记录格式错误');
       const organization=[2,3].includes(this.data.record?.originType??0);
@@ -65,9 +72,7 @@ export class TableChatService {
           messages.push({id:id>0?id:undefined,userID:Number(m.user_id||row.user_id)||undefined,name:m.name||'',headUrl:m.headUrl||'',sex:m.sex||0,timestamp,time:Chat.formatTimestamp(timestamp),content:m.msgType===1?'':m.message,emojiType:m.msgType===1?m.type:undefined,emojiPropCode:m.msgType===1?m.propCode:undefined});
         }catch{/* Skip malformed history entries, preserving cursor progress. */}
       }
-      chat.mergeHistoryPage(messages,prologue??(organization?result.prologue??null:null),prologue!==null,oldest,result.data.length>=20,!older);
-      if(!older){chat.markLatestHistorySynced(revision);if(chat.needsLatestHistorySync)await this.history(false,true);}
-    }catch(error){chat.failHistoryLoad();throw error;}
+      return {messages,prologue:prologue??(organization?result.prologue??null:null),fromHistory:prologue!==null,oldest,hasMore:result.data.length>=20};
   }
   async quickMessages():Promise<unknown>{
     const data=await this.http.request<{game_quick_message_config?:unknown}>('/api/config/global/config',{}, {signal:this.signal});

@@ -59,6 +59,7 @@ export class RoomRecordsService implements RoomRecords {
       return ()=>{off();this.signal.removeEventListener('abort',off);};
     }
     chatHistory(older=false,force=false):Promise<void>{return this.chatService?.history(older,force)??Promise.resolve();}
+    chatHistoryPage(before:number){return this.chatService?.readPage(before)??Promise.resolve({messages:[],oldest:null,hasMore:false});}
     sendChat(text:string,danmu:boolean):Promise<void>{return this.chatService?.send(text,danmu)??Promise.resolve();}
     chatQuickMessages():Promise<unknown>{return this.chatService?.quickMessages()??Promise.resolve([]);}
     async preloadPanels(refresh=false):Promise<void>{
