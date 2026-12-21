@@ -3,6 +3,7 @@ import { actionRendered } from './NetworkDiagnostics.js';
 const motions = ['dx.cards', 'dx.board', 'dx.bet', 'dx.fold', 'dx.collect', 'dx.payout'] as const;
 type Motion = (typeof motions)[number];
 type EventName = 'dx.deal' | 'dx.winner' | 'dx.clear' | Motion | 'dx.sample' | 'dx.release'
+  | 'dx.mode' | 'dx.special' | 'dx.panels' | 'dx.entry' | 'dx.leave' | 'dx.link'
   | 'dx.perf' | 'dx.countdown'
   | 'dx.resources' | 'dx.scene' | 'dx.load' | 'dx.cancel' | 'dx.asset' | 'dx.sound' | 'dx.build';
 

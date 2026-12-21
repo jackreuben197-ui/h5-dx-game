@@ -33,6 +33,7 @@ export class ReportView {
     private observers = element('div', 'mx-report-observers');
     private pagination: RecordPaginationView;
     private playerInfo: ReportPlayerInfoView;
+    get profileRoot(): HTMLElement { return this.playerInfo.root; }
     private values = new ReportValueFitter();
     private tick?: ReturnType<typeof setInterval>;
     constructor(readonly controller: ReportController, private readonly showBB = () => false) {

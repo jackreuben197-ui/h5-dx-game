@@ -186,13 +186,31 @@ export class TableView {
         this.roundMotion?.activeCount ?? 0, this.roundMotion?.scheduledCount ?? 0, this.sound.activeCount);
     } catch { /* Ignore unavailable metrics during teardown. */ }
   }
+  private panelObserver?: MutationObserver;
+  private previousMode = -1;
   private readonly sampleTable = (event?: Event) => {
     if (!this.root.isConnected) return;
     const detail = (event as CustomEvent | undefined)?.detail;
     if (detail?.full !== false) this.sampleResources(detail?.reason === 2 ? 2 : event ? 1 : 0);
+    this.sampleState();
+  };
+  private sampleState(): void {
     try {
       const appearance = this.tableAppearance;
       const media = this.options.records?.media;
+      const data = this.options.records?.data;
+      const room = data?.record;
+      if (room) {
+        const sub = room.subConfigsList ?? [];
+        const flags = Number(room.squidBase > 0 || sub.some(v => v.squidBase > 0))
+          | (Number(room.mushroomBase > 0 || room.mushroomMode > 0) << 1)
+          | (Number(room.criticalHit > 0 || sub.some(v => v.criticalHit > 0)) << 2)
+          | (Number(!!data.mtt) << 3);
+        if (this.previousMode !== flags) {
+          this.previousMode = flags;
+          tableDiagnostic('dx.mode', flags);
+        }
+      }
       tableDiagnostic('dx.sample',
         ['original', 'classic', 'balanced', 'oval'].indexOf(appearance.layout) + 1,
         effectiveDeskId(appearance, this.settings.deskType, this.options.ui?.staticDesks),
@@ -201,7 +219,7 @@ export class TableView {
         this.roundMotion?.activeCount ?? 0, this.roundMotion?.scheduledCount ?? 0,
         this.sound.activeCount, this.sound.cachedCount);
     } catch { /* Media may be tearing down. */ }
-  };
+  }
   private entryObserver=new ResizeObserver(()=>this.queueEntryButtons());
   private onVisible = () => {
     if (!document.hidden) this.relayout();
@@ -346,7 +364,7 @@ export class TableView {
       this.root.style.setProperty('--mx-felt-image', `url("${initialFelt}")`);
     }
     this.root.style.backgroundImage = initialFelt ? 'none' : `url("${skinDesk ?? resources.desk}")`;
-    const exit=()=>{try{options.records?.leaveTable?.();leave();}catch(error){this.toast.show(error);}};
+    const exit=()=>{try{options.records?.leaveTable?.();tableDiagnostic('dx.leave',1,0);leave();}catch(error){this.toast.show(error);}};
     const requestLeave=()=>{
       const d=(options.specialOperations??options.records)?.data,r=d?.record;
       if(r?.calltime===1&&d?.callTime.state.stay)this.confirmDialog.open({owner:'calltime-leave',message:()=>StringHelper.Format(i18nMgr.Get('UICallTimeQuitRoom'),[r.calltimeWinLine,r.calltimeLimit,r.calltimeWinLine]),cancel:()=>CPErrorCode.LanguageDescription(10013),commit:()=>i18nMgr.Get('UITexas_LeaveTheTable'),onCancel:()=>{},onCommit:exit});
@@ -434,7 +452,10 @@ export class TableView {
       this.resizeTable();
       const state=this.data.info.snapshot;if(state)this.onTable(state);
     };
-    this.settingsOff.push(this.settings.on(Settings.APPEARANCE_CHANGE,()=>{applyLayout();void appearance();}),this.settings.on(Settings.ACCOUNT_CHANGE,()=>{this.personalSettings.close();applyLayout();void appearance();}));
+    this.settingsOff.push(this.settings.on(Settings.APPEARANCE_CHANGE,()=>{
+      applyLayout();void appearance();
+      if (this.root.isConnected) this.sampleState();
+    }),this.settings.on(Settings.ACCOUNT_CHANGE,()=>{this.personalSettings.close();applyLayout();void appearance();}));
     this.root.dataset.tableLayout=this.layout.id;
     this.root.style.setProperty('--mx-table-text-scale',String(this.tableAppearance.tableTextSize/100));
     void appearance();
@@ -515,6 +536,25 @@ export class TableView {
     window.addEventListener('pageshow', this.onVisible);
     window.addEventListener('h5:viewport-stable', this.onVisible);
     window.addEventListener('h5:table-sample', this.sampleTable);
+    // Observe visibility only on known dialog roots. Never scan table content or read text.
+    const panels = [this.report?.root, this.history?.root, this.playerInfo.root, this.report?.profileRoot,
+      this.chat?.dialog.root, this.personalSettings.root, this.buyInView.root, this.squid?.result.root,
+      this.squid?.intro.root, this.insurance?.root, this.secondPcs?.root, this.confirmDialog.root,
+      this.mttReport?.dialog.root, roomDialog.root, this.emoji?.root, this.bringOut.root];
+    let previous = 0;
+    const changed = () => {
+      let mask = 0;
+      panels.forEach((root, i) => { if (root && !root.hidden) mask |= 1 << i; });
+      if (this.menu.overlay.getAttribute('aria-hidden') === 'false') mask |= 1 << 16;
+      if (mask !== previous) {
+        previous = mask;
+        tableDiagnostic('dx.panels', mask);
+      }
+    };
+    this.panelObserver = new MutationObserver(changed);
+    for (const root of panels) if (root) this.panelObserver.observe(root, { attributeFilter: ['hidden'] });
+    this.panelObserver.observe(this.menu.overlay, { attributeFilter: ['aria-hidden'] });
+    changed();
   }
   render(state: TableSnapshot): void {
     if (this.data.info.snapshot === state) return;
@@ -812,6 +852,7 @@ export class TableView {
   }
   destroy(): void {
     window.removeEventListener('h5:table-sample', this.sampleTable);
+    this.panelObserver?.disconnect();
     this.sampleResources(3);
     tableDiagnostic('dx.release', 0);
     this.roundMotion?.cancel(4);

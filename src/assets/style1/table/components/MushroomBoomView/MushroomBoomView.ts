@@ -1,4 +1,5 @@
 import { resourceURL } from '../../ResourcePath.js';
+import { cancelTracedAnimation, traceAnimation } from '../../../../../core/SpecialTrace.js';
 import config from './config.json';
 import { BindingScope } from '../../../../../binding/BindingScope.js';
 import { bindEvent } from '../../../../../binding/bindEvent.js';
@@ -28,8 +29,9 @@ export class MushroomBoomView {
   private changed():void {
     const s=this.data.criticalHit.state;if(s.start===this.started)return;this.started=s.start;
     if(this.opening){if(s.enabled&&s.start)this.opening.play('critical');else this.opening.stop('critical');return;}
-    this.animation?.cancel();this.start.hidden=!s.enabled||!s.start;if(!s.enabled||!s.start)return;
+    cancelTracedAnimation(this.animation);this.start.hidden=!s.enabled||!s.start;if(!s.enabled||!s.start)return;
     this.animation=this.start.animate(config.layout.startAnimation.frames,{duration:config.layout.startAnimation.duration});
+    traceAnimation('critical',this.animation);
     this.animation.onfinish=()=>{this.start.hidden=true;};
   }
   private criticalConfig(){const r=this.data.record;if(!r)return;const sub=r.subConfigsList.find(v=>v.criticalHit>0);return sub?{ante:sub.ante,rounds:sub.rounds,wait:r.rounds}:r.criticalHit>0?{ante:r.ante,rounds:r.rounds,wait:r.subConfigsList[0]?.rounds??0}:undefined;}
@@ -44,5 +46,5 @@ export class MushroomBoomView {
     const c=this.criticalConfig();if(c){lines.push(`${i18nMgr.Get('UIHitGamePlayTips4')}:${c.ante/((this.data.snapshot?.roomInfo?.smallBlind??0)*2)}BB`);const s=this.data.criticalHit.state;if(s.enabled)lines.push(`${i18nMgr.Get('UIHitGamePlayOpen')}:${s.round+1}/${c.rounds}`);}
     return lines;
   }
-  destroy():void {this.destroyed=true;this.animation?.cancel();this.bindings.destroy();this.mushroom.destroy();this.start.remove();this.guide.destroy();}
+  destroy():void {this.destroyed=true;cancelTracedAnimation(this.animation);this.bindings.destroy();this.mushroom.destroy();this.start.remove();this.guide.destroy();}
 }

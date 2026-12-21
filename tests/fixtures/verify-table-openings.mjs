@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import sharp from 'sharp';
 const { chromium, devices } = await import(process.env.MX_PLAYWRIGHT_MODULE || 'playwright-core');
 const openings = [
-  { button: '播放鱿鱼开场', file: 'squid/SquidGame.webp', duration: 1100, width: 2048, pixels: 768 },
+  { button: '播放鱿鱼开场', file: 'squid/SquidGame.webp', duration: 1100, width: 2048, pixels: 512 },
   { button: '播放暴击开场', file: 'critical/quanji.webp', duration: 1300, width: 480, pixels: 240 },
 ];
 for (const clip of openings) {
@@ -26,6 +26,10 @@ try {
         document.head.append(style);
       }, { once: true });
       window.openingDraws = 0;
+      window.specialEvents = [];
+      window.addEventListener('dx:table-diagnostic', ({ detail }) => {
+        if (detail.event === 'dx.special') window.specialEvents.push(detail.values);
+      });
       const draw = WebGLRenderingContext.prototype.drawElements;
       WebGLRenderingContext.prototype.drawElements = function (...args) {
         if (this.canvas.classList.contains('mx-emoji-canvas')) window.openingDraws++;
@@ -64,6 +68,10 @@ try {
         }, clip.width);
         assert.ok(aligned, 'WebP must match Spine anchor and scale');
         await image.waitFor({ state: 'detached', timeout: 4000 });
+        const events = await page.evaluate(() => window.specialEvents);
+        const kind = clip.file.startsWith('squid') ? 1 : 4;
+        const stages = events.filter(row => row[0] === kind && row[1] === 1).map(row => row[2]);
+        assert.deepEqual(stages.slice(-5), [1, 2, 3, 4, 7]);
         if (layout === 'balanced') {
           await play();
           await image.waitFor({ state: 'visible' });
@@ -73,11 +81,13 @@ try {
           // Removing src on a detached image can register a viewport listener.
           assert.ok((await playing.getAttribute('src'))?.includes(clip.file));
           await playing.dispose();
+          assert.deepEqual(await page.evaluate(() => window.specialEvents.slice(-2).map(row => row[2])), [5, 7]);
         }
         assert.equal(await page.locator('canvas.mx-emoji-canvas').count(), 0);
         assert.equal(await page.evaluate(() => window.openingDraws), 0);
       } else {
         await page.waitForFunction(() => window.openingDraws > 0, null, { timeout: 8000 });
+        await page.waitForFunction(() => window.specialEvents.some(row => row[1] === 2 && row[2] === 3));
         assert.equal(await page.locator('.mx-opening-image').count(), 0);
       }
       assert.deepEqual(errors, []);

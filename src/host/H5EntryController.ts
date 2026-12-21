@@ -1,4 +1,5 @@
 import type { GuestSitdownFlow } from '../logic/GuestSitdownFlow.js';
+import { tableDiagnostic } from '../core/TableDiagnostics.js';
 import { i18nMgr } from '../i18n/i18nMgr.js';
 import type { HostMessage, HostTransport } from './HostTransport.js';
 import type { ClientState, RoomTarget } from '../core/types.js';
@@ -37,6 +38,7 @@ export class H5EntryController {
       queueMicrotask(()=>{
         if(this.disposed||this.game.getState()!==state)return;
         if (state.error) this.toast(state.error);
+        tableDiagnostic('dx.leave', 5, 0);
         this.game.leave();
         if (this.partnerId > 0 && this.partnerEntryMode === 2) {
           this.transport.send('h5Show', { reason: 'partnerLeaveTable', partnerId: this.partnerId, entryMode: this.partnerEntryMode });
@@ -91,7 +93,10 @@ export class H5EntryController {
     const raw = message.payload,
       p = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
     if(message.action==='tableSitdownAuth'){
-      if(this.guest?.auth(p.state)&&p.state==='switching')this.game.leave();
+      if(this.guest?.auth(p.state)&&p.state==='switching'){
+        tableDiagnostic('dx.leave', 6, 0);
+        this.game.leave();
+      }
       return;
     }
     if(message.action==='syncPartnerMode'){
@@ -106,7 +111,12 @@ export class H5EntryController {
     if(message.action==='wsOpen'&&this.restoring&&this.matchesRestoreSocket(p.url)){
       const target=this.restoring;this.restoring=undefined;
       // H5 emits wsOpen immediately before REGISTER; defer entry until that send completes.
-      queueMicrotask(()=>{if(this.token&&this.game.getState().phase==='hidden')void this.game.enter(target);});
+      queueMicrotask(()=>{
+        if(this.token&&this.game.getState().phase==='hidden'){
+          tableDiagnostic('dx.entry', 3);
+          void this.game.enter(target);
+        }
+      });
     }
     if(message.action==='enterTable'||message.action==='enterMtt'){
       if(this.game.getState().phase==='hidden')
@@ -122,7 +132,10 @@ export class H5EntryController {
       ['h5Ready', 'syncToken', 'enterTable', 'enterMtt'].includes(message.action) &&
       typeof p.token === 'string'
     ) {
-      if (this.token && this.token !== p.token) this.game.leave();
+      if (this.token && this.token !== p.token) {
+        tableDiagnostic('dx.leave', 6, 0);
+        this.game.leave();
+      }
       partnerMode.clearForToken(p.token);
       if (!p.token || (this.token && this.token !== p.token && !partnerMode.matchesToken(p.token))) { this.partnerId = 0; this.partnerEntryMode = 0; }
       this.token = p.token;
@@ -149,6 +162,7 @@ export class H5EntryController {
     if (message.action === 'exitTable' || (message.action === 'syncToken' && p.token === '')) {
       this.restoring=undefined;
       try{this.saveResume(null);}catch{}
+      tableDiagnostic('dx.leave', message.action === 'exitTable' ? 7 : 6, 0);
       this.game.leave();
       return;
     }
@@ -164,6 +178,7 @@ export class H5EntryController {
         this.transport.send('h5Hide');
         return;
       }
+      tableDiagnostic('dx.entry', 2);
       void this.game.enter({roomID, matchID, roomType:Number(info?.type ?? 512), observer:!!p.isLookOn, clubID:this.currentClubID || Number(info?.club_id ?? 0)});
       return;
     }
@@ -193,6 +208,7 @@ export class H5EntryController {
       )
         return;
       this.guest?.entering(roomID);
+      tableDiagnostic('dx.entry', 1);
       void this.game.enter({ roomID, roomType, matchID: 0, clubID, observer: false });
     } catch (error) {
       this.toast(error instanceof Error ? error.message : '入桌参数错误');

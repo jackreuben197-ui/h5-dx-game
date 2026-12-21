@@ -132,6 +132,51 @@ test('settlement watch refreshes stay live so they do not cancel an in-flight pa
   assert.equal(snapshots[1].watch.reveal, false);
   for (const snapshot of snapshots) assert.equal(snapshot.presentation, 'live');
 });
+test('late native cancellation cannot replace the next animation checkpoint', async t => {
+  const {traceAnimation, cancelTracedAnimation} = await import('../.test-build/core/SpecialTrace.js');
+  const previous = globalThis.window;
+  globalThis.window = new EventTarget();
+  t.after(() => {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  });
+  const phases = [];
+  window.addEventListener('dx:table-diagnostic', ({detail}) => phases.push(detail.values[2]));
+  const old = Object.assign(new EventTarget(), {cancel() {}});
+  const next = new EventTarget();
+  traceAnimation('mushroom', old);
+  cancelTracedAnimation(old);
+  traceAnimation('mushroom', next);
+  old.dispatchEvent(new Event('cancel'));
+  next.dispatchEvent(new Event('finish'));
+  assert.deepEqual(phases, [1, 2, 3, 5, 7, 1, 2, 3, 4, 7]);
+});
+test('diagnostics distinguish link loss from an authoritative room exit without logging identifiers', async t => {
+  const previous = globalThis.window;
+  globalThis.window = new EventTarget();
+  t.after(() => {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  });
+  const trace = [];
+  window.addEventListener('dx:table-diagnostic', ({detail}) => {
+    if (['dx.link', 'dx.leave'].includes(detail.event)) trace.push([detail.event, ...detail.values]);
+  });
+  for (const [reason, cause] of [[pb.Def.LeaveReason.LR_FORCE, 2], [pb.Def.LeaveReason.LR_GAME_END, 3],
+    [pb.Def.LeaveReason.LR_AUTO_EXCEED_MAX_TIMES, 4], [pb.Def.LeaveReason.LR_ACTIVE, 1]]) {
+    const c = await setup(t);
+    c.transport.emit('wsReconnectFailed', {});
+    assert.deepEqual(trace.splice(0), [['dx.link', 2]]);
+    assert.ok(!c.updates.some(u => u.type === 'closed'));
+    const notice = new pb.ServerMessageLeaveNotification();
+    notice.setReason(reason);
+    await frame(c, pb.Code.MSG_S_LEAVE_NOTIFICATION, notice, 999);
+    assert.deepEqual(trace, []);
+    await frame(c, pb.Code.MSG_S_LEAVE_NOTIFICATION, notice);
+    assert.deepEqual(trace.splice(0), [['dx.leave', cause, reason]]);
+    assert.equal(c.updates.at(-1).type, 'closed');
+  }
+});
 test('diagnostics isolate accepted hands, stale messages and cancelled animation batches', async t => {
   const c = await setup(t);
   const previous = globalThis.window;

@@ -200,6 +200,8 @@ export class MxRoomHost implements RoomHost {
       transport.subscribe((message) => {
         if (['wsClosed','wsReconnecting','wsReconnected','wsReconnectFailed'].includes(message.action))
           this.current?.diagnostics?.connection(message.action);
+        if (this.current?.entered && message.action === 'wsReconnectFailed') tableDiagnostic('dx.link', 2);
+        if (this.current?.entered && message.action === 'wsReconnected') tableDiagnostic('dx.link', 1);
         const configPayload=message.payload as {raw?:Record<string,unknown>;items?:Parameters<PrivateUcChargeStore['setFromH5Sync']>[0]['items']}|undefined;
         if(message.action==='syncGlobalConfig' && configPayload?.raw)this.globalConfig.setConfig(configPayload.raw);
         if(message.action==='syncDiamondConfig' && configPayload?.raw){
@@ -354,7 +356,10 @@ export class MxRoomHost implements RoomHost {
           context.receive({type:'transfer',snapshot:this.project(data,target)});
           for(const packet of context.packets.splice(0))this.apply(packet,context);
         },()=>{if(active())context.receive({type:'snapshot',snapshot:this.project(data,target)});},
-        ()=>{if(active())context.receive({type:'closed',roomID:target.roomID,matchID:target.matchID,reason:''});});
+        ()=>{if(active()){
+          tableDiagnostic('dx.leave', 8, 0);
+          context.receive({type:'closed',roomID:target.roomID,matchID:target.matchID,reason:''});
+        }});
       signal.addEventListener('abort',()=>this.mttLifecycle?.destroy(),{once:true});
     }
     this.updateTableSettings();
@@ -398,6 +403,10 @@ export class MxRoomHost implements RoomHost {
     if (packet.code === this.pb?.Code.MSG_S_LEAVE_NOTIFICATION) {
       const body = this.pb.ServerMessageLeaveNotification.deserializeBinary(packet.body).toObject();
       if(this.mttLifecycle?.leave(body))return;
+      const reasons = this.pb.Def.LeaveReason;
+      const cause = body.reason === reasons.LR_FORCE ? 2 : body.reason === reasons.LR_GAME_END ? 3
+        : body.reason === reasons.LR_ACTIVE ? 1 : 4;
+      tableDiagnostic('dx.leave', cause, body.reason);
       this.current = undefined;
       this.roomData.clear();
       context.receive({

@@ -1,4 +1,5 @@
 import { componentBox } from '../../ComponentBox.js';
+import { cancelTracedAnimation, SpecialTrace, traceAnimation } from '../../../../../core/SpecialTrace.js';
 import { usesReducedTableRendering } from '../../layouts/stage-scaling.js';
 import { resourceURL } from '../../ResourcePath.js';
 import viewConfig from './config.json';
@@ -30,6 +31,7 @@ export class SquidView {
  private started=0;private resultSerial=0;private noticeSerial=0;
  private closeTimer?:ReturnType<typeof setTimeout>;private loop?:ReturnType<typeof setInterval>;
  private animation?:Animation;private pending=false;
+ private settlement?:SpecialTrace;
  constructor(private records:SpecialOperations,private actions:SeatingActions,private confirm:TableConfirmDialog,private failed:(error:unknown)=>void,private opening?: import('../../../effects/OpeningSpineEffect.js').OpeningSpineEffect, private guideArt?: TableUiConfig['guideArt'], private entryChanged:()=>void=()=>{}){
   for(const name of ['squid_bg_red','squid_end_bg','squid_reward_bg']){this.root.style.setProperty(`--${name}`,`url("${url(name)}")`);this.result.root.style.setProperty(`--${name}`,`url("${url(name)}")`);}
   this.result.panel.classList.add('mx-dialog-glass');
@@ -54,6 +56,8 @@ export class SquidView {
   this.result.show(false);
   for(const animation of this.result.content.getAnimations({subtree:true}))animation.cancel();
   this.result.content.replaceChildren();
+  this.settlement?.release();
+  this.settlement=undefined;
  }
  @bindEvent(SquidData.CHANGE,'squid')
  private render():void {
@@ -62,15 +66,29 @@ export class SquidView {
   this.join.hidden=!s.showJoin;this.stand.hidden=!s.enabled||!s.seat;
   this.entryChanged();
   if(s.notice&&s.noticeSerial!==this.noticeSerial)this.failed(i18nMgr.Get(s.notice));this.noticeSerial=s.noticeSerial;
-  if(s.start!==this.started){this.started=s.start;if(this.opening){if(s.start)this.opening.play('squid');else this.opening.stop('squid');}else if(s.start){this.animation?.cancel();this.start.hidden=false;this.animation=this.start.animate(viewConfig.layout.startAnimation.frames,{duration:viewConfig.layout.startAnimation.duration});this.animation.onfinish=()=>{this.start.hidden=true;};}}
+  if(s.start!==this.started){
+   this.started=s.start;
+   if(this.opening){if(s.start)this.opening.play('squid');else this.opening.stop('squid');}
+   else if(s.start){
+    cancelTracedAnimation(this.animation);this.start.hidden=false;
+    this.animation=this.start.animate(viewConfig.layout.startAnimation.frames,{duration:viewConfig.layout.startAnimation.duration});
+    traceAnimation('squid',this.animation);
+    this.animation.onfinish=()=>{this.start.hidden=true;};
+   }
+  }
   if(s.resultSerial!==this.resultSerial){this.resultSerial=s.resultSerial;this.closeResult();
+   if(s.results.length)this.settlement=new SpecialTrace('settlement','dom');
+   let fade:Animation|undefined;
    if(s.results.length){this.result.content.append(element('h2','mx-squid-result-title',()=>i18nMgr.Get('MX_SquidRoundEnded')));const card=element('div','mx-squid-result-card'),header=element('div','mx-squid-result-header'),title=element('img','mx-squid-over');title.src=this.guideArt?.squidResult ?? url('resultSquid');header.append(title);const list=element('div','mx-squid-result-list');card.append(header,list);this.result.content.append(card);
     s.results.forEach((v,index)=>{const row=element('div','mx-squid-result-row'),avatar=element('img',''),identity=element('div',''),score=element('strong','');
      avatar.src=v.avatar;const id=element('small','');id.append(element('span','mx-squid-id-label','ID'),document.createTextNode(String(v.userID)));identity.append(element('div','',()=>StringHelper.LengthNick(v.nick||'-')),id);score.textContent=StringHelper.GetSignedLongString(v.money);score.dataset.sign=v.money>0?'positive':v.money<0?'negative':'zero';row.append(avatar,identity,score);
      if(!v.isPunish&&v.rate>0)row.append(element('span','mx-squid-reward',()=>`${v.rate}X ${i18nMgr.Get('UISquidEndReward')}`));
-     if(!this.reduced)row.animate([{opacity:0},{opacity:1}],{duration:66,delay:index*66,fill:'backwards'});
+     if(!this.reduced)fade=row.animate([{opacity:0},{opacity:1}],{duration:66,delay:index*66,fill:'backwards'});
      list.append(row);});
-    if(this.reduced)list.animate([{opacity:0},{opacity:1}],{duration:150});
+    if(this.reduced)fade=list.animate([{opacity:0},{opacity:1}],{duration:150});
+    const trace=this.settlement;
+    trace?.playing();
+    fade?.addEventListener('finish',()=>trace?.finish(),{once:true});
     this.result.show(true);this.closeTimer=setTimeout(()=>this.closeResult(),5000);
    }
   }
@@ -121,5 +139,5 @@ export class SquidView {
   left.onclick=()=>{clearInterval(this.loop);page=(page+2)%3;render();};right.onclick=()=>{clearInterval(this.loop);page=(page+1)%3;render();};
   this.intro.content.replaceChildren(title,bar,picture,text,left,right,toggle.root,footer);render();this.intro.show(true);this.loop=setInterval(()=>{page=(page+1)%3;render();},2000);
  }
- destroy():void{this.closeResult();clearInterval(this.loop);this.animation?.cancel();this.bindings.destroy();this.result.destroy();this.intro.destroy();this.root.remove();}
+ destroy():void{this.closeResult();clearInterval(this.loop);cancelTracedAnimation(this.animation);this.bindings.destroy();this.result.destroy();this.intro.destroy();this.root.remove();}
 }

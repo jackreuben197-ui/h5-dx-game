@@ -1,4 +1,5 @@
 import { componentBox } from '../../ComponentBox.js';
+import { cancelTracedAnimation, traceAnimation } from '../../../../../core/SpecialTrace.js';
 import { resourceURL } from '../../ResourcePath.js';
 import config from './config.json';
 import { viewportAnchor } from '../../LocalFrame.js';
@@ -33,12 +34,13 @@ export class MushroomView {
     this.root.dataset.side=seat.side<0?'right':'left';this.root.style.setProperty('--mushroom-side',String(seat.side));
     this.amount.textContent=StringHelper.GetLongString(s.pool);this.count.textContent=String(s.count);
     if(!first)return;
-    this.motion?.cancel();this.mirror?.cancel();this.amount.style.opacity=this.count.style.opacity='1';
+    cancelTracedAnimation(this.motion);this.mirror?.cancel();this.amount.style.opacity=this.count.style.opacity='1';
     const previous=s.animate&&s.previousSeat?this.position(s.previousSeat):undefined;
     if(previous){
       this.amount.style.opacity=this.count.style.opacity='0';
       this.mirror=this.icon.animate([{transform:`scaleX(${previous.side})`},{transform:`scaleX(${seat.side})`}],{duration:config.layout.moveMs,easing:'cubic-bezier(.215,.61,.355,1)'});
       this.motion=this.root.animate([{transform:`translate(${previous.x-seat.x}px,${previous.y-seat.y}px) scale(${previous.scale})`},{transform}],{duration:config.layout.moveMs,easing:'cubic-bezier(.215,.61,.355,1)'});
+      traceAnimation('mushroom',this.motion);
       this.motion.onfinish=()=>{this.amount.style.opacity=this.count.style.opacity='1';};
     }
   }
@@ -54,5 +56,5 @@ export class MushroomView {
     if(!unit)return;const scale=Number(node.dataset.scale??1),side=node.dataset.edge==='right'?-1:1;
     return {node,x:(r.x-stage.left)/unit+config.layout.offsetX*scale*side,y:(r.y-stage.top)/unit+config.layout.offsetY*scale,scale,side};
   }
-  destroy():void {this.destroyed=true;this.markSeat();this.motion?.cancel();this.mirror?.cancel();this.bindings.destroy();this.root.remove();}
+  destroy():void {this.destroyed=true;this.markSeat();cancelTracedAnimation(this.motion);this.mirror?.cancel();this.bindings.destroy();this.root.remove();}
 }
