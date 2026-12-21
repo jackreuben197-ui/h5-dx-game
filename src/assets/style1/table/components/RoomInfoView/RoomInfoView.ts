@@ -1,11 +1,13 @@
 import { i18nMgr } from '../../../../../i18n/i18nMgr.js';
 import { componentBox } from '../../ComponentBox.js';
 import { element } from '../../dom.js';
+import { usesReducedTableRendering } from '../../layouts/stage-scaling.js';
 import config from './config.json';
 import './layout.css';
 
 export interface RoomInfoContent {
   compact: boolean;
+  squid?: boolean;
   name: string;
   game: string;
   id: string;
@@ -24,6 +26,11 @@ export class RoomInfoView {
   private track = element('span', 'mx-room-info-track');
   private text = element('span', 'mx-room-info-text');
   private repeat = element('span', 'mx-room-info-repeat');
+  private readonly reduced = usesReducedTableRendering(document);
+  private page = element('span', 'mx-room-info-page');
+  private pages: string[] = [];
+  private pageIndex = 0;
+  private pageTimer?: ReturnType<typeof setInterval>;
   private read?: () => RoomInfoContent;
   private compact = false;
   private frame = 0;
@@ -37,7 +44,8 @@ export class RoomInfoView {
     this.repeat.hidden = true;
     this.heading.append(this.name, this.game);
     this.track.append(this.text, this.repeat);
-    this.details.append(this.track);
+    this.page.hidden = true;
+    this.details.append(this.track, this.page);
     this.observer.observe(this.details);
     this.observer.observe(this.text);
     i18nMgr.register(this);
@@ -65,8 +73,16 @@ export class RoomInfoView {
     this.setText(this.name, content.name.replace(/\s+/g, ' ').trim());
     this.setText(this.game, content.game);
     this.setText(this.id, content.id);
-    const details = content.details.map(value => value.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' · ');
-    this.setText(this.text, details);
+    const items = content.details.map(value => value.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const details = items.join(' · ');
+    if (this.reduced && content.squid && items.length > 1) {
+      if (!this.text.childElementCount || this.text.textContent !== details) {
+        this.text.replaceChildren(...items.flatMap((item, i) =>
+          i ? [' · ', element('span', '', item)] : [element('span', '', item)]));
+      }
+    } else if (this.text.childElementCount || this.text.textContent !== details) {
+      this.text.textContent = details;
+    }
     this.setText(this.repeat, details);
     this.root.setAttribute('aria-label', `${content.name} ${content.game}\n${content.id}\n${details}`);
     this.queueLayout();
@@ -82,6 +98,7 @@ export class RoomInfoView {
       this.frame = 0;
       const width = this.details.clientWidth, textWidth = this.text.offsetWidth;
       if (!width || textWidth <= width) { this.stop(); return; }
+      if (this.text.childElementCount && this.showPages(width)) return;
       const gap = parseFloat(getComputedStyle(this.track).columnGap) || 0;
       const distance = textWidth + gap;
       // Live counters can change every second without restarting the ticker's delay.
@@ -99,7 +116,45 @@ export class RoomInfoView {
     });
   }
 
+  // Keep the full line laid out for ResizeObserver, even while showing static pages.
+  private showPages(width: number): boolean {
+    const items = Array.from(this.text.children) as HTMLElement[];
+    if (items.some(item => item.offsetWidth > width)) return false;
+    const pages: string[] = [];
+    let start = items[0]!.offsetLeft;
+    for (const item of items) {
+      if (!pages.length || item.offsetLeft + item.offsetWidth - start > width - 1) {
+        start = item.offsetLeft;
+        pages.push(item.textContent!);
+      } else {
+        pages[pages.length - 1] += ' · ' + item.textContent;
+      }
+    }
+    if (this.pageTimer === undefined) {
+      this.stop();
+      this.track.style.visibility = 'hidden';
+      this.page.hidden = false;
+      this.pageTimer = setInterval(() => {
+        if (document.hidden || !this.root.isConnected) return;
+        this.pageIndex = (this.pageIndex + 1) % this.pages.length;
+        this.setText(this.page, this.pages[this.pageIndex]!);
+      }, 3000);
+    }
+    this.pages = pages;
+    this.pageIndex %= pages.length;
+    this.setText(this.page, pages[this.pageIndex]!);
+    return true;
+  }
+
   private stop(): void {
+    if (this.pageTimer !== undefined) {
+      clearInterval(this.pageTimer);
+      this.pageTimer = undefined;
+      this.pageIndex = 0;
+      this.pages = [];
+      this.page.hidden = true;
+      this.track.style.visibility = '';
+    }
     this.animation?.cancel();
     this.animation = undefined;
     this.scrollKey = '';

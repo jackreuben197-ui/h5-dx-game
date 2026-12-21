@@ -788,12 +788,13 @@ export class TableView {
         const seconds = m.getUpBlindRemainingSeconds();
         if (seconds > 0) lines.push(`${i18nMgr.Get('UITexasReport_Text_MatchZmsysjTip')} ${seconds}s`);
       }
-      const extra = [...(this.squid?.infoLines() ?? []), ...(this.mushroomBoom?.infoLines() ?? []), ...(this.jackpot?.infoLines() ?? [])];
+      const squidLines = this.squid?.infoLines() ?? [];
+      const extra = [...squidLines, ...(this.mushroomBoom?.infoLines() ?? []), ...(this.jackpot?.infoLines() ?? [])];
       const room = this.options.records?.data;
       const details = lines.slice(3);
       if ((room?.record?.insuranceOn ?? 0) > 0) details.push(i18nMgr.Get('UITexas_InsuranceMode'));
       if (room?.snapshot?.roomInfo?.delaySeeCard) details.push(i18nMgr.Get('adaptation20088'));
-      return { compact: this.layout.compactRoomInfo, name: state.name,
+      return { compact: this.layout.compactRoomInfo, squid: squidLines.length > 0, name: state.name,
         game: i18nMgr.Get((state.pokerType ?? 0) === 2 ? 'PokerType_2' : (state.gameType ?? 0) > 0 ? 'UITexasInfo_Omaha' : 'GameType_0'),
         id: lines[2]!, details: details.concat(extra), legacy: lines.concat(extra) };
     });

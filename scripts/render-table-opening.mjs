@@ -4,7 +4,8 @@ import sharp from 'sharp';
 const { chromium } = await import(process.env.MX_PLAYWRIGHT_MODULE || 'playwright-core');
 // node scripts/render-table-opening.mjs squid|critical
 const clips = {
-  squid: { path: 'squid/SquidGame', width: 768, height: 264, designWidth: 2048, scale: 0.1, duration: 1100 },
+  // Keep the Spine framing and 20 fps playback, reduce decoded pixels on the lightweight path.
+  squid: { path: 'squid/SquidGame', width: 512, height: 176, designWidth: 2048, scale: 0.1, duration: 1100 },
   critical: { path: 'critical/quanji', width: 240, height: 480, designWidth: 480, scale: 1, duration: 1300, fit: 900 },
 };
 const clip = clips[process.argv[2]];

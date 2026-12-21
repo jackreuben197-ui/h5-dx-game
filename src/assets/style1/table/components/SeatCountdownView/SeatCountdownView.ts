@@ -27,6 +27,7 @@ export class SeatCountdownView {
   private keep = false;
   private frame = 0;
   private maskStep = -1;
+  private dotStep = -1;
   constructor(private readonly rounded=false) {
     this.root.classList.toggle('mx-seat-timer-rounded',rounded);
     this.root.hidden = true; i18nLabel.bind(this.root, () => i18nMgr.Get("MX_ActionCountdown", [], "操作倒计时"), 'aria-label');
@@ -81,19 +82,20 @@ export class SeatCountdownView {
       const angle = step / config.layout.progressSteps * 360;
       this.ring.style.maskImage = `conic-gradient(from 0deg, transparent 0deg ${angle}deg, #000 ${angle}deg 360deg)`;
     }
-    let target = ballProgress * this.totalLength;
-    for (let i = 0; i < this.lengths.length; i++) {
-      const length = this.lengths[i]!;
-      if (target <= length) {
-        const a = this.points[i]!, b = this.points[i + 1]!, progress = target / length;
-        const x = a.x + (b.x - a.x) * progress, y = a.y + (b.y - a.y) * progress;
-        const angle = -Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
-        this.handle.style.transform = `translate(${x}px, ${-y}px) rotate(${angle}deg)`;
-        break;
-      }
-      target -= length;
-    }
     const table=this.root.closest<HTMLElement>('.mx-table');
+    // Keep the clock and ring independent of the small moving endpoint.
+    const dotStep = Math.floor(step / 3);
+    if (dotStep !== this.dotStep) {
+      this.dotStep = dotStep;
+      this.positionDot(ballProgress, table);
+    }
+    const seconds = String(Math.ceil(remaining));
+    if (this.root.dataset.remaining !== seconds) this.root.dataset.remaining = seconds;
+    if (this.keep && this.keepSeconds.textContent !== `${seconds}s`) this.keepSeconds.textContent = `${seconds}s`;
+    tableDiagnostics(table)?.countdown(this.root, remaining, this.timer.deadline, this.timer.seat, this.keep);
+    this.frame = requestAnimationFrame(this.update);
+  };
+  private positionDot(ballProgress: number, table: HTMLElement | null): void {
     const balanced=table?.dataset.tableLayout==='balanced';
     if(this.rounded||balanced){
       // Align the endpoint center with the middle of the rounded progress stroke.
@@ -109,13 +111,21 @@ export class SeatCountdownView {
         distance=projection+Math.sqrt(Math.max(0,projection*projection-2*corner*corner+radius*radius));
       }
       this.handle.style.transform=`translate(${dx*distance}px, ${dy*distance}px)`;
+      return;
     }
-    const seconds = String(Math.ceil(remaining));
-    if (this.root.dataset.remaining !== seconds) this.root.dataset.remaining = seconds;
-    if (this.keep && this.keepSeconds.textContent !== `${seconds}s`) this.keepSeconds.textContent = `${seconds}s`;
-    tableDiagnostics(table)?.countdown(this.root, remaining, this.timer.deadline, this.timer.seat, this.keep);
-    this.frame = requestAnimationFrame(this.update);
-  };
-  stop(): void { cancelAnimationFrame(this.frame); this.frame = 0; this.maskStep = -1; this.timer = undefined; this.root.hidden = true; }
+    let target = ballProgress * this.totalLength;
+    for (let i = 0; i < this.lengths.length; i++) {
+      const length = this.lengths[i]!;
+      if (target <= length) {
+        const a = this.points[i]!, b = this.points[i + 1]!, progress = target / length;
+        const x = a.x + (b.x - a.x) * progress, y = a.y + (b.y - a.y) * progress;
+        const angle = -Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+        this.handle.style.transform = `translate(${x}px, ${-y}px) rotate(${angle}deg)`;
+        break;
+      }
+      target -= length;
+    }
+  }
+  stop(): void { cancelAnimationFrame(this.frame); this.frame = 0; this.maskStep = this.dotStep = -1; this.timer = undefined; this.root.hidden = true; }
   destroy(): void { this.stop(); this.root.remove(); }
 }

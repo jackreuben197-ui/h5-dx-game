@@ -19,7 +19,8 @@
   text-overflow: ellipsis;
 }
 .mx-room-info-game { flex-shrink: 0; }
-.mx-room-info-details { overflow: hidden; }
+.mx-room-info-details { position: relative; overflow: hidden; }
+.mx-room-info-page { position: absolute; inset: 0; text-align: center; }
 .mx-room-info-track {
   display: inline-flex;
   min-width: 100%;

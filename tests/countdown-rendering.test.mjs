@@ -25,7 +25,7 @@ test('countdown masks use their small source images in production instead of an 
   }
 });
 
-test('60 fps countdown bounds mask variants, keeps smooth motion and expires at the server deadline', () => {
+test('60 fps countdown covers the ring in 3 degree steps and expires at the server deadline', () => {
   const previous = Object.fromEntries(['countdownNode', 'requestAnimationFrame', 'cancelAnimationFrame'].map(key => [key, globalThis[key]]));
   const oldNow = Date.now, frames = new Map(), nodes = new Map();
   let now = 100000, serial = 0;
@@ -55,7 +55,17 @@ test('60 fps countdown bounds mask variants, keeps smooth motion and expires at 
     advance(1);
     const masks = nodes.get('mx-seat-timer-ring').writes.filter(([key]) => key === 'maskImage');
     assert.ok(masks.length <= 360, `mask writes: ${masks.length}`);
-    assert.ok(nodes.get('mx-seat-timer-dot').writes.length >= 1400, 'handle motion still follows every animation frame');
+    const dot = nodes.get('mx-seat-timer-dot');
+    const moves = () => dot.writes.filter(([key]) => key === 'transform').map(([, value]) => value);
+    const path = moves();
+    assert.equal(path.length, 120);
+    assert.equal(new Set(path).size, 120);
+    for (const [index, value] of path.entries()) {
+      const [, x, y] = value.match(/^translate\(([^,]+)px, ([^)]+)px\)/);
+      const angle = Math.atan2(Number(x), -Number(y)) * 180 / Math.PI;
+      const error = (angle - 3 * index + 540) % 360 - 180;
+      assert.ok(Math.abs(error) < 1, 'dot tracks the ring clockwise');
+    }
     assert.equal(view.root.hidden, true);
     assert.equal(frames.size, 0, 'expired timers release their animation callback');
 
@@ -64,7 +74,9 @@ test('60 fps countdown bounds mask variants, keeps smooth motion and expires at 
     const stalledTimer = { seat: 1, deadline: now / 1000 + 10, totalTime: 10 };
     view.render(stalledTimer);
     assert.equal(view.root.dataset.remaining, '10');
+    const start = moves().at(-1);
     advance(2000);
+    assert.notEqual(moves().at(-1), start);
     assert.equal(view.root.dataset.remaining, '8', 'a delayed frame skips elapsed seconds');
     view.render({ ...stalledTimer });
     assert.equal(view.root.dataset.remaining, '8', 'an unrelated snapshot cannot restart the clock');
@@ -79,11 +91,28 @@ test('60 fps countdown bounds mask variants, keeps smooth motion and expires at 
     view.render({ seat: 1, deadline: now / 1000 + 10, totalTime: 10 }, true);
     const ring = nodes.get('mx-seat-timer-ring');
     const before = ring.writes.length;
+    const dotBefore = moves().length;
     view.render({ seat: 1, deadline: now / 1000 + 20, totalTime: 20 }, true);
+    assert.equal(moves().length, dotBefore + 1);
     assert.equal(ring.writes.length, before + 1);
     assert.equal(view.root.hidden, false);
     assert.equal(nodes.get('mx-seat-keep-seconds').textContent, '20s');
     view.destroy(); assert.equal(frames.size, 0);
+
+    for (const rounded of [false, true]) {
+      view = new SeatCountdownView(rounded);
+      view.root.closest = () => ({ dataset: { tableLayout: 'balanced', orientation: 'portrait' } });
+      view.render({ seat: 1, deadline: now / 1000 + 10, totalTime: 10 });
+      const writes = () => nodes.get('mx-seat-timer-dot').writes.filter(([k]) => k === 'transform');
+      assert.equal(writes().length, 1, 'rounded path does not write an intermediate polygon position');
+      advance(16);
+      assert.equal(writes().length, 1);
+      advance(100);
+      assert.equal(writes().length, 2);
+      assert.ok(writes().every(([, value]) => !/rotate|NaN/.test(value)));
+      view.destroy();
+      assert.equal(frames.size, 0);
+    }
   } finally {
     view?.destroy(); Date.now = oldNow;
     for (const [key, value] of Object.entries(previous)) {
