@@ -5,9 +5,16 @@ import { EmojiSpineAssets, type SpineClipConfig } from './EmojiSpineAssets.js';
 export interface EmojiAnchor { x: number; y: number; scale: number; rotation?: number; opacity?: number; maxSize?: number; clip?: DOMRectReadOnly; }
 export type EffectAnchor = (elapsed: number, duration: number) => EmojiAnchor | null;
 interface Bounds { x: number; y: number; size: number; }
+interface PropPage {
+    image: Promise<HTMLImageElement>;
+    texture?: spine.webgl.GLTexture;
+    users: number;
+}
+interface PropPages { urls: Set<string>; released: boolean; }
 interface ClipEntry {
     task: Promise<spine.SkeletonData>;
     textures: spine.webgl.GLTexture[];
+    pages?: PropPages;
     users: number;
     bytes: number;
 }
@@ -21,6 +28,9 @@ export class EmojiSpineRenderer {
     private renderer: spine.webgl.SkeletonRenderer;
     private projection = new spine.webgl.Matrix4();
     private data = new Map<string, ClipEntry>();
+    // The table's prop atlases use the same linear filtering and clamp mode.
+    // Share identical pages only within this WebGL context, never animation state.
+    private propPages = new Map<string, PropPage>();
     private idleTimer?: ReturnType<typeof setTimeout>;
     private readonly reduced = usesReducedTableRendering(document);
     private bounds = new Map<string, Bounds>();
@@ -57,12 +67,42 @@ export class EmojiSpineRenderer {
         this.canvas.addEventListener('webglcontextrestored', this.contextRestored);
         document.addEventListener('visibilitychange', this.visibility);
     }
-    private async decode(config: SpineClipConfig, textures: spine.webgl.GLTexture[]): Promise<spine.SkeletonData> {
-        const asset = await EmojiSpineAssets.load(config);
-        if (this.dead) throw new DOMException('Disposed', 'AbortError');
+    private acquirePage(pages: PropPages, url: string): Promise<HTMLImageElement> {
+        if (this.dead || pages.released) throw new DOMException('Disposed', 'AbortError');
+        let page = this.propPages.get(url);
+        if (!page) {
+            page = {image: EmojiSpineAssets.loadImage(url), users: 0};
+            this.propPages.set(url, page);
+        }
+        if (!pages.urls.has(url)) {
+            pages.urls.add(url);
+            page.users++;
+        }
+        return page.image;
+    }
+    private disposeEntry(entry: ClipEntry): void {
+        entry.textures.splice(0).forEach(texture => texture.dispose());
+        if (!entry.pages || entry.pages.released) return;
+        entry.pages.released = true;
+        for (const url of entry.pages.urls) {
+            const page = this.propPages.get(url);
+            if (page && --page.users === 0) {
+                page.texture?.dispose();
+                this.propPages.delete(url);
+            }
+        }
+        entry.pages.urls.clear();
+    }
+    private async decode(config: SpineClipConfig, textures: spine.webgl.GLTexture[], pages?: PropPages): Promise<spine.SkeletonData> {
+        const asset = pages
+            ? await EmojiSpineAssets.loadProp(config, url => this.acquirePage(pages, url))
+            : await EmojiSpineAssets.load(config);
+        if (this.dead || pages?.released) throw new DOMException('Disposed', 'AbortError');
         const atlas = new spine.TextureAtlas(asset.atlas, name => {
             const image = asset.images.get(name);
             if (!image) throw new Error('Missing emoji texture ' + name);
+            const page = pages && this.propPages.get(image.src);
+            if (page) return page.texture ??= new spine.webgl.GLTexture(this.context, image);
             const texture = new spine.webgl.GLTexture(this.context, image);
             textures.push(texture);
             return texture;
@@ -76,23 +116,47 @@ export class EmojiSpineRenderer {
         let entry = this.data.get(key);
         if (!entry) {
             const textures: spine.webgl.GLTexture[] = [];
-            const task = this.decode(config, textures).then(data => {
+            const pages = config.propCode === 'throw' ? {urls: new Set<string>(), released: false} : undefined;
+            const task = this.decode(config, textures, pages).then(data => {
                 entry!.bytes = textures.reduce((sum, texture) => {
                     const image = texture.getImage();
                     return sum + image.width * image.height * 4;
                 }, 0);
                 return data;
             }).catch(error => {
-                textures.splice(0).forEach(texture => texture.dispose());
-                this.data.delete(key);
+                this.disposeEntry(entry!);
+                if (this.data.get(key) === entry) this.data.delete(key);
                 throw error;
             });
-            entry = {task, textures, users: 0, bytes: 0};
+            entry = {task, textures, pages, users: 0, bytes: 0};
         }
         this.data.delete(key);
         this.data.set(key, entry);
         entry.users++;
         return entry;
+    }
+    // A sequence holds one reference across delayed or chained clips. Individual
+    // play() calls also take references, including when several throws overlap.
+    retainProp(config: SpineClipConfig): {ready: Promise<unknown>; release(): void} {
+        const entry = this.load(config);
+        let released = false;
+        return {
+            ready: entry.task,
+            release: () => {
+                if (released) return;
+                released = true;
+                this.releaseEntry(config.spine, entry);
+            },
+        };
+    }
+    private releaseEntry(key: string, entry: ClipEntry): void {
+        entry.users--;
+        if (!entry.pages) {
+            this.trim((this.reduced ? 4 : 8) * 1024 * 1024);
+        } else if (!entry.users && this.data.get(key) === entry) {
+            this.data.delete(key);
+            this.disposeEntry(entry);
+        }
     }
     private trim(budget: number): void {
         let bytes = 0;
@@ -100,7 +164,7 @@ export class EmojiSpineRenderer {
         for (const [key, entry] of this.data) {
             if (budget && bytes <= budget) break;
             if (entry.users && !this.dead) continue;
-            entry.textures.splice(0).forEach(texture => texture.dispose());
+            this.disposeEntry(entry);
             this.data.delete(key);
             bytes -= entry.bytes;
         }
@@ -123,10 +187,7 @@ export class EmojiSpineRenderer {
         const entry = owned ? undefined : this.load(config);
         const release = () => {
             owned?.splice(0).forEach(texture => texture.dispose());
-            if (entry) {
-                entry.users--;
-                this.trim((this.reduced ? 4 : 8) * 1024 * 1024);
-            }
+            if (entry) this.releaseEntry(config.spine, entry);
             this.scheduleIdle();
         };
         try {

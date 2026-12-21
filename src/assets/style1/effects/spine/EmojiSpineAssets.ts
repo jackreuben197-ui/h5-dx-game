@@ -30,6 +30,15 @@ export class EmojiSpineAssets {
         if (!url) throw new Error(`Missing emoji asset: ${path}`);
         return new URL(url, import.meta.url).href;
     }
+    // Throw props hold their pages in the renderer until the last active sequence ends.
+    // Do not insert these large atlases into the general emoji LRU.
+    static loadProp(config: SpineClipConfig, acquire: (url: string) => Promise<HTMLImageElement>): Promise<EmojiSpineAsset> {
+        return this.read(config, acquire).catch(error => {
+            // A table can close while the atlas or skeleton is still in flight.
+            if (error?.name !== 'AbortError') tableDiagnostic('dx.asset', 3, error?.name === 'TimeoutError' ? 1 : 2);
+            throw error;
+        });
+    }
     static load(config: SpineClipConfig): Promise<EmojiSpineAsset> {
         let pending = this.pending.get(config.spine);
         const size = this.sizes.get(config.spine);
@@ -51,7 +60,16 @@ export class EmojiSpineAssets {
         }
         return pending;
     }
-    private static async read(config: SpineClipConfig): Promise<EmojiSpineAsset> {
+    static loadImage(url: string): Promise<HTMLImageElement> {
+        return new Promise<HTMLImageElement>((resolve, reject) => {
+            const img = new Image(); img.crossOrigin = 'anonymous';
+            const timer = setTimeout(() => { img.src = ''; reject(new Error('Emoji texture timeout')); }, 15000);
+            img.onload = () => { clearTimeout(timer); img.decode().then(() => resolve(img), reject); };
+            img.onerror = () => { clearTimeout(timer); reject(new Error('Emoji texture failed')); };
+            img.src = url;
+        });
+    }
+    private static async read(config: SpineClipConfig, acquire = this.loadImage): Promise<EmojiSpineAsset> {
         const path = config.assetGroup === 'diamond' ? `spine/diamond/${config.spine.split('/').at(-1)}` : `spine/${config.assetGroup || 'prop'}/${config.spine.split('/').slice(-2).join('/')}`;
         const read = async (suffix: string) => {
             const url = config.file ? config.file(config.spine.split('/').at(-1)! + suffix) : this.url(path + suffix);
@@ -63,13 +81,8 @@ export class EmojiSpineAssets {
         const names = [...atlas.matchAll(/^([^\r\n]+\.png)\s*$/gm)].map(m => m[1]!.trim());
         const images = new Map<string, HTMLImageElement>();
         await Promise.all(names.map(async name => {
-            const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-                const img = new Image(); img.crossOrigin = 'anonymous';
-                const timer = setTimeout(() => { img.src = ''; reject(new Error('Emoji texture timeout')); }, 15000);
-                img.onload = () => { clearTimeout(timer); img.decode().then(() => resolve(img), reject); };
-                img.onerror = () => { clearTimeout(timer); reject(new Error('Emoji texture failed')); };
-                img.src = config.file ? config.file(name) : this.url(`${path.slice(0, path.lastIndexOf('/') + 1)}${name}`);
-            });
+            const url = config.file ? config.file(name) : this.url(`${path.slice(0, path.lastIndexOf('/') + 1)}${name}`);
+            const image = await acquire(url);
             images.set(name, image);
         }));
         return {atlas, binary: new Uint8Array(binary), images};
