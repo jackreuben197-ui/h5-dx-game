@@ -16,17 +16,17 @@ const mocks={
   }
   export function element(...args){return new Node(...args)}`,
   box:'export const componentBox=node=>node;',
-  previews:`import {element} from 'qa:dom'; export class LayoutPreview{root=element('img','mx-layout-preview')} export class DeskPreview{root=element('img','mx-settings-desk-thumb')}`,
+  previews:`import {element} from 'qa:dom'; export class LayoutPreview{root=element('img','mx-layout-preview')} export class BettingLayoutPreview{root;constructor(mode){this.root=element('span','mx-betting-layout-preview');this.root.dataset.bettingLayout=mode}} export class DeskPreview{root=element('img','mx-settings-desk-thumb')}`,
   skin:'export const cardBacks={red:"red.svg",green:"green.svg",blue:"blue.svg",indigo:"indigo.svg",black:"black.svg",gold:"gold.svg"};',
   sprites:'export const SpriteAtlas={paint(){}};',
   resources:'export const AppearanceResources={desk:async()=>{},cards:async()=>{}};',
   i18n:'export const i18nMgr={language:"zh_CN",Get:key=>key};',
   labels:'export const i18nLabel={bind(){}};',
 };
-const aliases={ComponentBox:'box',dom:'dom',TableSkin:'skin',LayoutPreview:'previews',DeskPreview:'previews',SpriteAtlas:'sprites',AppearanceResources:'resources',i18nMgr:'i18n',i18nLabel:'labels'};
+const aliases={ComponentBox:'box',dom:'dom',TableSkin:'skin',LayoutPreview:'previews',BettingLayoutPreview:'previews',DeskPreview:'previews',SpriteAtlas:'sprites',AppearanceResources:'resources',i18nMgr:'i18n',i18nLabel:'labels'};
 const built=await build({stdin:{contents:`export {PersonalSettingsView} from './src/assets/style1/table/components/PersonalSettingsView/PersonalSettingsView.ts';export {AppearanceResources} from 'qa:resources';`,resolveDir:process.cwd()},bundle:true,write:false,format:'esm',loader:{'.css':'empty'},plugins:[{name:'settings-assets',setup(b){
   b.onResolve({filter:/TexasGamePersonalSettings\.js$/},()=>({path:new URL('../.test-build/data/TexasGamePersonalSettings.js',import.meta.url).href,external:true}));
-  b.onResolve({filter:/^qa:|(?:ComponentBox|dom|TableSkin|LayoutPreview|DeskPreview|SpriteAtlas|AppearanceResources|i18nMgr|i18nLabel)\.js$/},args=>({path:args.path.startsWith('qa:')?args.path.slice(3):aliases[args.path.split('/').at(-1).replace('.js','')],namespace:'settings-test'}));
+  b.onResolve({filter:/^qa:|(?:ComponentBox|dom|TableSkin|LayoutPreview|BettingLayoutPreview|DeskPreview|SpriteAtlas|AppearanceResources|i18nMgr|i18nLabel)\.js$/},args=>({path:args.path.startsWith('qa:')?args.path.slice(3):aliases[args.path.split('/').at(-1).replace('.js','')],namespace:'settings-test'}));
   b.onLoad({filter:/.*/,namespace:'settings-test'},args=>({contents:mocks[args.path]}));
 }}]});
 const {PersonalSettingsView,AppearanceResources}=await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64'));
@@ -190,5 +190,64 @@ test('choosing a felt color retains a pending card face selection',async()=>{
   find(view,'mx-settings-colors').children[2].onclick();
   load.resolve();await next();
   assert.equal(settings.pokerCardType,2);assert.equal(settings.tableAppearance.style,'solid');
+  view.destroy();
+});
+
+test('system settings expose mute-all and power-saving switches defaulting to off across all four table layouts',t=>{
+  const values=new Map(),original=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)}});
+  t.after(()=>{if(original)Object.defineProperty(globalThis,'localStorage',original);else delete globalThis.localStorage;});
+  const settings=new TexasGamePersonalSettings('settings-system-switches');
+  settings.setAccount(101);
+  const view=new PersonalSettingsView(settings);
+  const system=find(view,'mx-settings-system');
+  assert.equal(system.children.length,3);
+  const bySetting=id=>system.children.find(row=>row.dataset.setting===id)?.querySelector('.mx-settings-switch');
+  const sound=bySetting('sound'),mute=bySetting('oneKeyMute'),powerSaving=bySetting('oneKeyPowerSaving');
+  assert.ok(sound&&mute&&powerSaving);
+  assert.equal(mute.getAttribute('aria-checked'),'false');
+  assert.equal(powerSaving.getAttribute('aria-checked'),'false');
+  for(const layout of ['original','classic','balanced','oval']){
+    settings.updateAppearance({layout});
+    assert.equal(find(view,'mx-settings-tabs').children[2].hidden,false);
+    mute.onclick();
+    assert.equal(settings.oneKeyMute,true);
+    assert.equal(mute.getAttribute('aria-checked'),'true');
+    powerSaving.onclick();
+    assert.equal(settings.oneKeyPowerSaving,true);
+    assert.equal(powerSaving.getAttribute('aria-checked'),'true');
+    mute.onclick();
+    powerSaving.onclick();
+    assert.equal(settings.oneKeyMute,false);
+    assert.equal(settings.oneKeyPowerSaving,false);
+    assert.equal(mute.getAttribute('aria-checked'),'false');
+    assert.equal(powerSaving.getAttribute('aria-checked'),'false');
+  }
+  mute.onclick();
+  powerSaving.onclick();
+  settings.setAccount(102);
+  assert.equal(mute.getAttribute('aria-checked'),'false');
+  assert.equal(powerSaving.getAttribute('aria-checked'),'false');
+  settings.setAccount(101);
+  assert.equal(mute.getAttribute('aria-checked'),'true');
+  assert.equal(powerSaving.getAttribute('aria-checked'),'true');
+  view.destroy();
+});
+
+test('betting layout options render thumbnail previews and update bettingLayout',()=>{
+  const settings=new TexasGamePersonalSettings('settings-betting-previews');
+  const view=new PersonalSettingsView(settings);
+  const group=find(view,'mx-settings-betting-layouts');
+  assert.equal(group.children.length,3);
+  assert.deepEqual(group.children.map(b=>b.dataset.bettingLayout),['original','round','mixed']);
+  for(const option of group.children){
+    const preview=option.querySelector('.mx-betting-layout-preview');
+    assert.ok(preview,'each betting layout option must include a thumbnail preview');
+    assert.equal(preview.dataset.bettingLayout,option.dataset.bettingLayout);
+    option.onclick();
+    assert.equal(settings.appearance.bettingLayout,option.dataset.bettingLayout);
+    assert.equal(option.getAttribute('aria-pressed'),'true');
+    assert.equal(group.children.filter(b=>b.getAttribute('aria-pressed')==='true').length,1);
+  }
   view.destroy();
 });

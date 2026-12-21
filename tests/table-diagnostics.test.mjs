@@ -2,22 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {TableDiagnostics,tableDiagnostics} from '../.test-build/logic/TableDiagnostics.js';
 import {HttpClient} from '../.test-build/net/http/HttpClient.js';
+import {retainResourceFootprint,resourceFootprint} from '../.test-build/logic/ResourceFootprint.js';
 
-function fixture(t,send=async()=>{},automaticUploads=true){
- const keys=['window','document','navigator','screen','devicePixelRatio','innerWidth','innerHeight','requestAnimationFrame','cancelAnimationFrame','localStorage','PerformanceObserver'];
+function fixture(t,send=async()=>{},options={}){
+ const keys=['window','document','navigator','screen','devicePixelRatio','innerWidth','innerHeight','requestAnimationFrame','cancelAnimationFrame','localStorage','sessionStorage','PerformanceObserver'];
  const saved=new Map(keys.map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
  const frames=new Map();let serial=0,now=100,wall=1700000000000;
  const win=new EventTarget(),doc=Object.assign(new EventTarget(),{hidden:false});
- const storage=new Map();
+ const storage=new Map(),session=options.storage??new Map();
+ const memoryDescriptor=Object.getOwnPropertyDescriptor(performance,'memory');
+ if(options.memory)Object.defineProperty(performance,'memory',{value:options.memory,configurable:true});
  const globals={window:win,document:doc,navigator:{userAgent:'Audit Browser',platform:'Web',hardwareConcurrency:4},screen:{width:390,height:844},devicePixelRatio:2,innerWidth:390,innerHeight:844,
   requestAnimationFrame:fn=>{frames.set(++serial,fn);return serial;},cancelAnimationFrame:id=>frames.delete(id),
-  localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},PerformanceObserver:undefined};
+  localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},
+  sessionStorage:{getItem:k=>session.get(k)??null,setItem:(k,v)=>session.set(k,v),removeItem:k=>session.delete(k)},PerformanceObserver:undefined};
  for(const [k,v]of Object.entries(globals))Object.defineProperty(globalThis,k,{value:v,configurable:true,writable:true});
- const root=Object.assign(new EventTarget(),{getElementsByTagName:()=>({length:100}),querySelector:()=>null});
- const diagnostics=new TableDiagnostics({roomID:42,matchID:0,roomType:512,gameType:0,handNum:1,mySeat:0},send,{now:()=>now,wall:()=>wall},automaticUploads);
+ const root=Object.assign(new EventTarget(),{getElementsByTagName:()=>({length:100}),querySelector:()=>null,querySelectorAll:()=>options.elements??[]});
+ const diagnostics=new TableDiagnostics({roomID:42,matchID:0,roomType:512,gameType:0,handNum:1,mySeat:0},send,{now:()=>now,wall:()=>wall},options!==false);
+ diagnostics.recoveryScope=options.scope;
  diagnostics.attach(root,()=>({layout:'balanced',scaling:'zoom'}));
- t.after(()=>{diagnostics.destroy();for(const [k,descriptor]of saved){if(descriptor)Object.defineProperty(globalThis,k,descriptor);else delete globalThis[k];}});
- return {diagnostics,root,doc,win,frames,advance(ms){now+=ms;wall+=ms;},clockShift(ms){wall+=ms;}};
+ t.after(()=>{diagnostics.destroy();if(memoryDescriptor)Object.defineProperty(performance,'memory',memoryDescriptor);else delete performance.memory;for(const [k,descriptor]of saved){if(descriptor)Object.defineProperty(globalThis,k,descriptor);else delete globalThis[k];}});
+ return {diagnostics,root,doc,win,frames,session,advance(ms){now+=ms;wall+=ms;},clockShift(ms){wall+=ms;}};
 }
 const drain=()=>new Promise(resolve=>setImmediate(resolve));
 const snapshot=body=>JSON.parse(body.records[0].extra_data);
@@ -195,4 +200,81 @@ test('a visible two-digit skip is captured even when raw elapsed time is under 1
  await f.diagnostics.upload();
  const event=snapshot(sent[0]).events.find(e=>e.type==='countdown-jump');
  assert.equal(event.data.previousDisplay,11);assert.equal(event.data.currentDisplay,9);assert.equal(event.data.displayDeltaSeconds,2);
+});
+
+test('high heap usage and growing heap are sampled automatically without a frame stall',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const MiB=1048576,memory={usedJSHeapSize:128*MiB,jsHeapSizeLimit:512*MiB},sent=[];
+ const f=fixture(t,async b=>sent.push(b),{memory,scope:'audit-account'});
+ for(let i=0;i<1900;i++){f.advance(16);if(i>1800)memory.usedJSHeapSize=210*MiB;f.diagnostics.frame();}
+ t.mock.timers.tick(250);await drain();
+ assert.equal(sent.length,1);assert.equal(snapshot(sent[0]).reason,'memory-growth');
+ assert.ok(snapshot(sent[0]).memorySamples.length<=13);
+ assert.equal(snapshot(sent[0]).memory.processMemoryMeasured,false);
+ assert.ok(f.session.has('mx_table_health:audit-account'));
+ memory.usedJSHeapSize=450*MiB;
+ for(let i=0;i<4500;i++){f.advance(16);f.diagnostics.frame();}
+ t.mock.timers.tick(250);await drain();
+ assert.equal(sent.length,2);assert.equal(snapshot(sent[1]).reason,'memory-pressure');
+ f.diagnostics.destroy();assert.equal(f.session.size,0);
+});
+
+test('resource census is bounded, does not retain image URLs, and large Canvas buffers trigger',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const sent=[],elements=[{tagName:'CANVAS',width:4096,height:4096},
+  ...Array.from({length:600},()=>({tagName:'IMG',naturalWidth:100,naturalHeight:200,src:'SECRET-image-url'}))];
+ const f=fixture(t,async b=>sent.push(b),{elements,scope:'audit-account'});
+ t.mock.timers.tick(250);await drain();
+ assert.equal(sent.length,1);const data=snapshot(sent[0]);
+ assert.equal(data.reason,'render-resource-pressure');assert.equal(data.memory.resourceScanTruncated,true);
+ assert.equal(data.memory.images,511);assert.equal(data.memory.decodedImageBytesEstimate,80000);
+ assert.equal(data.memory.canvasBackingBytesEstimate,64*1048576);
+ assert.equal(JSON.stringify(sent).includes('SECRET-image-url'),false);
+ assert.equal([...f.session.values()].join('').includes('SECRET-image-url'),false);
+});
+
+test('an unclosed scoped session is reported on next attachment with only a whitelisted checkpoint',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const at=1700000000000,storage=new Map([['mx_table_health:audit-account',JSON.stringify({
+  version:1,sessionID:'previous-session-123',at:at-15000,visible:true,roomID:7,mySeat:2,maxFrameGapMs:2200,
+  memory:{at:at-15000,usedJSHeapSize:300000000,secret:'SECRET_TOKEN'},secret:'SECRET_TOKEN',
+ })]]),sent=[];
+ const f=fixture(t,async b=>sent.push(b),{scope:'audit-account',storage});
+ t.mock.timers.tick(250);await drain();
+ assert.equal(sent.length,1);const data=snapshot(sent[0]);
+ assert.equal(data.reason,'previous-session-unclosed');assert.equal(data.previousSession.roomID,7);
+ assert.equal(data.previousSession.memory.usedJSHeapSize,300000000);
+ assert.equal(JSON.stringify(sent).includes('SECRET_TOKEN'),false);
+ f.win.dispatchEvent(new Event('pagehide'));
+ assert.equal(storage.size,0);
+ f.doc.hidden=true;f.doc.dispatchEvent(new Event('visibilitychange'));
+ assert.equal(storage.size,0,'late visibilitychange after pagehide must not recreate a crash marker');
+ f.doc.hidden=false;f.win.dispatchEvent(new Event('pageshow'));
+ assert.equal(storage.size,1,'bfcache restoration resumes checkpointing');
+ f.diagnostics.destroy();assert.equal(storage.size,0);
+});
+
+test('old, malformed and other-account checkpoints are not reported as current-account crashes',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const storage=new Map([
+  ['mx_table_health:other-account',JSON.stringify({version:1,sessionID:'previous-1234',at:1700000000000})],
+  ['mx_table_health:audit-account',JSON.stringify({version:1,sessionID:'previous-1234',at:1699990000000,visible:true,memory:{at:1699990000000}})],
+ ]),sent=[],f=fixture(t,async b=>sent.push(b),{scope:'audit-account',storage});
+ t.mock.timers.tick(250);await drain();assert.equal(sent.length,0);
+ await f.diagnostics.upload();assert.equal(snapshot(sent[0]).previousSession,null);
+ f.diagnostics.visibility(false);assert.equal(JSON.parse(storage.get('mx_table_health:audit-account')).visible,false);
+ f.diagnostics.destroy();assert.ok(storage.has('mx_table_health:other-account'));
+});
+
+test('retained CSS/Spine caches detect resource pressure even without a JS heap API',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const releaseA=retainResourceFootprint('imageCache',100*1048576),releaseB=retainResourceFootprint('spineImages',32*1048576);
+ t.after(()=>{releaseA();releaseB();});
+ const sent=[],f=fixture(t,async b=>sent.push(b));
+ t.mock.timers.tick(250);await drain();
+ assert.equal(sent.length,1);const data=snapshot(sent[0]);assert.equal(data.reason,'render-resource-pressure');
+ assert.equal(data.memory.cachedImageBytesEstimate,100*1048576);assert.equal(data.memory.cachedSpineImages,1);
+ releaseA();releaseA();releaseB();
+ assert.deepEqual(resourceFootprint().imageCache,{count:0,bytes:0});
+ f.advance(15000);await f.diagnostics.upload();assert.equal(snapshot(sent.at(-1)).memory.cachedSpineImageBytesEstimate,0);
 });

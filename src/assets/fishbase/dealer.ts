@@ -27,7 +27,9 @@ export function positionDealer(table: HTMLElement, count: number, bottomSeat: nu
   const referenceWidth = ovalHero ? 58.5 : 70;
   const classic = portrait && layout === 'classic';
   const classicUnit = w / (slot === 0 ? 60 : 62);
-  const diameter = classic ? 30 * classicUnit : w * (portrait && ring ? 20.9 / referenceWidth : .38);
+  const bettingHero = portrait && seat.classList.contains('mx-seat-mine') &&
+    (table.dataset.bettingLayout === 'mixed' || table.dataset.bettingLayout === 'round');
+  const diameter = bettingHero ? w * .498 : classic ? 30 * classicUnit : w * (portrait && ring ? 20.9 / referenceWidth : .38);
   const radius = diameter / 2 + 2;
   let preferred: Point = slot === 0 ? [-.72, .16] : [0, -.5 - radius / w];
   if (ring && portrait) {
@@ -94,6 +96,8 @@ export function positionDealer(table: HTMLElement, count: number, bottomSeat: nu
   const detachedBet = table.querySelector(`.mx-seat-bets[data-seat="${seat.dataset.seat}"] .mx-seat-bet:not([hidden])`);
   if (detachedBet?.getClientRects().length) labels.push(detachedBet.getBoundingClientRect());
   const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(n, high));
+  // New portrait controls put the hero to the left of the hand. Keep DX collision checks.
+  if (bettingHero) preferred = [1 / 3, .22];
   const candidates: Point[] = [preferred, [inward*.46,-.46], [inward*.46,.46], [-inward*.46,-.46], [-inward*.46,.46], [0,-.72], [0,.72]]
     .map(([x,y]) => [cx+x*w,cy+y*w] as Point);
   const [px,py] = candidates[0]!;

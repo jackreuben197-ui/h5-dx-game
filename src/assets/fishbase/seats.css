@@ -34,6 +34,10 @@
   z-index: 10;
 }
 .mx-game[data-skin-family="fishbase"] .mx-dealer::after { content: "D"; }
+/* The DX dealer is already centered with translate. Avoid a second offset from the new layout. */
+.mx-game[data-skin-family="fishbase"] .mx-table:is([data-betting-layout="mixed"],[data-betting-layout="round"]) .mx-seat.mx-seat-mine > .mx-dealer {
+  margin: 0;
+}
 
 .mx-game[data-skin-family="fishbase"] .mx-table[data-table-layout=classic][data-orientation=portrait] .mx-seat[data-edge=bottom]:not(.mx-seat-mine,.mx-empty-seat) {
   & .mx-player-info { top: calc(58.8 * 199px / 54); }

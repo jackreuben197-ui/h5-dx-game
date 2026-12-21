@@ -1,5 +1,6 @@
 import type { HttpClient } from '../net/http/HttpClient.js';
 import { tableDiagnostic } from '../core/TableDiagnostics.js';
+import { TableHealth, type TableRecovery } from './TableHealth.js';
 
 export interface DiagnosticContext {
   roomID: number; matchID: number; roomType: number; gameType: number;
@@ -80,6 +81,11 @@ export class TableDiagnostics {
   private lastPacketAt = 0;
   private inFlight?: Promise<string>;
   private abortUpload?: () => void;
+  private health = new TableHealth();
+  private previousSession?: TableRecovery;
+  private recoveryScope?: string;
+  private pageHidden = false;
+  private lastHealthRisk?: string;
   private countdowns = new WeakMap<HTMLElement, {remaining:number; deadline:number; hand:number; seat:number; keep:boolean; now:number; wall:number}>();
   constructor(
     context: DiagnosticContext,
@@ -89,10 +95,11 @@ export class TableDiagnostics {
   ) {
     this.context = {...context}; this.stats = this.empty(); this.lastPointer = this.clock.now();
   }
-  static forHttp(context: DiagnosticContext, http: HttpClient, signal: AbortSignal): TableDiagnostics {
+  static forHttp(context: DiagnosticContext, http: HttpClient, signal: AbortSignal, recoveryScope?: string): TableDiagnostics {
     const controller=new AbortController(),abort=()=>controller.abort();
     signal.addEventListener('abort',abort,{once:true});
     const diagnostic=new TableDiagnostics(context, body => http.request('/api/stats/client/click/log', body, {signal:controller.signal}));
+    diagnostic.recoveryScope=recoveryScope;
     diagnostic.abortUpload=()=>{signal.removeEventListener('abort',abort);abort();};
     if(signal.aborted)diagnostic.destroy();
     return diagnostic;
@@ -135,6 +142,7 @@ export class TableDiagnostics {
     this.countdowns=new WeakMap();
     if(visible)this.resumedAt=this.clock.now();
     this.event(visible?'foreground':'background');
+    this.checkpoint(true);
   }
   /** Called from the actual timer, after its DOM remaining value was updated. */
   countdown(node: HTMLElement, remaining: number, deadline: number, seat: number, keep: boolean): void {
@@ -189,6 +197,7 @@ export class TableDiagnostics {
     if (this.perfWindows.length >= 6 || this.lowWindows >= 2 || summary.maxFrameGapMs >= 500 ||
         Math.max(summary.maxLongTaskMs,summary.maxPacketQueueMs,summary.maxApplyMs,summary.maxRenderMs) >= 100)
       this.flushPerformance(this.lowWindows >= 2);
+    this.sampleHealth(now);
     if(this.lowWindows>=2 && now-this.resumedAt>10000)this.trigger('low-raf-fps');
   }
   // Reuse the existing five-second samples. No per-frame or per-packet storage writes.
@@ -211,6 +220,23 @@ export class TableDiagnostics {
       this.perfWindows.push(this.summary(now));
     this.stats=this.empty();
     this.flushPerformance();
+  }
+  private checkpoint(force = false): void {
+    if(this.pageHidden || this.dead || !this.active)return;
+    this.health.checkpoint(this.clock.wall(),this.clock.now(),this.visible,this.context.roomID,
+      this.context.mySeat??0,Math.max(this.stats.maxGap,...this.summaries.map(s=>s.maxFrameGapMs)),force);
+  }
+  private sampleHealth(now: number): void {
+    const sample=this.health.sample(this.clock.wall(),now);
+    const risk=this.health.risk(sample);
+    const changed=risk!==this.lastHealthRisk;this.lastHealthRisk=risk;
+    if(risk){
+      if(changed)this.event(risk,{usedJSHeapSize:sample.usedJSHeapSize,jsHeapSizeLimit:sample.jsHeapSizeLimit,
+        canvasBackingBytesEstimate:sample.canvasBackingBytesEstimate,cachedImageBytesEstimate:sample.cachedImageBytesEstimate,
+        cachedSpineImageBytesEstimate:sample.cachedSpineImageBytesEstimate,decodedAudioBytes:sample.decodedAudioBytes});
+      this.trigger(risk);
+    }
+    this.checkpoint(changed&&!!risk);
   }
   private trigger(reason: string): void {
     if (!this.automaticUploads) return;
@@ -256,13 +282,15 @@ export class TableDiagnostics {
       if(gl&&info)this.environment.gpu={renderer:String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)).slice(0,256),vendor:String(gl.getParameter(info.UNMASKED_VENDOR_WEBGL)).slice(0,128)};
     }catch{/* No active/accessible game WebGL context. */}
     const nav=typeof navigator==='undefined'?undefined:navigator as Navigator & {connection?:{effectiveType?:string;rtt?:number};deviceMemory?:number};
-    const mem=typeof performance==='undefined'?undefined:(performance as Performance & {memory?:{usedJSHeapSize?:number;jsHeapSizeLimit?:number}}).memory;
+    const memory=this.health.sample(this.clock.wall(),this.clock.now(),true);
     const c=this.context;
-    const snapshot={schemaVersion:1,diagnosticID,sessionID:this.sessionID,reason,at:this.clock.wall(),
+    const snapshot={schemaVersion:2,diagnosticID,sessionID:this.sessionID,reason,at:this.clock.wall(),
       context:{...c,role:this.role()},environment:this.environment,
       network:{effectiveType:nav?.connection?.effectiveType??null,rtt:finite(nav?.connection?.rtt),
         heartbeatRttMs:null,heartbeatRttSupported:false,reconnects:this.reconnects,lastPacketAgoMs:this.lastPacketAt?finite(this.clock.now()-this.lastPacketAt):null},
-      memory:{usedJSHeapSize:finite(mem?.usedJSHeapSize),jsHeapSizeLimit:finite(mem?.jsHeapSizeLimit),domNodes:this.root?.getElementsByTagName('*').length??null},
+      memory:{...memory,domNodes:memory.domNodes??this.root?.getElementsByTagName('*').length??null,
+        processMemoryMeasured:false,resourceBytesAreEstimates:true},memorySamples:this.health.samples,
+      previousSession:this.previousSession??null,
       timing:{sinceResumeMs:finite(this.clock.now()-this.resumedAt),sincePointerMs:this.pointerObserved?finite(this.clock.now()-this.lastPointer):null,
         idleMs:finite(this.clock.now()-this.lastPointer),pointerObserved:this.pointerObserved},
       paintTimingMeasured:false,recordTimeUnit:'milliseconds',simulatorDetection:'unsupported',hardwareModelDetection:'unsupported',
@@ -275,18 +303,19 @@ export class TableDiagnostics {
   }
   attach(root: HTMLElement, readContext?: () => Partial<DiagnosticContext>): () => void {
     if(this.dead)return ()=>{};
-    this.detach();this.root=root;this.readContext=readContext;this.active=true;this.visible=!document.hidden;this.stats=this.empty();this.lastFrame=0;
+    this.detach();this.root=root;this.readContext=readContext;this.active=true;this.visible=!document.hidden;this.pageHidden=false;this.stats=this.empty();this.lastFrame=0;
     if(!this.pointerObserved)this.lastPointer=this.clock.now();
     roots.set(root,this);
     this.environment={userAgent:navigator.userAgent.slice(0,512),platform:navigator.platform,
       screen:{width:screen.width,height:screen.height},devicePixelRatio:devicePixelRatio,
       hardwareConcurrency:finite(navigator.hardwareConcurrency),deviceMemory:finite((navigator as Navigator & {deviceMemory?:number}).deviceMemory),
       longTaskSupported:false,loafSupported:false,gpu:null,gpuSource:'existing-table-context-only',
+      wasDiscarded:(document as Document & {wasDiscarded?:boolean}).wasDiscarded??null,
       clientModule:import.meta.url.split('/').pop()?.split('?')[0],viewport:{width:innerWidth,height:innerHeight}};
     // Reuse an existing game context at report time; never create a diagnostic GPU context.
     const pointer=()=>{this.lastPointer=this.clock.now();this.pointerObserved=true;};
-    const visible=()=>{this.visibility(!document.hidden);cancelAnimationFrame(this.raf);if(!document.hidden)this.raf=requestAnimationFrame(loop);};
-    const hide=()=>{this.visibility(false);cancelAnimationFrame(this.raf);};
+    const visible=(event:Event)=>{if(event.type==='pageshow')this.pageHidden=false;this.visibility(!document.hidden);cancelAnimationFrame(this.raf);if(!document.hidden&&!this.pageHidden)this.raf=requestAnimationFrame(loop);};
+    const hide=()=>{this.pageHidden=true;this.visibility(false);this.health.clean();cancelAnimationFrame(this.raf);};
     const snapshot=()=>{
       if (this.visible && this.clock.now()-this.stats.start>=1000) this.finishPerformance();
       else this.flushPerformance();
@@ -298,7 +327,7 @@ export class TableDiagnostics {
       window.removeEventListener('h5:diagnostic-snapshot',snapshot);
       window.removeEventListener('h5:table-sample',sample);
     });
-    const lost=()=>{this.event('webgl-context-lost');this.trigger('webgl-context-lost');};
+    const lost=()=>{this.event('webgl-context-lost');this.sampleHealth(this.clock.now());this.trigger('webgl-context-lost');};
     const error=(e:ErrorEvent)=>{if(e.error){this.event('window-error',{name:errorName(e.error)});this.trigger('window-error');}};
     const rejection=(e:PromiseRejectionEvent)=>{this.event('unhandled-rejection',{name:errorName(e.reason)});this.trigger('unhandled-rejection');};
     const loop=()=>{if(!this.active||this.dead||document.hidden)return;this.frame();this.raf=requestAnimationFrame(loop);};
@@ -313,11 +342,17 @@ export class TableDiagnostics {
       try{const observer=new PerformanceObserver(list=>{for(const e of list.getEntries())this.longTask(e.duration,loaf);});observer.observe({type,buffered:false});this.observers.push(observer);this.environment[loaf?'loafSupported':'longTaskSupported']=true;}catch{/* Unsupported observers remain unavailable. */}
     }
     this.event('attached',{role:this.role()});
+    const previous=this.health.start(root,this.sessionID,this.recoveryScope);
+    const age=previous?this.clock.wall()-previous.at:-1;
+    this.previousSession=previous && previous.sessionID!==this.sessionID && age>=0 && age<=1800000?previous:undefined;
+    this.sampleHealth(this.clock.now());
+    if(this.previousSession){this.event('previous-session-unclosed',{ageMs:age,previousVisible:this.previousSession.visible});this.trigger('previous-session-unclosed');}
     if(this.visible)this.raf=requestAnimationFrame(loop);
     return ()=>{if(this.root===root)this.detach();};
   }
   private detach(): void {
     if(this.active && this.visible)this.finishPerformance();
+    this.health.stop();
     this.active=false;if(this.raf && typeof cancelAnimationFrame==='function')cancelAnimationFrame(this.raf);this.raf=0;
     clearTimeout(this.pendingAuto);this.pendingAuto=undefined;
     this.cleanup.splice(0).forEach(off=>off());this.observers.splice(0).forEach(o=>o.disconnect());

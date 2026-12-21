@@ -8,6 +8,7 @@ import otherAtlas from '../../resources/spine/allin-other/skeleton.atlas?raw';
 import otherBinary from '../../resources/spine/allin-other/skeleton.skel?url';
 import otherImage from '../../resources/spine/allin-other/skeleton.png?url';
 import type { SeatEffect } from '../SeatEffects.js';
+import { retainResourceFootprint } from '../../../../logic/ResourceFootprint.js';
 export interface SpineAsset { atlas: string; data: string | Uint8Array; image: HTMLImageElement; scale?: number; lift?: number; loop?: boolean; }
 export type SeatEffectAssets = Map<SeatEffect | 'win-self', SpineAsset>;
 /** Original CC atlases stay intact; URL imports also work with hashed build assets. */
@@ -25,6 +26,7 @@ export class SpineAssets {
     const [win, self, other, selfData, otherData] = await Promise.all([
       this.image(winImage), this.image(selfImage), this.image(otherImage), binary(selfBinary), binary(otherBinary),
     ]);
+    for(const image of [win,self,other])retainResourceFootprint('spineImages',image.naturalWidth*image.naturalHeight*4);
     return new Map<SeatEffect, SpineAsset>([
       ['win', { atlas: winAtlas, data: winJson, image: win }],
       ['allin-self', { atlas: selfAtlas, data: selfData, image: self }],

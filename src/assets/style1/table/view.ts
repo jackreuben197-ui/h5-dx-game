@@ -96,6 +96,7 @@ import './table.css';
 import './settings.css';
 import './dialog-glass.css';
 import './appearance/appearance.css';
+import './appearance/betting-layout.css';
 import './layouts/desktop.css';
 export { prepare } from './resources.js';
 export class TableView {
@@ -250,19 +251,7 @@ export class TableView {
     this.showBB=this.settings.showBB;
     bindTableAppearance(this.root,this.settings);
     this.root.style.setProperty('--mx-accent',getBrand(this.settings.brandID).accent);
-    const remoteMedia = options.ui?.remoteMediaSettings ? options.records?.media : undefined;
-    const mediaRoom = remoteMedia?.config.isInVideoRoom ? (remoteMedia.setting.enableCamera ? 'video' : 'voice') : undefined;
-    this.personalSettings=new PersonalSettingsView(this.settings, options.ui, mediaRoom);
-    if (remoteMedia && mediaRoom) {
-      const syncAudio = () => void remoteMedia.setRemoteEnabled('audio', !this.settings.muteRemoteAudio).catch(()=>{});
-      const syncVideo = () => void remoteMedia.setRemoteEnabled('video', !this.settings.hideRemoteVideo).catch(()=>{});
-      this.settingsOff.push(this.settings.on(Settings.MUTE_REMOTE_CHANGE,syncAudio));
-      syncAudio();
-      if (mediaRoom === 'video') {
-        this.settingsOff.push(this.settings.on(Settings.HIDE_VIDEO_CHANGE,syncVideo));
-        syncVideo();
-      }
-    }
+    this.personalSettings=new PersonalSettingsView(this.settings, options.ui);
     const repaint=(root:HTMLElement)=>{
       const paint=(card:HTMLElement)=>CardView.paint(card,Number(card.dataset.cardValue),card.dataset.smallBack==='true');
       if(root.matches('.mx-card[data-card-value]'))paint(root);
@@ -351,7 +340,13 @@ export class TableView {
       else navigate?.(action);
     };
     this.navigation = components.navigation?.(onNavigate) ?? new NavigationView(onNavigate);
-    if(options.records?.media){this.media=new TableMediaView(options.records.media,this.root,error=>this.toast.show(error));this.frame.append(this.media.root);}
+    const syncMediaPreferences=()=>{
+      const media=options.records?.media;
+      if(!media)return;
+      void media.setOneKeyMute(this.settings.oneKeyMute).catch(error=>this.toast.show(error));
+      void media.setOneKeyPowerSaving(this.settings.oneKeyPowerSaving).catch(error=>this.toast.show(error));
+    };
+    if(options.records?.media){syncMediaPreferences();this.media=new TableMediaView(options.records.media,this.root,error=>this.toast.show(error));this.frame.append(this.media.root);}
     const catalog = options.ui?.staticDesks;
     const currentDeskId = () => effectiveDeskId(this.tableAppearance, this.settings.deskType, catalog);
     const initialFelt = selectedSolidFelt(this.tableAppearance, catalog, this.settings.deskType);
@@ -452,10 +447,13 @@ export class TableView {
       this.resizeTable();
       const state=this.data.info.snapshot;if(state)this.onTable(state);
     };
-    this.settingsOff.push(this.settings.on(Settings.APPEARANCE_CHANGE,()=>{
+    this.settingsOff.push(
+      this.settings.on(Settings.ONE_KEY_MUTE_CHANGE,syncMediaPreferences),
+      this.settings.on(Settings.ONE_KEY_POWER_SAVING_CHANGE,syncMediaPreferences),
+      this.settings.on(Settings.APPEARANCE_CHANGE,()=>{
       applyLayout();void appearance();
       if (this.root.isConnected) this.sampleState();
-    }),this.settings.on(Settings.ACCOUNT_CHANGE,()=>{this.personalSettings.close();applyLayout();void appearance();}));
+    }),this.settings.on(Settings.ACCOUNT_CHANGE,()=>{this.personalSettings.close();syncMediaPreferences();applyLayout();void appearance();}));
     this.root.dataset.tableLayout=this.layout.id;
     this.root.style.setProperty('--mx-table-text-scale',String(this.tableAppearance.tableTextSize/100));
     void appearance();
@@ -576,7 +574,7 @@ export class TableView {
     if (this.playerInfo.currentSeat && !state.players.some(player => player.seat === this.playerInfo.currentSeat && player.userRid === this.playerInfo.currentUserRID)) this.playerInfo.close();
     // Host geometry has its own ResizeObserver/viewport/settings listeners.
     // Betting packets do not resize every dialog and remeasure the whole table.
-    if (!this.previousTable || !!state.secondCommunity?.length !== !!this.previousTable.secondCommunity?.length) this.resizeTable();
+    if (!this.previousTable || !!state.mySeat !== !!this.previousTable.mySeat || !!state.secondCommunity?.length !== !!this.previousTable.secondCommunity?.length) this.resizeTable();
     const positionMode = SeatPositionMotion.mode(this.previousTable, state);
     this.previousTable = state;
     for (const [id, view] of this.seatViews)
@@ -661,6 +659,8 @@ export class TableView {
     for(const [id,seat] of this.seatViews)seat.setHandCovered?.(covered&&id===mine);
   }
   private placePlayersAndControls(state: TableSnapshot, positionMode: SeatPositionMode): void {
+    this.layout.bettingLayout=this.tableAppearance.bettingLayout;
+    this.root.dataset.bettingLayout=this.layout.landscape?'original':this.tableAppearance.bettingLayout;
     for (const [id, position] of this.layout.positions(state,this.tableAppearance.publicCardSize/100)){
       const seat=this.seatViews.get(id);
       seat?.setActionLayer?.(this.layout.elevatedActionBubbles?this.actionBubbles:null,this.layout.unit);
@@ -727,6 +727,7 @@ export class TableView {
     this.layout.resize(width, landscape ? height : frameHeight, landscape, contentBottom);
     this.root.style.setProperty('--mx-mic-reference-scale',String(Math.min(width/440,frameHeight/782)/this.layout.unit));
     const l = this.layout;
+    l.bettingLayout=this.tableAppearance.bettingLayout;
     this.root.style.setProperty('--mx-stage-local-width', `${l.width}px`);
     this.root.style.setProperty('--mx-pc-stage-unit',String(l.unit));
     const fixedBoardSlots = l.id === 'classic' && !landscape;
@@ -754,7 +755,7 @@ export class TableView {
       zoom: layoutZoom ? String(l.unit) : '',
       transform: layoutZoom ? 'none' : `scale(${l.unit})`,
     });
-    const content=l.content({dual:!!this.data.info.snapshot?.secondCommunity?.length,
+    const content=l.content({seated:!!this.data.info.snapshot?.mySeat,dual:!!this.data.info.snapshot?.secondCommunity?.length,
       boardSize:this.tableAppearance.publicCardSize/100,jackpotHeight:this.jackpot?.extraHeight??0,textSize:this.tableAppearance.tableTextSize/100});
     if (this.options.ui?.chipArt) {
       const scale = Math.min(frameWidth / (landscape ? 860 : 390), frameHeight / (landscape ? 400 : 844));

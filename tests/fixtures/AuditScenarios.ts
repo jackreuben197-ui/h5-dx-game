@@ -85,6 +85,7 @@ export function makeAuditSnapshot(o:AuditOptions):TableSnapshot {
   const antePot=count*10;
   state={...state,pot:antePot,pots:[antePot],roundBet:0,community:[],players:players.map(p=>({...p,chips:p.chips-10,roundBet:0,action:''}))};
  }
+ if(scene==='betting-obstructions')Object.assign(state,{pot:3440,pots:[2040,200,300,400,500],actions:['fold','call','raise'],canAddTime:true,addTimeCost:10});
  if(scene==='observer-bottom'){state.mySeat=0;state.actions=[];}
  if(scene==='action-transition'){state.actions=['fold','call','raise'];}
  if(scene==='bring-out')state.menu!.retainType=2;

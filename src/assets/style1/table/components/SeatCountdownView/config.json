@@ -10,8 +10,14 @@
     "timerDot": "raw/ui/timerDot.png"
   },
   "images": {
-    "timerRing": { "pack": false, "preload": true },
-    "timerDot": { "pack": false, "preload": true }
+    "timerRing": {
+      "pack": false,
+      "preload": true
+    },
+    "timerDot": {
+      "pack": false,
+      "preload": true
+    }
   },
   "layout": {
     "css": {
@@ -58,7 +64,9 @@
     "balancedRadius": 51.72,
     "actionColor": "#14fd00",
     "keepColor": "#0ee3fe",
-    "roundedStroke": 5
+    "roundedStroke": 5,
+    "bettingMixedAspect": 0.7857142775162341,
+    "bettingMixedRadius": 0.2678571351714694
   },
   "sizing": {
     "mode": "responsive",

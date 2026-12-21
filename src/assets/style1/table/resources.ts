@@ -9,6 +9,7 @@ import { LoadingAssets } from '../LoadingAssets.js';
 import { i18nMgr } from '../../../i18n/i18nMgr.js';
 import { resources } from 'virtual:mx-images';
 import { effectiveDeskId, selectedDeskId, selectedSolidFelt, type StaticDeskCatalog } from '../../../ui/TableUiConfig.js';
+import { retainResourceFootprint } from '../../../logic/ResourceFootprint.js';
 export { resources };
 // Shared UI stays warm. Loading art and replaceable appearance assets have shorter lifetimes.
 const images = new Map<string, HTMLImageElement>();
@@ -18,7 +19,10 @@ export function imageStats() {
   return { count: images.size, bytes };
 }
 const cache = new Map<string, Promise<HTMLImageElement>>();
+const imageFootprints = new Map<string, () => void>();
 function releaseImage(url: string) {
+  imageFootprints.get(url)?.();
+  imageFootprints.delete(url);
   images.delete(url);
   cache.delete(url);
 }
@@ -37,7 +41,12 @@ export function decodedImage(url: string): Promise<HTMLImageElement> {
       }, 15000);
       image.onload = () => {
         clearTimeout(timer);
-        image.decode().then(() => resolve(image), error => { tableDiagnostic('dx.asset', 1, 3); reject(error); });
+        image.decode().then(() => {
+          if (images.get(url) === image) {
+            imageFootprints.set(url, retainResourceFootprint('imageCache', image.naturalWidth * image.naturalHeight * 4));
+          }
+          resolve(image);
+        }, error => { tableDiagnostic('dx.asset', 1, 3); reject(error); });
       };
       image.onerror = () => {
         tableDiagnostic('dx.asset', 1, 2);

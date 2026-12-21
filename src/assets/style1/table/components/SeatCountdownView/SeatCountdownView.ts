@@ -89,18 +89,25 @@ export class SeatCountdownView {
   };
   private positionDot(ballProgress: number, table: HTMLElement | null): void {
     const balanced=table?.dataset.tableLayout==='balanced';
-    if(this.rounded||balanced){
+    const portraitBet=this.rounded&&table?.dataset.orientation!=='landscape'?table?.dataset.bettingLayout:undefined;
+    const roundBet=portraitBet==='round',mixedBet=portraitBet==='mixed';
+    if(roundBet){
+      const angle=ballProgress*Math.PI*2,radius=(config.layout.diameter-config.layout.roundedStroke)/2;
+      this.handle.style.transform=`translate(${Math.sin(angle)*radius}px, ${-Math.cos(angle)*radius}px)`;
+    }else if(this.rounded||balanced){
       // Align the endpoint center with the middle of the rounded progress stroke.
       const angle=ballProgress*Math.PI*2,dx=Math.sin(angle),dy=-Math.cos(angle);
       const balancedPortrait=balanced&&!this.rounded&&table.dataset.orientation==='portrait';
-      const halfStroke=balanced&&!this.rounded?balancedHalfStroke:config.layout.roundedStroke;
+      const halfStroke=balanced&&!this.rounded?balancedHalfStroke:mixedBet?config.layout.roundedStroke/2:config.layout.roundedStroke;
       const outset=balancedPortrait?balancedRingOutset:0;
       const half=config.layout.diameter/2+outset-halfStroke;
-      const radius=config.layout.diameter*cornerRatio+outset-halfStroke,corner=half-radius;
-      let distance=half/Math.max(Math.abs(dx),Math.abs(dy));
-      if(Math.abs(dx*distance)>corner&&Math.abs(dy*distance)>corner){
-        const projection=(Math.abs(dx)+Math.abs(dy))*corner;
-        distance=projection+Math.sqrt(Math.max(0,projection*projection-2*corner*corner+radius*radius));
+      const halfY=mixedBet?config.layout.diameter/2*config.layout.bettingMixedAspect-halfStroke:half;
+      const radius=mixedBet?config.layout.bettingMixedRadius*config.layout.diameter-halfStroke:config.layout.diameter*cornerRatio+outset-halfStroke;
+      const corner=half-radius,cornerY=halfY-radius;
+      let distance=Math.min(half/Math.max(1e-8,Math.abs(dx)),halfY/Math.max(1e-8,Math.abs(dy)));
+      if(Math.abs(dx*distance)>corner&&Math.abs(dy*distance)>cornerY){
+        const projection=Math.abs(dx)*corner+Math.abs(dy)*cornerY;
+        distance=projection+Math.sqrt(Math.max(0,projection*projection-corner*corner-cornerY*cornerY+radius*radius));
       }
       this.handle.style.transform=`translate(${dx*distance}px, ${dy*distance}px)`;
       return;

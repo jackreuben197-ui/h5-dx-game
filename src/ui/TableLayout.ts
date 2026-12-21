@@ -1,5 +1,6 @@
 import type { TableSnapshot } from '../core/types.js';
 export interface SeatPlacement {
+  styles?: Record<string,string>;
   x: number;
   y: number;
   /** Operation anchor retained when the avatar moves relative to its hand. */
@@ -26,7 +27,7 @@ export interface SeatPlacement {
   microphoneSide?: 'left' | 'right';
 }
 export interface LayoutPoint { x: number; y: number; scale?: number; }
-export interface LayoutContentOptions { dual: boolean; boardSize: number; jackpotHeight: number; textSize?: number; }
+export interface LayoutContentOptions { seated?: boolean; dual: boolean; boardSize: number; jackpotHeight: number; textSize?: number; }
 export interface LayoutContent {
   board: LayoutPoint; secondBoard: LayoutPoint; total: LayoutPoint; pool: LayoutPoint; info: LayoutPoint;
   styles: Record<string, string>;
@@ -37,6 +38,7 @@ export interface LayoutControls { scale?: number; styles: Record<string, string>
  */
 export interface TableLayout {
   readonly id: string;
+  bettingLayout?: import('../data/TexasGamePersonalSettings.js').BettingLayoutId;
   readonly compactRoomInfo: boolean;
   /** Render action bubbles above table controls while keeping their seat coordinates. */
   readonly elevatedActionBubbles?: boolean;

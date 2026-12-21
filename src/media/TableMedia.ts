@@ -17,6 +17,8 @@ export class TableMedia extends EventSource {
   microphone = false;
   remoteCamera = true;
   remoteMicrophone = true;
+  oneKeyMute = false;
+  oneKeyPowerSaving = false;
   joined = false;
   busy = false;
   maskId = 0;
@@ -247,7 +249,7 @@ export class TableMedia extends EventSource {
       if(!valid())return;
       AgoraRTC.setLogLevel(3);
       const client=this.client=AgoraRTC.createClient({mode:'rtc',codec:'vp8'});
-      this.remoteCamera=this.setting.enableCamera;this.remoteMicrophone=true;
+      this.remoteCamera=this.setting.enableCamera&&!this.oneKeyPowerSaving;this.remoteMicrophone=!this.oneKeyMute;
       const channel=`rtc_d_1-${this.matchID}-${this.data.record!.rid}`;
       client.on('token-privilege-will-expire',()=>{void this.token(channel).then(token=>{if(valid())return client.renewToken(token);}).catch(error=>this.fail(error));});
       client.on('user-published',user=>{if(valid())void this.subscribe(user).then(()=>{if(valid())this.changed();}).catch(error=>this.fail(error));});
@@ -279,6 +281,8 @@ export class TableMedia extends EventSource {
         if(!valid()){await this.leave();return;}
       }
       this.joined=true;this.camera=this.seated&&setting.openCamera;this.microphone=this.seated&&setting.openMicrophone;
+      this.remoteCamera=setting.enableCamera&&!this.oneKeyPowerSaving;this.remoteMicrophone=!this.oneKeyMute;
+      for(const user of client.remoteUsers)this.applyRemoteAudio(user);
       this.volumeTimer=setInterval(()=>{
         this.inspectMicrophone();if(!valid())return;
         let uid=0,volume=0;
@@ -330,6 +334,10 @@ export class TableMedia extends EventSource {
       const video=user.videoTrack,audio=user.audioTrack;
       if(user.hasVideo&&this.remoteCamera&&!this.blockedVideo.has(uid)&&!user.videoTrack)await client.subscribe(user,'video');
       if(!valid()){user.videoTrack?.stop();return;}
+      if((!this.remoteCamera||this.blockedVideo.has(uid))&&user.videoTrack){
+        user.videoTrack.stop();await client.unsubscribe(user,'video').catch(()=>{});
+        if(!valid())return;
+      }
       if(user.hasAudio&&this.listening(uid)&&!user.audioTrack)await client.subscribe(user,'audio');
       if(!valid()){user.audioTrack?.stop();return;}
       this.applyRemoteAudio(user);
@@ -349,7 +357,7 @@ export class TableMedia extends EventSource {
     else if(!track.isPlaying)track.play();
   }
   videoTrack(uid:number):VideoTrack|undefined {
-    if(!this.joined||!this.data.snapshot?.playersList.some(p=>p.userRid===uid))return;
+    if(!this.joined||this.oneKeyPowerSaving||!this.data.snapshot?.playersList.some(p=>p.userRid===uid))return;
     return uid===this.uid?(this.camera?this.video:undefined):(this.remoteCamera&&!this.blockedVideo.has(uid)?this.client?.remoteUsers.find(u=>Number(u.uid)===uid&&u.hasVideo)?.videoTrack:undefined);
   }
   visibleMask(uid:number):number {
@@ -392,6 +400,12 @@ export class TableMedia extends EventSource {
     const user=this.client?.remoteUsers.find(u=>Number(u.uid)===uid);
     return {blocked,available:this.joined&&(blocked||!!(kind==='video'?user?.hasVideo:user?.hasAudio))};
   }
+  async setOneKeyMute(muted:boolean):Promise<void> {
+    return this.setRemoteEnabled('audio', !muted);
+  }
+  async setOneKeyPowerSaving(enabled:boolean):Promise<void> {
+    return this.setRemoteEnabled('video', !enabled);
+  }
   async toggleRemote(kind:'video'|'audio',uid?:number):Promise<void> {
     if(!this.joined)return;
     if(uid === undefined) return this.setRemoteEnabled(kind, !(kind==='video'?this.remoteCamera:this.remoteMicrophone));
@@ -400,6 +414,10 @@ export class TableMedia extends EventSource {
     await this.applyRemote(kind, uid);
   }
   async setRemoteEnabled(kind:'video'|'audio', enabled:boolean):Promise<void> {
+    if (kind==='video') {
+      this.oneKeyPowerSaving = !enabled;
+      enabled = enabled && this.setting.enableCamera;
+    } else this.oneKeyMute = !enabled;
     if ((kind==='video'?this.remoteCamera:this.remoteMicrophone) === enabled) return;
     if (kind==='video') this.remoteCamera=enabled; else this.remoteMicrophone=enabled;
     if (this.joined) await this.applyRemote(kind);

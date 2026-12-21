@@ -125,3 +125,22 @@ test('the club entry marker keeps coin labels when the diamond-free feature is d
     else globalThis.document = previous;
   }
 });
+
+test('system setting mute-all and power-saving keys resolve in all four DX languages', async () => {
+  await i18nMgr.initLanguage();
+  try {
+    const expected = [
+      ['cn', '一键静音', '一键省电'],
+      ['zh', '一鍵靜音', '一鍵省電'],
+      ['en', 'Mute All', 'Power Saving'],
+      ['pt', 'Silenciar todos', 'Economia de energia'],
+    ];
+    for (const [locale, mute, powerSaving] of expected) {
+      assert.equal(i18nMgr.setLanguage(locale), true);
+      assert.equal(i18nMgr.Get('UIGameplaySetting_OneKeyMute'), mute);
+      assert.equal(i18nMgr.Get('UIGameplaySetting_OneKeyPowerSaving'), powerSaving);
+    }
+  } finally {
+    i18nMgr.setLanguage('cn');
+  }
+});

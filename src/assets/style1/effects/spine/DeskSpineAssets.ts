@@ -17,6 +17,7 @@ import atlas14 from '../../resources/spine/desks/14/backgroud99.atlas?raw';
 import binary14 from '../../resources/spine/desks/14/backgroud99.skel?url';
 import image14 from '../../resources/spine/desks/14/backgroud99.png?url';
 import type { SpineAsset } from './SpineAssets.js';
+import { retainResourceFootprint } from '../../../../logic/ResourceFootprint.js';
 /** CC DLTexasRoomBackground: only Table 9–14 have animationPath. Original atlases, no repacking. */
 export class DeskSpineAssets {
   private static sources = new Map<number, { atlas: string; binary: string; image: string }>([
@@ -29,16 +30,24 @@ export class DeskSpineAssets {
   ]);
   // Keep at most two decoded desk animations. Switching through every style must not retain all textures.
   private static cache = new Map<number, Promise<SpineAsset>>();
+  private static footprints = new Map<number,()=>void>();
   static load(type: number): Promise<SpineAsset> {
     const cached = this.cache.get(type);
     if (cached) { this.cache.delete(type); this.cache.set(type, cached); return cached; }
     const source = this.sources.get(type);
     if (!source) return Promise.reject(new Error(`No Spine desk ${type}`));
     const pending = Promise.all([this.binary(source.binary), this.image(source.image)])
-      .then(([data, image]) => ({ atlas: source.atlas, data, image }))
+      .then(([data, image]) => {
+        if(this.cache.get(type)===pending)this.footprints.set(type,
+          retainResourceFootprint('spineImages',image.naturalWidth*image.naturalHeight*4));
+        return { atlas: source.atlas, data, image };
+      })
       .catch(error => { if (this.cache.get(type) === pending) this.cache.delete(type); throw error; });
     this.cache.set(type, pending);
-    while (this.cache.size > 2) this.cache.delete(this.cache.keys().next().value!);
+    while (this.cache.size > 2) {
+      const oldest=this.cache.keys().next().value!;
+      this.cache.delete(oldest);this.footprints.get(oldest)?.();this.footprints.delete(oldest);
+    }
     return pending;
   }
   private static async binary(url: string): Promise<Uint8Array> {

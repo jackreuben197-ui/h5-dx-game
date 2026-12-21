@@ -1,0 +1,36 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<foreignObject x="inf" y="inf" width="-inf" height="-inf"><div xmlns="http://www.w3.org/1999/xhtml" style="backdrop-filter:blur(7.99px);clip-path:url(#bgblur_0_0_1388_clip_path);height:100%;width:100%"></div></foreignObject><g id="Ellipse 1848" opacity="0" filter="url(#filter0_di_0_1388)" data-figma-bg-blur-radius="15.9807">
+<ellipse cx="21.0484" cy="20.9235" rx="21.0484" ry="20.9235" fill="url(#paint0_linear_0_1388)" shape-rendering="geometricPrecision"/>
+<mask id="stroke0_0_1388" fill="white">
+<path d="M42.0968 20.9235C42.0968 32.4793 32.6731 41.847 21.0484 41.847C9.42369 41.847 0 32.4793 0 20.9235C0 9.36778 9.42369 0 21.0484 0C32.6731 0 42.0968 9.36778 42.0968 20.9235Z"/>
+</mask>
+<ellipse cx="21.0484" cy="20.9235" rx="21.0484" ry="20.9235" stroke-width="1.43964" stroke="url(#paint1_linear_0_1388)" shape-rendering="geometricPrecision" mask="url(#stroke0_0_1388)"/>
+</g>
+<defs>
+<filter id="filter0_di_0_1388" x="inf" y="inf" width="-inf" height="-inf" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dx="2.5952" dy="3.24401"/>
+<feGaussianBlur stdDeviation="2.5952"/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0"/>
+<feBlend mode="overlay" in2="BackgroundImageFix" result="effect1_dropShadow_0_1388"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_1388" result="shape"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dx="0.913185" dy="0.913185"/>
+<feGaussianBlur stdDeviation="0.913185"/>
+<feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.949275 0 0 0 0 0.948954 0 0 0 0 0.948954 0 0 0 0.2 0"/>
+<feBlend mode="hard-light" in2="shape" result="effect2_innerShadow_0_1388"/>
+</filter>
+<clipPath id="bgblur_0_0_1388_clip_path" transform="translate(-inf -inf)"><ellipse cx="21.0484" cy="20.9235" rx="21.0484" ry="20.9235"/>
+</clipPath><linearGradient id="paint0_linear_0_1388" x1="21.0484" y1="0" x2="21.0484" y2="41.847" gradientUnits="userSpaceOnUse">
+<stop stop-color="white"/>
+<stop offset="1" stop-color="white" stop-opacity="0.22"/>
+</linearGradient>
+<linearGradient id="paint1_linear_0_1388" x1="17.3792" y1="3.68246" x2="37.5368" y2="38.2906" gradientUnits="userSpaceOnUse">
+<stop stop-color="white"/>
+<stop offset="1" stop-color="white" stop-opacity="0"/>
+</linearGradient>
+</defs>
+</svg>

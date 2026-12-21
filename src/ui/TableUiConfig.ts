@@ -51,7 +51,6 @@ export interface TableUiConfig {
   positionDealer?(table: HTMLElement, count: number, bottomSeat: number, dual: boolean, gameType: number): boolean;
   animatePotCollection?: boolean;
   chatOverlaySetting?: boolean;
-  remoteMediaSettings?: boolean;
   avatarWinnerBadge?: boolean;
   chipArt?(amount: number, bigBlind: number, kind: 'bet' | 'pool'): string;
   synchronizedRoundMotion?: boolean;

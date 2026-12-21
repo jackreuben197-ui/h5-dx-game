@@ -46,6 +46,8 @@ export class PotView {
       return item;
     });
     if (this.chipArt) {
+      this.pool.dataset.poolRows = String(items.length > 5 ? 3 : items.length > 2 ? 2 : 1);
+      this.pool.classList.toggle('mx-pools-wide', items.length >= 5);
       this.pool.replaceChildren(...items);
       return;
     }

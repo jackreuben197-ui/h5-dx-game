@@ -181,6 +181,30 @@
 }
 .mx-game[data-skin-family="fishbase"] .mx-pool-value { flex: 0 1 auto; }
 
+/* The seated layouts reserve a narrow strip between the total and the next row.
+   DX places main and side pots in the same grid. Keep four side pots per row. */
+.mx-game[data-skin-family="fishbase"] .mx-table:is([data-betting-layout="mixed"],[data-betting-layout="round"])[data-orientation="portrait"] .mx-pools:is([data-pool-rows="2"],[data-pool-rows="3"]) {
+  --pool-row: calc(.93 * var(--mx-pool-chip-width));
+  margin-top: calc(.19 * var(--mx-pool-chip-width));
+  gap: calc(.1 * var(--mx-pool-chip-width));
+  &.mx-pools-wide {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: calc(14 * var(--mx-pool-chip-width));
+  }
+  &.mx-pools-wide .mx-pool-main {
+    grid-column: 1 / -1;
+    width: 30%;
+    justify-self: center;
+  }
+  &[data-pool-rows="3"] { --pool-row: calc(.6 * var(--mx-pool-chip-width)); }
+  & .mx-pool-item {
+    height: var(--pool-row);
+    min-width: 0;
+    font-size: min(calc(.62 * var(--mx-pool-chip-width)), calc(.85 * var(--pool-row)));
+  }
+  & .mx-pot-chip { width: var(--pool-row); height: var(--pool-row); }
+}
+
 .mx-game[data-skin-family="fishbase"] [data-table-layout="balanced"][data-orientation="portrait"][data-felt="solid"] :is(.mx-pot, .mx-pool-item) {
   background: var(--fish-pot-body);
   /* The shared portrait theme suppresses atlas backgrounds on pool items. */

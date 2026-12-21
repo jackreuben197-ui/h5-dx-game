@@ -15,7 +15,19 @@
     "layout_original": "raw/ui/layout-original.png",
     "layout_classic": "raw/ui/layout-classic.png",
     "layout_balanced": "raw/ui/layout-balanced.png",
-    "layout_oval": "raw/ui/layout-oval.png"
+    "layout_oval": "raw/ui/layout-oval.png",
+    "bettingPreviewHeartCornerSm": "raw/betting/preview/heart-corner-sm.svg",
+    "bettingPreviewHeartMainSm": "raw/betting/preview/heart-main-sm.svg",
+    "bettingPreviewClubCornerSm": "raw/betting/preview/club-corner-sm.svg",
+    "bettingPreviewClubMainSm": "raw/betting/preview/club-main-sm.svg",
+    "bettingPreviewFoldOriginal": "raw/betting/preview/fold-original.svg",
+    "bettingPreviewHeartCornerLg": "raw/betting/preview/heart-corner-lg.svg",
+    "bettingPreviewHeartMainLg": "raw/betting/preview/heart-main-lg.svg",
+    "bettingPreviewClubCornerLg": "raw/betting/preview/club-corner-lg.svg",
+    "bettingPreviewClubMainLg": "raw/betting/preview/club-main-lg.svg",
+    "bettingPreviewAvatar": "raw/betting/preview/avatar.svg",
+    "bettingPreviewFoldRound": "raw/betting/preview/fold-round.svg",
+    "bettingPreviewFoldMixed": "raw/betting/preview/fold-mixed.svg"
   },
   "layout": {
     "css": {
@@ -251,9 +263,10 @@
       "mx-settings-system-row-border-radius": "50",
       "mx-settings-system-label-left": "25",
       "mx-settings-system-label-top": "25",
-      "mx-settings-system-label-right": "65",
+      "mx-settings-system-label-right": "25",
       "mx-settings-system-label-font-size": "40",
       "mx-settings-system-label-line-height": "1.26",
+      "system-columns": "2",
       "mx-settings-switch-state-left": "25",
       "mx-settings-switch-state-bottom": "28",
       "mx-settings-switch-state-font-size": "32",
@@ -342,7 +355,24 @@
       "appearance-translated-layout-font": "27.22772277",
       "appearance-translated-layout-top": "19.05940594",
       "appearance-translated-layout-bottom": "2.72277228",
-      "appearance-translated-layout-gap": "5.44554455"
+      "appearance-translated-layout-gap": "5.44554455",
+      "betting-layouts-gap": "24.5049505",
+      "betting-layouts-margin-bottom": "32.67326733",
+      "betting-card-radius": "27.22772277",
+      "system-gap": "32.67326733",
+      "system-card-min-height": "217.82178218",
+      "system-card-radius": "43.56435644",
+      "system-card-pad-y": "32.67326733",
+      "system-card-pad-x": "38.11881188",
+      "system-card-gap": "27.22772277",
+      "system-header-gap": "16.33663366",
+      "system-label-font": "37.52252475",
+      "system-state-font": "31.06683168",
+      "system-switch-width": "122.38861386",
+      "system-switch-height": "61.07178218",
+      "system-switch-knob": "53.36633663",
+      "system-switch-inset": "4.08415842",
+      "system-switch-shift": "60.8539604"
     },
     "thumbWidth": 75,
     "widthGap": 16,
@@ -369,6 +399,42 @@
       "pack": false
     },
     "layout_oval": {
+      "pack": false
+    },
+    "bettingPreviewHeartCornerSm": {
+      "pack": false
+    },
+    "bettingPreviewHeartMainSm": {
+      "pack": false
+    },
+    "bettingPreviewClubCornerSm": {
+      "pack": false
+    },
+    "bettingPreviewClubMainSm": {
+      "pack": false
+    },
+    "bettingPreviewFoldOriginal": {
+      "pack": false
+    },
+    "bettingPreviewHeartCornerLg": {
+      "pack": false
+    },
+    "bettingPreviewHeartMainLg": {
+      "pack": false
+    },
+    "bettingPreviewClubCornerLg": {
+      "pack": false
+    },
+    "bettingPreviewClubMainLg": {
+      "pack": false
+    },
+    "bettingPreviewAvatar": {
+      "pack": false
+    },
+    "bettingPreviewFoldRound": {
+      "pack": false
+    },
+    "bettingPreviewFoldMixed": {
       "pack": false
     }
   }

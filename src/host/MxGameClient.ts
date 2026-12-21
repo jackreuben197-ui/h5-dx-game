@@ -30,9 +30,9 @@ export class MxGameClient {
     createHost?: (transport: HostTransport) => RoomHost,
   ) {
     const brand=(options.skin ?? activeUi).getBrand(options.brand??import.meta.env.VITE_MX_BRAND??'mx');
-    const preferences=new TexasGamePersonalSettings(brand.id,brand.defaultFelt,brand.layouts,brand.defaultLayout);
+    const preferences=options.preferences??new TexasGamePersonalSettings(brand.id,brand.defaultFelt,brand.layouts,brand.defaultLayout);
     this.offPreferences=this.transport.subscribe(message=>{if(message.action==='syncUser'){const p=message.payload as {uid?:number}|undefined;preferences.setAccount(Number(p?.uid)||0);}});
-    this.host = createHost?.(this.transport) ?? new MxRoomHost(this.transport, options);
+    this.host = createHost?.(this.transport) ?? new MxRoomHost(this.transport, {...options, preferences});
     this.game = new GameClient(container, {
       ...options,
       host: this.host,

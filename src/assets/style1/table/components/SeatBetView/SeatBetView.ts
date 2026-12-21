@@ -35,6 +35,7 @@ export class SeatBetView {
       this.lastAmount = player.roundBet;
       this.lastBlind = smallBlind;
     }
+    this.root.classList.toggle('mx-seat-bet-mine',state.mine);
     // Set the new amount before revealing a reused bet node.
     const amount = player?.roundBet ? ChipFormatter.tableAmount(player.roundBet, state.smallBlind, state.showBB) : '';
     chipLabel(this.label, amount);

@@ -153,3 +153,70 @@
 .mx-settings-panel.mx-personal-settings .mx-settings-colors{gap:calc(var(--mx-PersonalSettingsView-appearance-gap) * var(--settings-unit));padding:calc(var(--mx-PersonalSettingsView-appearance-color-border) * var(--settings-unit));margin:0}
 .mx-settings-panel.mx-personal-settings .mx-settings-colors button{flex:0 0 calc(var(--mx-PersonalSettingsView-appearance-color-size) * var(--settings-unit));height:calc(var(--mx-PersonalSettingsView-appearance-color-size) * var(--settings-unit));border-width:calc(var(--mx-PersonalSettingsView-appearance-color-border) * var(--settings-unit));border-radius:calc(var(--mx-PersonalSettingsView-appearance-back-radius) * var(--settings-unit))}
 .mx-settings-panel.mx-personal-settings:is([data-language=en],[data-language=pt]) .mx-settings-layouts button{font-size:calc(var(--mx-PersonalSettingsView-appearance-translated-layout-font) * var(--settings-unit));padding-top:calc(var(--mx-PersonalSettingsView-appearance-translated-layout-top) * var(--settings-unit));padding-bottom:calc(var(--mx-PersonalSettingsView-appearance-translated-layout-bottom) * var(--settings-unit));gap:calc(var(--mx-PersonalSettingsView-appearance-translated-layout-gap) * var(--settings-unit))}
+
+/* Figma 4:689: betting layout radio cards (3× 118×92 in 372px row, 9px gap). */
+.mx-settings-betting-layouts{display:flex;width:calc(var(--mx-PersonalSettingsView-mx-settings-modes-width) * var(--settings-unit));gap:calc(var(--mx-PersonalSettingsView-betting-layouts-gap) * var(--settings-unit));margin:0 auto calc(var(--mx-PersonalSettingsView-betting-layouts-margin-bottom) * var(--settings-unit))}
+.mx-personal-settings .mx-betting-layout-option{position:relative;flex:1;min-width:0;aspect-ratio:118 / 92;padding:0;border:1px solid #ffffff26;border-radius:calc(var(--mx-PersonalSettingsView-betting-card-radius) * var(--settings-unit));background:#ffffff17;overflow:hidden;container-type:inline-size}
+.mx-personal-settings .mx-betting-layout-option>*{--bp-u:calc(100cqw / 118)}
+.mx-personal-settings .mx-betting-layout-option[aria-pressed=true]{background:#00d3a221;border-color:#05e7ae;border-width:1.5px}
+.mx-betting-layout-radio{position:absolute;right:calc(9 * var(--bp-u));top:calc(6 * var(--bp-u));width:calc(13 * var(--bp-u));height:calc(13 * var(--bp-u));border:calc(1.4 * var(--bp-u)) solid #ffffff66;border-radius:50%;box-sizing:border-box;pointer-events:none}
+.mx-betting-layout-option[aria-pressed=true] .mx-betting-layout-radio{border-color:#05e7ae}
+.mx-betting-layout-option[aria-pressed=true] .mx-betting-layout-radio::after{content:'';position:absolute;left:50%;top:50%;width:calc(6.5 * var(--bp-u));height:calc(6.5 * var(--bp-u));translate:-50% -50%;border-radius:50%;background:#05e7ae}
+.mx-betting-layout-label{position:absolute;left:0;right:0;top:calc(66 * var(--bp-u));height:calc(19 * var(--bp-u));display:flex;align-items:center;justify-content:center;font-size:calc(13 * var(--bp-u));font-weight:500;line-height:1.2;color:#f6f9f9;text-align:center;pointer-events:none}
+.mx-betting-layout-option[aria-pressed=true] .mx-betting-layout-label{color:#05e7ae}
+.mx-betting-layout-preview{position:absolute;left:calc(9 * var(--bp-u));top:calc(2 * var(--bp-u));width:calc(98 * var(--bp-u));height:calc(64 * var(--bp-u));pointer-events:none}
+.mx-bp-dot{position:absolute;width:calc(6 * var(--bp-u));height:calc(6 * var(--bp-u));border-radius:50%;background:#e1ebefe0;top:calc(7 * var(--bp-u))}
+.mx-bp-dot[data-slot='0']{left:calc(18 * var(--bp-u))}
+.mx-bp-dot[data-slot='1']{left:calc(32 * var(--bp-u))}
+.mx-bp-dot[data-slot='2']{left:calc(46 * var(--bp-u))}
+.mx-bp-dot[data-slot='3']{left:calc(60 * var(--bp-u))}
+.mx-bp-dot[data-slot='4']{left:calc(74 * var(--bp-u))}
+.mx-betting-layout-preview[data-betting-layout=original] .mx-bp-dot[data-slot='0'],
+.mx-betting-layout-preview[data-betting-layout=original] .mx-bp-dot[data-slot='4']{top:calc(17 * var(--bp-u))}
+.mx-betting-layout-preview[data-betting-layout=original] .mx-bp-dot[data-slot='1'],
+.mx-betting-layout-preview[data-betting-layout=original] .mx-bp-dot[data-slot='3']{top:calc(10 * var(--bp-u))}
+.mx-bp-cards{position:absolute;left:calc(36.5 * var(--bp-u));top:calc(18 * var(--bp-u));width:calc(25 * var(--bp-u));height:calc(17.103 * var(--bp-u))}
+.mx-bp-card{position:absolute;top:0;width:calc(12.15 * var(--bp-u));height:calc(17.058 * var(--bp-u));border-radius:calc(0.798 * var(--bp-u));background:linear-gradient(180deg,#fff,#faf9f5);box-shadow:0 calc(0.307 * var(--bp-u)) calc(0.511 * var(--bp-u)) #0000004d;overflow:hidden}
+.mx-bp-card-heart{left:0;color:#d71d2e}
+.mx-bp-card-club{left:calc(12.85 * var(--bp-u));color:#151516}
+.mx-bp-rank{position:absolute;left:calc(2.76 * var(--bp-u));top:calc(4.08 * var(--bp-u));translate:-50% -50%;font-family:Roboto,-apple-system,sans-serif;font-weight:900;font-size:calc(6.382 * var(--bp-u));line-height:1}
+.mx-bp-suit-corner{position:absolute;display:block;left:calc(1.57 * var(--bp-u));top:calc(7.51 * var(--bp-u));width:calc(2.495 * var(--bp-u));height:calc(2.577 * var(--bp-u))}
+.mx-bp-card-heart .mx-bp-suit-main{position:absolute;display:block;left:calc(5.36 * var(--bp-u));top:calc(10.23 * var(--bp-u));width:calc(5.666 * var(--bp-u));height:calc(5.645 * var(--bp-u))}
+.mx-bp-card-club .mx-bp-suit-main{position:absolute;display:block;left:calc(5.52 * var(--bp-u));top:calc(10.31 * var(--bp-u));width:calc(5.216 * var(--bp-u));height:calc(5.4 * var(--bp-u))}
+.mx-betting-layout-preview[data-betting-layout=original] .mx-bp-cards{left:calc(39 * var(--bp-u));top:calc(44 * var(--bp-u));width:calc(20 * var(--bp-u));height:calc(13.682 * var(--bp-u))}
+.mx-betting-layout-preview[data-betting-layout=original] .mx-bp-card{width:calc(9.72 * var(--bp-u));height:calc(13.647 * var(--bp-u));border-radius:calc(0.638 * var(--bp-u));box-shadow:0 calc(0.245 * var(--bp-u)) calc(0.409 * var(--bp-u)) #0000004d}
+.mx-betting-layout-preview[data-betting-layout=original] .mx-bp-card-club{left:calc(10.28 * var(--bp-u))}
+.mx-betting-layout-preview[data-betting-layout=original] .mx-bp-rank{left:calc(2.21 * var(--bp-u));top:calc(3.26 * var(--bp-u));font-size:calc(5.105 * var(--bp-u))}
+.mx-betting-layout-preview[data-betting-layout=original] .mx-bp-suit-corner{left:calc(1.26 * var(--bp-u));top:calc(6.01 * var(--bp-u));width:calc(1.996 * var(--bp-u));height:calc(2.062 * var(--bp-u))}
+.mx-betting-layout-preview[data-betting-layout=original] .mx-bp-card-heart .mx-bp-suit-main{left:calc(4.29 * var(--bp-u));top:calc(8.18 * var(--bp-u));width:calc(4.533 * var(--bp-u));height:calc(4.516 * var(--bp-u))}
+.mx-betting-layout-preview[data-betting-layout=original] .mx-bp-card-club .mx-bp-suit-main{left:calc(4.42 * var(--bp-u));top:calc(8.25 * var(--bp-u));width:calc(4.173 * var(--bp-u));height:calc(4.32 * var(--bp-u))}
+.mx-bp-avatar{position:absolute;left:calc(14 * var(--bp-u));top:calc(19 * var(--bp-u));width:calc(16 * var(--bp-u));height:calc(16 * var(--bp-u));border-radius:calc(5 * var(--bp-u));background:#465b67;border:calc(0.65 * var(--bp-u)) solid #d6e8f0a6;box-sizing:border-box;overflow:hidden}
+.mx-bp-avatar-img{position:absolute;display:block;left:calc(-0.65 * var(--bp-u));top:calc(-0.65 * var(--bp-u));width:calc(16 * var(--bp-u));height:calc(16 * var(--bp-u))}
+.mx-bp-stack{position:absolute;left:calc(15 * var(--bp-u));top:calc(36 * var(--bp-u));width:calc(14 * var(--bp-u));height:calc(2 * var(--bp-u));border-radius:calc(1 * var(--bp-u));background:#cfdbdd99}
+.mx-bp-fold{position:absolute}
+.mx-bp-fold-img{position:absolute;display:block}
+.mx-bp-raise,.mx-bp-call{position:absolute;box-sizing:border-box;border:.5px solid #ffffff55;background:linear-gradient(136.24deg,#059284 12.49%,#05e7ae 79.78%)}
+.mx-betting-layout-preview[data-betting-layout=original] .mx-bp-fold{left:calc(19 * var(--bp-u));top:calc(44 * var(--bp-u));width:calc(13 * var(--bp-u));height:calc(13 * var(--bp-u))}
+.mx-betting-layout-preview[data-betting-layout=original] .mx-bp-fold-img{inset:-1.32% -11.07% -5.74% -1.77%;width:112.84%;height:107.06%}
+.mx-betting-layout-preview[data-betting-layout=original] .mx-bp-raise{left:calc(41.5 * var(--bp-u));top:calc(23 * var(--bp-u));width:calc(15 * var(--bp-u));height:calc(15 * var(--bp-u));border-radius:calc(4 * var(--bp-u))}
+.mx-betting-layout-preview[data-betting-layout=original] .mx-bp-call{left:calc(66 * var(--bp-u));top:calc(44 * var(--bp-u));width:calc(13 * var(--bp-u));height:calc(13 * var(--bp-u));border-radius:calc(4 * var(--bp-u))}
+.mx-betting-layout-preview[data-betting-layout=round] .mx-bp-fold{left:calc(16 * var(--bp-u));top:calc(46 * var(--bp-u));width:calc(15 * var(--bp-u));height:calc(15 * var(--bp-u))}
+.mx-betting-layout-preview[data-betting-layout=round] .mx-bp-fold-img{inset:-1.32% -5.3% -5.74% -1.77%;width:107.07%;height:107.06%}
+.mx-betting-layout-preview[data-betting-layout=round] .mx-bp-raise{left:calc(41.5 * var(--bp-u));top:calc(41 * var(--bp-u));width:calc(15 * var(--bp-u));height:calc(15 * var(--bp-u));border-radius:50%}
+.mx-betting-layout-preview[data-betting-layout=round] .mx-bp-call{left:calc(67 * var(--bp-u));top:calc(46 * var(--bp-u));width:calc(15 * var(--bp-u));height:calc(15 * var(--bp-u));border-radius:50%}
+.mx-betting-layout-preview[data-betting-layout=mixed] .mx-bp-fold{left:calc(15 * var(--bp-u));top:calc(47.5 * var(--bp-u));width:calc(17 * var(--bp-u));height:calc(12 * var(--bp-u))}
+.mx-betting-layout-preview[data-betting-layout=mixed] .mx-bp-fold-img{inset:-1.32% -8.28% -5.74% -1.25%;width:109.53%;height:107.06%}
+.mx-betting-layout-preview[data-betting-layout=mixed] .mx-bp-raise{left:calc(41.5 * var(--bp-u));top:calc(41 * var(--bp-u));width:calc(15 * var(--bp-u));height:calc(15 * var(--bp-u));border-radius:50%}
+.mx-betting-layout-preview[data-betting-layout=mixed] .mx-bp-call{left:calc(66 * var(--bp-u));top:calc(47.5 * var(--bp-u));width:calc(17 * var(--bp-u));height:calc(12 * var(--bp-u));border-radius:calc(3.5 * var(--bp-u));background:linear-gradient(145.94deg,#059284 12.49%,#05e7ae 79.78%)}
+
+/* Figma 4:965: system settings — full-width sound card above 2-column mute & power-saving cards. */
+.mx-settings-panel.mx-personal-settings .mx-settings-system{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(var(--mx-PersonalSettingsView-system-gap) * var(--settings-unit));padding:0;min-height:0}
+.mx-settings-panel.mx-personal-settings .mx-settings-system-row{display:flex;flex-direction:column;justify-content:center;gap:calc(var(--mx-PersonalSettingsView-system-card-gap) * var(--settings-unit));height:auto;min-height:calc(var(--mx-PersonalSettingsView-system-card-min-height) * var(--settings-unit));padding:calc(var(--mx-PersonalSettingsView-system-card-pad-y) * var(--settings-unit)) calc(var(--mx-PersonalSettingsView-system-card-pad-x) * var(--settings-unit));border-radius:calc(var(--mx-PersonalSettingsView-system-card-radius) * var(--settings-unit));background:#ffffff18;border:1px solid #ffffff26;box-sizing:border-box}
+.mx-settings-panel.mx-personal-settings .mx-settings-system-row[data-setting=sound]:nth-last-child(3){grid-column:1 / -1}
+.mx-settings-panel.mx-personal-settings .mx-settings-system-header{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--mx-PersonalSettingsView-system-header-gap) * var(--settings-unit))}
+.mx-settings-panel.mx-personal-settings .mx-settings-system-label{position:static;font-size:calc(var(--mx-PersonalSettingsView-system-label-font) * var(--settings-unit));font-weight:500;line-height:1.4;color:#fff}
+.mx-settings-panel.mx-personal-settings .mx-settings-switch-state{position:static;font-size:calc(var(--mx-PersonalSettingsView-system-state-font) * var(--settings-unit));line-height:1.4;color:#ffffffd9}
+.mx-settings-panel.mx-personal-settings .mx-settings-switch{position:relative;right:auto;bottom:auto;flex:none;width:calc(var(--mx-PersonalSettingsView-system-switch-width) * var(--settings-unit));height:calc(var(--mx-PersonalSettingsView-system-switch-height) * var(--settings-unit));border-radius:999px;background:#ffffff2b}
+.mx-settings-panel.mx-personal-settings .mx-settings-switch[aria-checked=true]{background:#05e7ae}
+.mx-settings-panel.mx-personal-settings .mx-settings-switch::after{width:calc(var(--mx-PersonalSettingsView-system-switch-knob) * var(--settings-unit));height:calc(var(--mx-PersonalSettingsView-system-switch-knob) * var(--settings-unit));left:calc(var(--mx-PersonalSettingsView-system-switch-inset) * var(--settings-unit));top:50%;transform:translateY(-50%)}
+.mx-settings-panel.mx-personal-settings .mx-settings-switch[aria-checked=true]::after{transform:translate(calc(var(--mx-PersonalSettingsView-system-switch-shift) * var(--settings-unit)),-50%)}

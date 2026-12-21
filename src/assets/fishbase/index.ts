@@ -46,7 +46,6 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
           synchronizedRoundMotion: true,
           chipArt: fishbaseChipArt,
           chatOverlaySetting: true,
-          remoteMediaSettings: true,
           avatarWinnerBadge: true,
           positionTopBet,
           positionDealer,

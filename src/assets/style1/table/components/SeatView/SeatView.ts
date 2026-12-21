@@ -88,6 +88,9 @@ export class SeatView implements SeatComponent {
   }
   place(p: SeatPlacement, mode: SeatPositionMode = 'static'): void {
     if (mode === 'update' && sameSeatPlacement(this.placement, p)) return;
+    for(const key of Object.keys(this.placement?.styles??{})){this.root.style.removeProperty(key);this.bet.root.style.removeProperty(key);}
+    for(const [key,value] of Object.entries(p.styles??{})){this.root.style.setProperty(key,value);this.bet.root.style.setProperty(key,value);}
+    this.root.classList.toggle('mx-seat-new-backs',!!p.styles?.['--mx-new-back-x']);
     this.placement = { ...p };
     this.position.place(p, mode);
     if(this.betRoot.parentElement)this.betPosition.place(p,mode);

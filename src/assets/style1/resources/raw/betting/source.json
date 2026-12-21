@@ -1,0 +1,35 @@
+{
+  "fileKey": "qZCXn4unbmBAgd2sYGdzqn",
+  "operationNodes": {
+    "mixed": "37:14922",
+    "round": "37:15465",
+    "minimum": "37:13827",
+    "maximum": "37:16015"
+  },
+  "assets": {
+    "quick-surface.svg": {
+      "layer": "I37:14926;243:17974",
+      "slot": "quick button face",
+      "naturalSize": [
+        32,
+        32
+      ],
+      "designSize": [
+        42.097,
+        41.847
+      ]
+    },
+    "quick-shadow.svg": {
+      "layer": "37:14925",
+      "slot": "quick button shadow",
+      "naturalSize": [
+        52.7005,
+        52.7005
+      ],
+      "designSize": [
+        52.7005,
+        52.7005
+      ]
+    }
+  }
+}

@@ -14,8 +14,8 @@ export class BuyInController {
     const generation = ++this.generation;
     this.preparing = true;
     // CC waits for the return/bring-in decision before opening a dialog.
-    this.data.update({step:'closed',quote:undefined,error:'',busy:false});
     try {
+      this.data.update({step:'closed',quote:undefined,error:'',busy:false});
       if(!this.actions) throw new Error('当前入口尚不支持坐下');
       const quote = await this.actions.prepare(seat);
       if(generation !== this.generation) return;
@@ -27,7 +27,7 @@ export class BuyInController {
       }
       this.data.update({quote,amount:quote.min,clubID:quote.returnClubID ?? quote.scoreClubID ?? quote.wallets[0]?.club_id ?? 0,auto:false,step:quote.funding==='score' || quote.funding==='diamond' || quote.mode === 'add' || quote.returnAmount !== undefined ? 'amount' : 'security'});
     } catch(error) { if(error instanceof SeatLoginRequired)return; if(generation === this.generation) this.data.update({step:'loading',busy:false,error:error instanceof Error ? error.message : '带入信息获取失败'}); }
-    finally { this.preparing = false; }
+    finally { if(generation === this.generation) this.preparing = false; }
   }
   next(): void {
     const step = this.data.state.step;
@@ -47,6 +47,6 @@ export class BuyInController {
       if(generation === this.generation) this.data.update({step:'closed',busy:false});
     } catch(error) { if(generation === this.generation) this.data.update({busy:false,error:error instanceof Error ? error.message:'坐下失败，请重新选择座位'}); }
   }
-  close(): void { if(this.data.state.busy) return; this.generation++; this.data.update({step:'closed'}); }
-  destroy(): void { this.generation++; this.data.clear(); }
+  close(): void { if(this.data.state.busy) return; this.generation++; this.preparing = false; this.data.update({step:'closed',quote:undefined,error:''}); }
+  destroy(): void { this.generation++; this.preparing = false; this.data.clear(); }
 }

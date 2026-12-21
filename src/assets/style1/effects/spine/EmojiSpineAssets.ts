@@ -1,5 +1,6 @@
 import { tableDiagnostic } from '../../../../core/TableDiagnostics.js';
 import { atlasCache } from './SpineMetrics.js';
+import { retainResourceFootprint } from '../../../../logic/ResourceFootprint.js';
 export interface SpineClipConfig {
     spine: string; animation: string; propCode?: string; type?: number; sound?: string; assetGroup?: 'prop' | 'diamond';
     loopSeconds?: number; setupSeconds?: number; importScale?: number; file?: (name: string) => string;
@@ -9,17 +10,22 @@ export interface EmojiSpineAsset { atlas: string; binary: Uint8Array; images: Ma
 export class EmojiSpineAssets {
     private static urls = import.meta.glob<string>(['../../resources/spine/prop/**/*', '../../resources/audio/prop/**/*', '../../resources/spine/diamond/**/*'], {eager: true, query: '?url', import: 'default'});
     private static pending = new Map<string, Promise<EmojiSpineAsset>>();
+    private static footprints = new Map<string, Array<() => void>>();
     private static sizes = new Map<string, number>();
     private static readonly budget = 8 * 1024 * 1024;
     private static remember(key: string, asset: EmojiSpineAsset): void {
         let bytes = asset.binary.byteLength;
         for (const img of asset.images.values()) bytes += img.naturalWidth * img.naturalHeight * 4;
         this.sizes.set(key, bytes);
+        this.footprints.set(key, Array.from(asset.images.values(), image =>
+            retainResourceFootprint('spineImages', image.naturalWidth * image.naturalHeight * 4)));
         atlasCache.bytes += bytes;
         // Drop only cache references. In-flight decoders and live GL textures own their images.
         for (const [old, size] of this.sizes) {
             if (atlasCache.bytes <= this.budget) break;
             this.pending.delete(old);
+            this.footprints.get(old)?.forEach(release => release());
+            this.footprints.delete(old);
             this.sizes.delete(old);
             atlasCache.bytes -= size;
         }

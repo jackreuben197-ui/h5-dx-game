@@ -87,7 +87,7 @@
 .mx-personal-settings .mx-settings-submit-modes [aria-pressed=true]{background:#ffffff12;color:#fff}
 .mx-settings-submit-modes [aria-pressed=true]::after{background:radial-gradient(circle,#00dab0 0 40%,transparent 45%);border-color:#00dab0}
 .mx-personal-settings .mx-settings-reset{display:block;margin:calc(var(--mx-PersonalSettingsView-mx-settings-reset-margin) * var(--settings-unit)) calc(var(--mx-PersonalSettingsView-mx-settings-reset-margin-2) * var(--settings-unit)) var(--mx-PersonalSettingsView-mx-settings-reset-margin-3) auto;padding:var(--mx-PersonalSettingsView-mx-settings-reset-padding);border:0;background:none;font-size:calc(var(--mx-PersonalSettingsView-mx-settings-reset-font-size) * var(--settings-unit))}
-.mx-settings-system{grid-template-columns:calc(470 * var(--settings-unit));justify-content:start;padding-left:calc(47 * var(--settings-unit))}
+.mx-settings-system{grid-template-columns:repeat(var(--mx-PersonalSettingsView-system-columns),minmax(0,1fr));justify-content:stretch;padding-inline:0}
 
 .mx-table:not([data-table-layout=original]):not([data-orientation=landscape]) .mx-seat-mine{--mx-seat-chip-top:var(--mx-hero-info-y,102px)}
 /* All layouts share the original Figma glass buttons, including their icon effects. */
@@ -308,7 +308,7 @@
 .mx-seat .mx-hole-cards:has(.mx-card[data-card-value="0"]){z-index:7}
 
 .mx-table:not([data-table-layout=original]):not([data-orientation=landscape]) .mx-seat :is(.mx-avatar-fallback,.mx-avatar,.mx-avatar-border){box-shadow:none;filter:none}
-.mx-table:is([data-table-layout=balanced],[data-table-layout=oval]):not([data-orientation=landscape]) .mx-avatar-border{background:none!important;border:0;z-index:4;box-shadow:0 0 1px 5.6px #f2f2f24d,0 3px 6px .6px #00000024!important}
+.mx-table:is([data-table-layout=balanced],[data-table-layout=oval]):not([data-orientation=landscape]) .mx-avatar-border{background:none!important;border:0;z-index:1;box-shadow:0 0 1px 5.6px #f2f2f24d,0 3px 6px .6px #00000024!important}
 .mx-table[data-table-layout=balanced][data-orientation=portrait] .mx-avatar{background-color:#345c59}
 .mx-table[data-table-layout=balanced][data-orientation=portrait] .mx-avatar-border{
   /* Join the two antialiased edges under the translucent frame. */

@@ -280,6 +280,7 @@ export class ActionControls {
     this.quickSignature=signature;this.quick.replaceChildren();
     for(const [index,item] of items.entries()){
       const button=node('button','mx-quick-bet');button.type='button';
+      const surface=node('span','mx-quick-design-surface');
       const bg=node('span','mx-quick-bg');SpriteAtlas.paint(bg,'betPercent');
       const ratio=node('span','mx-quick-ratio');
       const title=node('span','mx-quick-title',()=>i18nMgr.Get('adaptation20005',[],'底池'));
@@ -287,7 +288,8 @@ export class ActionControls {
       const value=node('span','mx-quick-value');
       i18nLabel.bind(ratio,()=>item.label);
       chipLabel(value,()=>item.action==='allin'?'allin':ChipFormatter.format(item.amount,this.state?.smallBlind,this.state?.showBB));
-      button.append(bg,title,ratio,valueBg,value);
+      button.append(bg,surface,title,ratio,valueBg,value);
+      button.dataset.slot=String(items.length===3?index+1:index);
       const point=layout[items.length]?.[index];
       if(point){
         button.style.left=`calc(50% + var(--mx-quick-${items.length}-${index}-x, calc(${point[0]}px * var(--mx-op-scale,.2))))`;

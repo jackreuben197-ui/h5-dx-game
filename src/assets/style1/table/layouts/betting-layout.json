@@ -1,0 +1,56 @@
+{
+  "referenceWidth": 440,
+  "height": 291.403106689,
+  "avatarX": 112.022631,
+  "avatarY": 120.735502,
+  "cardsY": 130.693069,
+  "cardWidth": 52.2772255,
+  "cardHeight": 73.4370575,
+  "cardSpread": 257.142857,
+  "typeY": 79.349365,
+  "betX": 327.977371,
+  "quickY": 23.026876,
+  "quickPitch": 56.0113144,
+  "quickSize": 42.3196602,
+  "sideY": 232.135786,
+  "raiseY": 210.975956,
+  "sideX": 99.886848,
+  "buttonSize": 64.7241898,
+  "rateY": 254.666428,
+  "avatarSize": 59.7454033,
+  "sideWidth": 69.7029724,
+  "sideHeight": 54.7666206,
+  "sideRadius": 18.6704385,
+  "center": {
+    "balanced": {
+      "topAvatar": 83.6,
+      "boardTop": 249.5,
+      "infoTop": 363,
+      "potTop": 169.6,
+      "potHeight": 27.678959,
+      "poolY": 207.4,
+      "sidePoolsGap": 6.8,
+      "topAvatarHeight": 61.0845985
+    },
+    "oval": {
+      "topAvatar": 99.6,
+      "boardTop": 249.5,
+      "infoTop": 363,
+      "potTop": 173.6,
+      "potHeight": 27.678959,
+      "poolY": 211.4,
+      "sidePoolsGap": 6.8,
+      "topAvatarHeight": 48
+    },
+    "classic": {
+      "topAvatar": 68.9,
+      "boardTop": 219.5,
+      "infoTop": 309,
+      "potTop": 361,
+      "potHeight": 20,
+      "poolY": 392.8,
+      "sidePoolsGap": 6.8,
+      "topAvatarHeight": 60
+    }
+  }
+}

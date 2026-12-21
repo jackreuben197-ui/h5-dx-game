@@ -2,6 +2,7 @@ import { componentBox } from '../../ComponentBox.js';
 import config from './config.json';
 import { LayoutPreview } from '../../appearance/LayoutPreview.js';
 import { cardBacks } from '../../appearance/TableSkin.js';
+import { BettingLayoutPreview } from '../../appearance/BettingLayoutPreview.js';
 import { renderedTableAppearance } from '../../appearance/TableAppearanceContext.js';
 import defaultSettings, { TexasGamePersonalSettings as Settings, shortCutMode, TABLE_CARD_BACKS, TABLE_FELT_COLORS, TABLE_SIZE_STEPS, type TableLayoutId } from '../../../../../data/TexasGamePersonalSettings.js';
 import { i18nMgr } from '../../../../../i18n/i18nMgr.js';
@@ -39,7 +40,7 @@ export class PersonalSettingsView {
   private pendingChoice?: 'cards'|'desk';
   private off: (() => void)[] = [];
   private focus?: HTMLElement;
-  constructor(private settings: Settings = defaultSettings, private readonly ui?: TableUiConfig, remoteMedia?: 'voice' | 'video') {
+  constructor(private settings: Settings = defaultSettings, private readonly ui?: TableUiConfig) {
     this.root.hidden = true;
     this.panel.setAttribute('role','dialog'); this.panel.setAttribute('aria-modal','true');
     i18nLabel.bind(this.panel,()=>i18nMgr.Get('UIGameplaySetting_CardTableSetting'),'aria-label');
@@ -190,6 +191,30 @@ export class PersonalSettingsView {
       this.desks.forEach(button => { button.hidden = restricted && !catalog?.limitedDeskIds?.includes(Number(button.dataset.deskId)); });
     });
     const quick=this.pages[1]!;
+    const bettingPreviewAssets={
+      heartCornerSm:config.paths.bettingPreviewHeartCornerSm,
+      heartMainSm:config.paths.bettingPreviewHeartMainSm,
+      clubCornerSm:config.paths.bettingPreviewClubCornerSm,
+      clubMainSm:config.paths.bettingPreviewClubMainSm,
+      foldOriginal:config.paths.bettingPreviewFoldOriginal,
+      heartCornerLg:config.paths.bettingPreviewHeartCornerLg,
+      heartMainLg:config.paths.bettingPreviewHeartMainLg,
+      clubCornerLg:config.paths.bettingPreviewClubCornerLg,
+      clubMainLg:config.paths.bettingPreviewClubMainLg,
+      avatar:config.paths.bettingPreviewAvatar,
+      foldRound:config.paths.bettingPreviewFoldRound,
+      foldMixed:config.paths.bettingPreviewFoldMixed,
+    };
+    const bettingModes=element('div','mx-settings-betting-layouts');
+    for(const [mode,key] of [['original','MX_BettingOriginal'],['round','MX_BettingRound'],['mixed','MX_BettingMixed']] as const){
+      const b=element('button','mx-betting-layout-option');b.type='button';b.dataset.bettingLayout=mode;
+      b.onclick=()=>this.settings.updateAppearance({bettingLayout:mode});
+      const radio=element('span','mx-betting-layout-radio');radio.setAttribute('aria-hidden','true');
+      b.append(radio,new BettingLayoutPreview(mode,bettingPreviewAssets).root,element('span','mx-betting-layout-label',()=>i18nMgr.Get(key)));
+      bettingModes.append(b);
+      this.appearanceRefresh.push(()=>b.setAttribute('aria-pressed',String(this.settings.appearance.bettingLayout===mode)));
+    }
+    quick.append(this.heading('MX_BettingLayout'),bettingModes);
     const submitHeading=this.heading('MX_SliderSubmit');
     const submitModes=element('div','mx-settings-modes mx-settings-submit-modes');
     for(const [mode,key] of [['release','MX_SliderRelease'],['confirm','MX_SliderConfirm']] as const){
@@ -217,9 +242,10 @@ export class PersonalSettingsView {
     custom.append(this.heading('UIGameplaySetting_CustomPotTip'),this.range,limits);
     const reset=this.button('MX_ResetQuickSettings',()=>{this.selectedShortcut=0;this.settings.resetQuickSettings();});reset.className='mx-settings-reset';quick.append(modes,this.shortcuts,custom,reset);
     const system=this.pages[2]!;
-    const addSwitch = (key: string, get: () => boolean, set: (enabled: boolean) => void) => {
+    const addSwitch = (id: string, key: string, get: () => boolean, set: (enabled: boolean) => void, description?: string) => {
       const row = element('div','mx-settings-system-row');
       const button = element('button','mx-settings-switch');
+      row.dataset.setting = button.dataset.setting = id;
       button.type = 'button';
       button.setAttribute('role','switch');
       i18nLabel.bind(button,()=>i18nMgr.Get(key),'aria-label');
@@ -227,15 +253,17 @@ export class PersonalSettingsView {
       const state = element('span','mx-settings-switch-state');
       this.refreshSwitches.push(() => {
         button.setAttribute('aria-checked',String(get()));
-        i18nLabel.bind(state,()=>i18nMgr.Get(get()?'UICreateRoom_Opened':'UIMineSixCloseHas'));
+        i18nLabel.bind(state,()=>i18nMgr.Get(description ?? (get()?'UICreateRoom_Opened':'UIMineSixCloseHas')));
       });
-      row.append(element('span','mx-settings-system-label',()=>i18nMgr.Get(key)),state,button);
+      const header = element('div','mx-settings-system-header');
+      header.append(element('span','mx-settings-system-label',()=>i18nMgr.Get(key)),button);
+      row.append(header,state);
       system.append(row);
     };
-    addSwitch('UITexasSetting_LrI45uIK',()=>this.settings.soundOn,v=>this.settings.setSoundOnToStorage(v));
-    if (ui?.chatOverlaySetting) addSwitch('Fishbase_ChatOverlay',()=>this.settings.chatOverlayEnabled,v=>this.settings.setChatOverlayEnabled(v));
-    if (remoteMedia) addSwitch('Fishbase_MuteAll',()=>settings.muteRemoteAudio,v=>settings.setMuteRemoteAudio(v));
-    if (remoteMedia === 'video') addSwitch('Fishbase_SavePower',()=>settings.hideRemoteVideo,v=>settings.setHideRemoteVideo(v));
+    addSwitch('sound','UITexasSetting_LrI45uIK',()=>this.settings.soundOn,v=>this.settings.setSoundOnToStorage(v));
+    if (ui?.chatOverlaySetting) addSwitch('chatOverlay','Fishbase_ChatOverlay',()=>this.settings.chatOverlayEnabled,v=>this.settings.setChatOverlayEnabled(v));
+    addSwitch('oneKeyMute','UIGameplaySetting_OneKeyMute',()=>settings.oneKeyMute,v=>settings.setOneKeyMuteToStorage(v),'MX_OneKeyMuteDesc');
+    addSwitch('oneKeyPowerSaving','UIGameplaySetting_OneKeyPowerSaving',()=>settings.oneKeyPowerSaving,v=>settings.setOneKeyPowerSavingToStorage(v),'MX_OneKeyPowerSavingDesc');
     this.body.append(...this.pages);
     this.status.setAttribute('role','status');this.panel.append(title,tabs,this.body,this.status);this.root.append(this.panel);
     this.root.onclick=e=>{if(e.target===this.root)this.close();};
@@ -243,11 +271,8 @@ export class PersonalSettingsView {
       if(e.key==='Escape'){e.stopPropagation();this.close();}
       if(e.key==='Tab'){const items=[...this.panel.querySelectorAll<HTMLElement>('button,input')].filter(n=>n.getClientRects().length&&!(n as HTMLButtonElement).disabled);const first=items[0],last=items.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}
     };
-    for(const event of [Settings.APPEARANCE_CHANGE,Settings.SLIDER_SUBMIT_CHANGE,Settings.DESK_TYPE_CHANGE,Settings.POKER_CARD_TYPE_CHANGE,Settings.SHORTCUTS_CHANGGE,Settings.SOUND_ON_CHANGE,Settings.CHAT_OVERLAY_CHANGE,Settings.SHOW_BB])this.off.push(this.settings.on(event,()=>this.refresh()));
+    for(const event of [Settings.APPEARANCE_CHANGE,Settings.SLIDER_SUBMIT_CHANGE,Settings.DESK_TYPE_CHANGE,Settings.POKER_CARD_TYPE_CHANGE,Settings.SHORTCUTS_CHANGGE,Settings.SOUND_ON_CHANGE,Settings.CHAT_OVERLAY_CHANGE,Settings.ONE_KEY_MUTE_CHANGE,Settings.ONE_KEY_POWER_SAVING_CHANGE,Settings.SHOW_BB])this.off.push(this.settings.on(event,()=>this.refresh()));
     this.off.push(this.settings.on(Settings.ACCOUNT_CHANGE,()=>{this.generation++;this.selectedShortcut=0;this.close();this.refresh();}));
-    if (remoteMedia) {
-      this.off.push(settings.on(Settings.MUTE_REMOTE_CHANGE,()=>this.refresh()),settings.on(Settings.HIDE_VIDEO_CHANGE,()=>this.refresh()));
-    }
     this.selectTab(0);this.refresh();
   }
   private button(key:string,click:()=>void):HTMLButtonElement{const b=element('button','',()=>i18nMgr.Get(key));b.type='button';b.onclick=click;return b;}

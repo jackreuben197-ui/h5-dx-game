@@ -1,5 +1,6 @@
 import type { TableLayoutId } from '../../data/TexasGamePersonalSettings.js';
 import { defaultTableUi } from '../style1/table/layouts/DefaultTableUi.js';
+import { BettingLayout } from '../style1/table/layouts/BettingLayout.js';
 import { LayoutBalanced } from '../style1/table/layouts/LayoutBalanced.js';
 import { LayoutOval } from '../style1/table/layouts/LayoutOval.js';
 import { LayoutClassic } from '../style1/table/layouts/LayoutClassic.js';
@@ -38,7 +39,7 @@ class FishbaseClassicLayout extends LayoutClassic {
 }
 
 export function createFishbaseLayout(id: TableLayoutId, chipStyle: 'classic' | 'professional' = 'professional') {
-  if (id === 'classic') return new FishbaseClassicLayout();
+  if (id === 'classic') return new BettingLayout(new FishbaseClassicLayout());
   if (id !== 'balanced' && id !== 'oval') return defaultTableUi.createLayout(id);
   const base = tableLayouts[id];
   const profile = {
@@ -51,5 +52,5 @@ export function createFishbaseLayout(id: TableLayoutId, chipStyle: 'classic' | '
     heroBetDropRatio: 0.25,
     emptyAvatar: base.opponentAvatar,
   };
-  return id === 'balanced' ? new LayoutBalanced(profile) : new LayoutOval(profile);
+  return new BettingLayout(id === 'balanced' ? new LayoutBalanced(profile) : new LayoutOval(profile));
 }

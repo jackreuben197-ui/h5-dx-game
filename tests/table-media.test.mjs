@@ -10,7 +10,7 @@ import {pb} from './helpers/protocol-fixture.mjs';
 const config=(type,mode,...switches)=>new VideoAntiCheatConfig(type,30,mode,...(switches.length?switches:[true,true,true,true,true,true,true]),1,1);
 // Run the room lifecycle against SDK/device boundaries; count live capture, not just UI flags.
 function mediaFixture(t,type=2,mode=0,record={}){
- const data=new ProtocolRoomData(),abort=new AbortController(),global=new GlobalConfigStore(),errors=[],tracks=[],clients=[],audioConfigs=[],subscriptions=[],standups=[],httpCalls=[];
+ const data=new ProtocolRoomData(),abort=new AbortController(),global=new GlobalConfigStore(),errors=[],tracks=[],clients=[],audioConfigs=[],subscriptions=[],unsubscriptions=[],standups=[],httpCalls=[];
  const diagnostics=[];t.mock.method(console,'warn',(...args)=>diagnostics.push(args));
  data.record={...new pb.RoomRecord().toObject(),rid:42,antiCheatType:type,antiCheatVideoType:mode,...record};
  data.snapshot={playersList:[{seatId:1,userRid:8},{seatId:2,userRid:9}],myInfo:{seatId:1},operatorList:[]};
@@ -44,7 +44,8 @@ function mediaFixture(t,type=2,mode=0,record={}){
      this.published.push(...list);
     },
     async unpublish(value){const list=Array.isArray(value)?value:[value];this.published=this.published.filter(track=>!list.includes(track));},
-    async subscribe(user,kind){subscriptions.push([user.uid,kind]);user[`${kind}Track`]={isPlaying:false,plays:0,volumes:[],setVolume(volume){this.volumes.push(volume);},play(){this.isPlaying=true;this.plays++;},stop(){this.isPlaying=false;},getVolumeLevel:()=>0};}
+    async subscribe(user,kind){subscriptions.push([user.uid,kind]);user[`${kind}Track`]={isPlaying:false,plays:0,volumes:[],setVolume(volume){this.volumes.push(volume);},play(){this.isPlaying=true;this.plays++;},stop(){this.isPlaying=false;},getVolumeLevel:()=>0};},
+    async unsubscribe(user,kind){unsubscriptions.push([user.uid,kind]);delete user[`${kind}Track`];}
    };
    clients.push(client);return client;
   },
@@ -54,7 +55,7 @@ function mediaFixture(t,type=2,mode=0,record={}){
  const media=new TableMedia(data,8,{async request(path,body){httpCalls.push({path,body});return 'test-token';}},global,abort.signal,error=>errors.push(error),0,async()=>{standups.push(data.snapshot.myInfo.seatId);});
  media.loadSdk=async()=>({default:sdk});
  t.after(async()=>{abort.abort();await media.queue;});
- return {media,data,global,abort,errors,tracks,clients,sdk,createTrack,audioConfigs,subscriptions,standups,diagnostics,httpCalls,
+ return {media,data,global,abort,errors,tracks,clients,sdk,createTrack,audioConfigs,subscriptions,unsubscriptions,standups,diagnostics,httpCalls,
   get captures(){return tracks.filter(track=>track.kind==='audio'&&track.getMediaStreamTrack().readyState==='live').length;},
   async join(){media.sync();await media.queue;assert.equal(media.joined,true);}
  };
@@ -489,4 +490,72 @@ test('global listening toggle respects independently blocked players',async(t)=>
  await f.media.toggleRemote('audio');assert.ok(users.every(user=>!user.audioTrack.isPlaying));
  await f.media.toggleRemote('audio');
  assert.equal(users[0].audioTrack.isPlaying,false);assert.equal(users[1].audioTrack.isPlaying,true);
+});
+
+test('one-key mute silences all remote voice immediately, keeps own mic intact and survives pre-join or seat changes',async(t)=>{
+ const f=mediaFixture(t,3,VideoModel.FULL_TIME),{media}=f;
+ await media.setOneKeyMute(true);
+ assert.equal(media.oneKeyMute,true);assert.equal(media.remoteMicrophone,false);
+ await f.join();
+ assert.equal(media.microphoneActive,true,'own forced anti-cheat mic remains active');
+ assert.equal(media.audioEnabled(8),true);
+ const client=f.clients[0],users=[{uid:9,hasAudio:true},{uid:10,hasAudio:true}];
+ f.data.snapshot.playersList.push({seatId:3,userRid:10});client.remoteUsers.push(...users);
+ for(const user of users)await media.subscribe(user);
+ for(const user of users){
+  assert.equal(user.audioTrack,undefined,'DX skips subscriptions while muted');
+  assert.equal(media.audioEnabled(user.uid),false);
+ }
+ await media.toggleRemote('audio',9);
+ await media.setOneKeyMute(false);
+ assert.equal(users[0].audioTrack,undefined,'per-player mute stays intact after disabling one-key mute');
+ assert.equal(media.audioEnabled(9),false);
+ assert.equal(users[1].audioTrack.isPlaying,true);
+ assert.equal(media.audioEnabled(10),true);
+ await media.setOneKeyMute(true);
+ assert.equal(users[1].audioTrack.isPlaying,false);
+ assert.equal(users[1].audioTrack.volumes.at(-1),0);
+});
+
+test('one-key power saving unsubscribes remote video and hides own seat video without stopping anti-cheat publishing',async(t)=>{
+ const f=mediaFixture(t,3,VideoModel.FULL_TIME,{powerSaving:1}),{media}=f;
+ f.data.snapshot.playersList=[{seatId:1,userRid:8,videoMaskId:2},{seatId:2,userRid:9,videoMaskId:3},{seatId:3,userRid:10,videoMaskId:1}];
+ await f.join();
+ const client=f.clients[0],users=[{uid:9,hasVideo:true,hasAudio:true},{uid:10,hasVideo:true,hasAudio:true}];
+ client.remoteUsers.push(...users);
+ for(const user of users)await media.subscribe(user);
+ assert.ok(media.videoTrack(8));assert.equal(media.visibleMask(8),2);
+ assert.ok(media.videoTrack(9));assert.equal(media.visibleMask(9),3);
+ await media.toggleRemote('video',9);
+ assert.equal(media.videoTrack(9),undefined);assert.ok(media.videoTrack(10));
+
+ await media.setOneKeyPowerSaving(true);
+ assert.equal(media.oneKeyPowerSaving,true);assert.equal(media.remoteCamera,false);
+ assert.equal(media.videoTrack(8),undefined,'own seat preview must be hidden');
+ assert.equal(media.visibleMask(8),0,'own video mask hides with the hidden video');
+ assert.equal(media.videoTrack(10),undefined,'all remote video must be hidden');
+ assert.equal(media.visibleMask(10),0);
+ assert.equal(users[1].videoTrack,undefined,'remote video stream must be unsubscribed');
+ assert.equal(media.camera,true,'anti-cheat camera state remains active');
+ assert.equal(media.video.closed,false);assert.equal(media.video.muted,false);
+ assert.ok(client.published.includes(media.video),'local camera publication continues uninterrupted');
+
+ // Late in-flight video subscription after power saving turns on must be cleaned up immediately.
+ await media.setOneKeyPowerSaving(false);
+ assert.ok(media.videoTrack(8));assert.equal(media.visibleMask(8),2);
+ assert.equal(media.videoTrack(9),undefined,'individually blocked player stays hidden');
+ assert.ok(media.videoTrack(10));
+
+ const lateUser={uid:11,hasVideo:true,hasAudio:false};
+ f.data.snapshot.playersList.push({seatId:4,userRid:11});client.remoteUsers.push(lateUser);
+ const realSubscribe=client.subscribe.bind(client);
+ let finishLate;
+ client.subscribe=(user,kind)=>kind==='video'&&user.uid===11
+  ?new Promise(resolve=>{finishLate=async()=>{await realSubscribe(user,kind);resolve();};})
+  :realSubscribe(user,kind);
+ const inFlight=media.subscribe(lateUser);
+ const enabling=media.setOneKeyPowerSaving(true);
+ await finishLate();await inFlight;await enabling;
+ assert.equal(lateUser.videoTrack,undefined);
+ assert.equal(media.videoTrack(11),undefined);
 });

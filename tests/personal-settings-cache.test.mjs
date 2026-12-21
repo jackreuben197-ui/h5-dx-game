@@ -49,6 +49,8 @@ function configure(settings) {
   settings.setDeskTypeToStorage(12);
   settings.setPokerCardTypeToStorage(2);
   settings.setSoundOnToStorage(false);
+  settings.setOneKeyMuteToStorage(true);
+  settings.setOneKeyPowerSavingToStorage(true);
   settings.setSliderSubmit('release');
   settings.shortCut3ActionsIndex=[1,2,9];
   settings.shortCut5ActionsIndex=[0,1,5,6,9];
@@ -109,7 +111,9 @@ test('fishbase default desk respects legacy choices, solid colors and account sw
 function snapshot(settings) {
   return {
     appearance:settings.appearance,showBB:settings.showBB,deskType:settings.deskType,
-    pokerCardType:settings.pokerCardType,soundOn:settings.soundOn,sliderSubmit:settings.sliderSubmit,
+    pokerCardType:settings.pokerCardType,soundOn:settings.soundOn,
+    oneKeyMute:settings.oneKeyMute,oneKeyPowerSaving:settings.oneKeyPowerSaving,
+    sliderSubmit:settings.sliderSubmit,
     mode:settings.shortCutMode,presets3:settings.shortCut3ActionsIndex,presets5:settings.shortCut5ActionsIndex,
     shortcuts:settings.tableShortcuts,
   };
@@ -131,6 +135,7 @@ test('all table preferences survive reload and stay isolated by account and bran
   const defaults=snapshot(reloaded);
   assert.equal(defaults.mode,1);assert.equal(defaults.shortcuts.length,3);
   assert.equal(defaults.showBB,false);assert.equal(defaults.soundOn,true);
+  assert.equal(defaults.oneKeyMute,false);assert.equal(defaults.oneKeyPowerSaving,false);
   assert.equal(reloaded.hasSavedSoundPreference,false);
   reloaded.setAccount(101);assert.deepEqual(snapshot(reloaded),expected);
   const otherBrand=new TexasGamePersonalSettings('midnight');otherBrand.setAccount(101);
@@ -163,6 +168,7 @@ test('reset quick settings persists across reload while keeping the rest of the 
   assert.deepEqual(reloaded.appearance,appearance);
   assert.equal(reloaded.showBB,true);assert.equal(reloaded.deskType,12);
   assert.equal(reloaded.pokerCardType,2);assert.equal(reloaded.soundOn,false);
+  assert.equal(reloaded.oneKeyMute,true);assert.equal(reloaded.oneKeyPowerSaving,true);
   assert.equal(reloaded.sliderSubmit,'confirm');assert.equal(reloaded.shortCutMode,1);
   assert.deepEqual(reloaded.tableShortcuts.map(cut=>cut.name),['1/2','1.0','1.2']);
   reloaded.shortCutMode=2;
