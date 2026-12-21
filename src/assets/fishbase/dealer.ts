@@ -1,10 +1,25 @@
+import { tableLayouts } from '../style1/table/layouts/TableLayoutProfile.js';
+
 type Point = readonly [number, number];
 type Box = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
 
 const settlementPositions = new WeakMap<HTMLElement, { layoutKey: string; offset: Point }>();
 
-/** Keep an opponent's D on its own seat, even when the board or a payout is visible. */
-function opponentBadge(table: HTMLElement, seat: HTMLElement, avatar: DOMRect, viewport: DOMRect,
+/** Fixed seat anchors for original controls. Never move D in response to other views. */
+function classicOpponentOffset(count: number, slot: number, aboveAvatar: number): Point {
+  const anchor = tableLayouts.classic.anchors[count]?.[slot];
+  if (!anchor) return [0, aboveAvatar];
+  // Classic uses 60-unit opponent avatars. The top stack has a bet directly below it.
+  if (anchor[1] === 98) {
+    const outward = anchor[0] < tableLayouts.classic.width / 2 ? -1 : 1;
+    return [outward * 54 / 60, 12 / 60];
+  }
+  // Side seats: avatar half-height (30), balance (23), gap (5) and badge radius (15).
+  return [0, 73 / 60];
+}
+
+/** Round and mixed controls keep an opponent's D on its own seat, even during payouts. */
+function bettingOpponentBadge(table: HTMLElement, seat: HTMLElement, avatar: DOMRect, viewport: DOMRect,
   diameter: number, belowBalance: boolean): Point {
   const w = avatar.width, cx = avatar.left + w / 2, cy = avatar.top + avatar.height / 2;
   const r = diameter / 2, gap = Math.max(3, w * .05);
@@ -53,7 +68,7 @@ function opponentBadge(table: HTMLElement, seat: HTMLElement, avatar: DOMRect, v
 }
 
 /** All comparisons use viewport pixels; only the final point is converted to seat-local units. */
-export function positionDealer(table: HTMLElement, count: number, bottomSeat: number, dual: boolean): boolean {
+export function positionDealer(table: HTMLElement, count: number, bottomSeat: number, dual: boolean, gameType: number): boolean {
   const badge = table.querySelector<HTMLElement>('.mx-seat > .mx-dealer:not([hidden])');
   const seat = badge?.parentElement;
   if (!badge || !seat) return false;
@@ -73,9 +88,19 @@ export function positionDealer(table: HTMLElement, count: number, bottomSeat: nu
   const referenceWidth = ovalHero ? 58.5 : 70;
   const classic = portrait && layout === 'classic';
   const classicUnit = w / (slot === 0 ? 60 : 62);
-  const bettingHero = portrait && seat.classList.contains('mx-seat-mine') &&
-    (table.dataset.bettingLayout === 'mixed' || table.dataset.bettingLayout === 'round');
-  const diameter = bettingHero ? w * .498 : classic ? 30 * classicUnit : w * (portrait && ring ? 20.9 / referenceWidth : .38);
+  // Match BettingLayout.active: spectators and landscape keep the original seat geometry.
+  const betting = table.dataset.bettingLayout;
+  const newControls = portrait && (betting === 'mixed' || betting === 'round') &&
+    !!table.querySelector('.mx-seat.mx-seat-mine');
+  const bettingHero = newControls && seat.classList.contains('mx-seat-mine');
+  const ringAnchor = portrait && ring && !newControls ? tableLayouts[layout].anchors[count]?.[slot] : undefined;
+  const ringSide = ringAnchor?.[0] === 30 || ringAnchor?.[0] === 410;
+  // The pair beside the board has only a quarter-avatar gap between the squid and card backs.
+  const besideBoard = ringSide && ringAnchor?.[1] === 324;
+  const diameter = besideBoard ? w / 4
+    : bettingHero ? w * .498
+    : classic ? 30 * classicUnit
+    : w * (portrait && ring ? 20.9 / referenceWidth : .38);
   const radius = diameter / 2 + 2;
   const place = ([x,y]: Point) => {
     badge.style.setProperty('--fish-dealer-size',diameter/zoom+'px');
@@ -83,26 +108,32 @@ export function positionDealer(table: HTMLElement, count: number, bottomSeat: nu
     badge.style.setProperty('--fish-dealer-y',(y-frame.top)/zoom+'px');
     return seat.getAnimations().some(animation => animation.playState === 'running');
   };
-  if (portrait && slot !== 0 && (ring || classic || layout === 'original')) {
+  if (!newControls) {
     settlementPositions.delete(badge);
-    return place(opponentBadge(table, seat, avatar, viewport, diameter, !ring));
-  }
-  let preferred: Point = slot === 0 ? [-.72, .16] : [0, -.5 - radius / w];
-  if (ring && portrait) {
-    const heroWidth = ovalHero ? referenceWidth : 72;
-    preferred = [-42 / heroWidth, 10 / heroWidth];
-  }
-  if (classic) {
-    const fold = seat.classList.contains('mx-seat-mine')
-      ? table.querySelector('.mx-operation-fold')?.getBoundingClientRect() : null;
-    if (fold?.width && fold.height) {
-      preferred = [(fold.right + 17 * classicUnit - cx) / w, (fold.top - 17 * classicUnit - cy) / w];
-    } else {
-      const cards = Array.from(seat.querySelectorAll('.mx-hole-cards .mx-card-slot'))
-        .map(card => card.getBoundingClientRect()).filter(card => card.width);
-      preferred = [0, (Math.min(avatar.top, ...cards.map(card => card.top)) - 18 * classicUnit - cy) / w];
+    const aboveAvatar = -.5 - radius / w;
+    let offset: Point = slot === 0 ? [-.72, .16] : [0, aboveAvatar];
+    if (besideBoard) {
+      // Balanced's professional chips sit closer to the avatar than oval's.
+      offset = [inward * (layout === 'balanced' ? 29 : 32) / 70, 0];
+    } else if (ring && portrait && slot !== 0) {
+      offset = [(ringSide ? inward : 1) * 51.5 / 70, 50.2 / 70];
+    } else if (classic && slot !== 0) {
+      offset = classicOpponentOffset(count, slot, aboveAvatar);
+    } else if (ring && portrait) {
+      const heroWidth = ovalHero ? referenceWidth : 72;
+      offset = [-42 / heroWidth, 10 / heroWidth];
+    } else if (classic) {
+      // Stay left of the hero and below the hand type, clear of the raise button.
+      offset = seat.classList.contains('mx-seat-mine') ? [-50 / 55, 8 / 55] : [0, aboveAvatar];
     }
+    return place([cx + offset[0] * w, cy + offset[1] * w]);
   }
+  if (slot !== 0) {
+    settlementPositions.delete(badge);
+    return place(bettingOpponentBadge(table, seat, avatar, viewport, diameter, !ring));
+  }
+  // Only the local seat with round or mixed controls needs board and payout avoidance.
+  const preferred: Point = [1 / 3, .22];
   // Each board's frame reserves all five cards even before the flop. Allow for a raised winning card.
   const boards: Box[] = Array.from(table.querySelectorAll('.mx-board')).slice(0,dual ? 2 : 1).map(node => {
     const b = node.getBoundingClientRect();
@@ -124,8 +155,6 @@ export function positionDealer(table: HTMLElement, count: number, bottomSeat: nu
   const detachedBet = table.querySelector(`.mx-seat-bets[data-seat="${seat.dataset.seat}"] .mx-seat-bet:not([hidden])`);
   if (detachedBet?.getClientRects().length) labels.push(detachedBet.getBoundingClientRect());
   const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(n, high));
-  // New portrait controls put the hero to the left of the hand. Keep DX collision checks.
-  if (bettingHero) preferred = [1 / 3, .22];
   const candidates: Point[] = [preferred, [inward*.46,-.46], [inward*.46,.46], [-inward*.46,-.46], [-inward*.46,.46], [0,-.72], [0,.72]]
     .map(([x,y]) => [cx+x*w,cy+y*w] as Point);
   const [px,py] = candidates[0]!;
@@ -154,7 +183,7 @@ export function positionDealer(table: HTMLElement, count: number, bottomSeat: nu
     const clear = (x: number, y: number) =>
       x >= viewport.left+radius && x <= viewport.right-radius && y >= viewport.top+radius && y <= viewport.bottom-radius &&
       !obstacles.some(b => hits(x,y,b));
-    const layoutKey = [layout, portrait, count, slot, dual, w, viewport.width, viewport.height].join('/');
+    const layoutKey = [layout, betting, count, slot, dual, gameType, w, viewport.width, viewport.height].join('/');
     const cached = settlementPositions.get(badge);
     if (cached?.layoutKey === layoutKey && clear(cx+cached.offset[0], cy+cached.offset[1])) {
       best = [cx+cached.offset[0], cy+cached.offset[1]];

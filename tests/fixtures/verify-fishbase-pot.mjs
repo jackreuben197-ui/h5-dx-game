@@ -51,12 +51,19 @@ try {
   // DX opponents have different avatar dimensions from the shared betting layout.
   const page = await browser.newPage({ isMobile: true, hasTouch: true });
   for (const [layout, betting, seats, dealer, width, height] of [
+    ['original', 'original', 8, 2, 440, 782], ['original', 'original', 8, 3, 440, 782],
+    ['original', 'original', 8, 8, 440, 782],
     ['original', 'round', 8, 3, 440, 782], ['original', 'mixed', 9, 8, 390, 844],
     ['classic', 'round', 8, 5, 398, 694], ['classic', 'mixed', 8, 3, 440, 782],
-    ['classic', 'original', 8, 7, 390, 844],
+    ['classic', 'original', 8, 1, 398, 694], ['classic', 'original', 8, 2, 440, 782],
+    ['classic', 'original', 8, 7, 390, 844], ['classic', 'original', 8, 8, 367, 640],
+    ['classic', 'original', 8, 5, 440, 782], ['classic', 'original', 9, 5, 375, 667],
+    ['classic', 'original', 9, 6, 375, 667], ['classic', 'original', 6, 3, 320, 568],
     ['oval', 'round', 8, 3, 440, 782], ['oval', 'mixed', 8, 7, 320, 568],
     ['balanced', 'mixed', 8, 3, 440, 782], ['balanced', 'round', 9, 8, 390, 844],
     ['balanced', 'original', 8, 4, 398, 698], ['oval', 'original', 6, 5, 390, 844],
+    ['balanced', 'original', 8, 3, 440, 782], ['balanced', 'original', 9, 8, 390, 844],
+    ['oval', 'original', 9, 3, 320, 568], ['oval', 'original', 8, 7, 440, 782],
   ]) {
     const params = new URLSearchParams({ skin: 'fishbase', scene: 'squid-active', layout, betting,
       width, height, seats, hero: 1, dealer, quick: 5 });
@@ -70,18 +77,38 @@ try {
       await Promise.allSettled(el.parentElement.getAnimations().map(a => a.finished));
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     });
-    const errors = await badge.evaluate(el => {
+    assert.equal(await page.locator('.mx-table').getAttribute('data-betting-layout'), betting, name);
+    const errors = await badge.evaluate((el, besideBoard) => {
       const seat = el.parentElement, table = seat.closest('.mx-table'), d = el.getBoundingClientRect();
       const avatar = seat.querySelector('.mx-avatar-fallback').getBoundingClientRect();
       const info = seat.querySelector('.mx-player-info').getBoundingClientRect();
       const failures = [];
-      if (table.dataset.tableLayout === 'classic') {
+      if (table.dataset.bettingLayout === 'original') {
+        // Fixed anchors in avatar-width units. Classic splits the top pair outwards.
+        const bounds = table.getBoundingClientRect();
+        const center = avatar.left + avatar.width/2 - bounds.left - bounds.width/2;
+        const classicTop = !seat.classList.contains('mx-seat-mine') && Math.abs(center) < bounds.width * .2;
+        const [x,y] = {
+          original: [0, -.5 - (d.width / 2 + 2) / avatar.width],
+          classic: seat.classList.contains('mx-seat-mine') ? [-50 / 55, 8 / 55]
+            : classicTop ? [(center < -1 ? -54 : 54) / 60, 12 / 60] : [0, 73 / 60],
+          balanced: besideBoard ? [center < 0 ? 29 / 70 : -29 / 70, 0] : [51.5 / 70, 50.2 / 70],
+          oval: besideBoard ? [center < 0 ? 32 / 70 : -32 / 70, 0] : [-51.5 / 70, 50.2 / 70],
+        }[table.dataset.tableLayout];
+        const dx = d.left + d.width/2 - avatar.left - avatar.width/2;
+        const dy = d.top + d.height/2 - avatar.top - avatar.height/2;
+        if (Math.hypot(dx - x * avatar.width, dy - y * avatar.width) > 1) failures.push('original dealer anchor');
+        if (table.dataset.tableLayout === 'classic' && !classicTop && !seat.classList.contains('mx-seat-mine') &&
+            d.top < info.bottom + 2) failures.push('classic dealer below balance');
+      } else if (table.dataset.tableLayout === 'classic') {
         if (d.top < info.bottom + 2 || Math.abs(d.left + d.width/2 - info.left - info.width/2) > 1) failures.push('below balance');
         if (d.bottom > table.getBoundingClientRect().bottom) failures.push('outside table');
       } else if (table.dataset.tableLayout === 'original') {
         if (d.top < info.bottom + 2 || Math.abs(d.left + d.width/2 - avatar.left - avatar.width/2) > 1) failures.push('below balance');
       } else {
         if (d.left < avatar.left-1 || d.right > avatar.right+1 || d.top < avatar.top + avatar.height/2 || d.bottom > avatar.bottom+1) failures.push('outside lower avatar');
+      }
+      if (['balanced','oval'].includes(table.dataset.tableLayout)) {
         const pot = table.querySelector('.mx-pot').getBoundingClientRect();
         for (const box of table.querySelectorAll('.mx-seat:not(.mx-seat-mine) .mx-player-info')) {
           const b = box.getBoundingClientRect();
@@ -89,14 +116,37 @@ try {
               pot.top - b.bottom < (table.dataset.bettingLayout === 'original' ? 0 : 5.95)) failures.push('pot clearance');
         }
       }
-      for (const node of table.querySelectorAll('.mx-seat-bet,.mx-seat-bet-chip,.mx-seat-squid,.mx-seat-squid span,.mx-card-slot,.mx-player-info,.mx-player-action,.mx-pot')) {
+      for (const node of table.querySelectorAll('.mx-seat-bet,.mx-seat-bet-chip,.mx-seat-squid,.mx-seat-squid span,.mx-card-slot,.mx-player-info,.mx-player-action,.mx-pot,.mx-operation-button,.mx-seat-hand-type,.mx-table-safety')) {
         const b = node.getBoundingClientRect();
+        // The original 440px reference puts D 1.92px into the top edge of its own action pill.
+        if (table.dataset.tableLayout === 'original' && table.dataset.bettingLayout === 'original' &&
+            node.matches('.mx-player-action') && node.closest('[data-seat]')?.dataset.seat === seat.dataset.seat &&
+            d.bottom <= b.top + 2) continue;
         if (b.width && b.height && getComputedStyle(node).visibility === 'visible' &&
             b.left < d.right && b.right > d.left && b.top < d.bottom && b.bottom > d.top) failures.push(node.className);
       }
       return failures;
-    });
+    }, seats >= 8 && (dealer === 3 || dealer === seats - 1));
     assert.deepEqual(errors, [], name);
+    if (betting === 'original') {
+      // Force settlement bounds over D and re-run the same placement hook used by TableView.
+      const drift = await badge.evaluate(async (el, count) => {
+        const { positionDealer } = await import('/src/assets/fishbase/dealer.ts');
+        const table = el.closest('.mx-table'), before = el.getBoundingClientRect();
+        const loss = document.createElement('span');
+        loss.className = 'fish-seat-loss';
+        loss.getBoundingClientRect = () => before;
+        table.append(loss);
+        try {
+          positionDealer(table, count, 1, false, 0);
+          const after = el.getBoundingClientRect();
+          return Math.hypot(after.left - before.left, after.top - before.top);
+        } finally {
+          loss.remove();
+        }
+      }, seats);
+      assert.ok(drift < 0.5, name + ' dealer moved during settlement');
+    }
     console.log('OK', name);
   }
   // Short screens put the classic lower pair next to the hero and the five quick bets.
