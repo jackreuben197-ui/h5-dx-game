@@ -38,7 +38,9 @@ export class RoomRecordsService implements RoomRecords {
     private chatService?:TableChatService;
     readonly jackpotFeature: JackpotService;
     private roomersTask?: Promise<void>;
-    private profiles = new Map<number, PlayerProfile>();
+    private static readonly PROFILE_CACHE_LIMIT = 30;
+    private readonly profiles = new Map<number, PlayerProfile>();
+    private roundRequest = 0;
     private profileTasks = new Map<number, Promise<PlayerProfile | null>>();
     private replayTask?: Promise<ReplayHandData | null>;
     private replayHand = -1;
@@ -182,8 +184,9 @@ export class RoomRecordsService implements RoomRecords {
             handNum: Number(record.hand_num || 0), insurBet: Number(record.insur_bet || 0), insurWin: Number(record.insur_win || 0), createTime: Number(record.create_time || 0) })));
     }
     async round(mode: TexasReportRoundMode, round: number): Promise<number> {
+        const request = ++this.roundRequest;
         this.data.report.prepareSquidRoundMode(mode);
-        if (round > 0 && this.data.report.squidRounds.has(round))
+        if (round > 0 && this.data.report.useCachedRound(round))
             return round;
         const value = await this.post<{
             round?: number;
@@ -193,6 +196,8 @@ export class RoomRecordsService implements RoomRecords {
             records?: Partial<TexasReportSquidRecord>[];
         }>(`/api/roomcenter/history/${this.target.roomID}/${mode === 'mush' ? 'mushroom' : 'squid'}`, { round });
         const selected = Number(value?.round || round || value?.total || 1);
+        // A late response must not replace a newer selection or restore a previous mode.
+        if (request !== this.roundRequest || this.data.report.squidRoundMode !== mode) return selected;
         this.data.report.setSquidRound(mode, selected, { totalRound: Number(value?.total || 0), startHand: Number(value?.start_hand || 0), endHand: Number(value?.end_hand || 0),
             records: (value?.records ?? []).map(record => ({ name: String(record.name || ''), in_num: Number(record.in_num || 0), in_amount: Number(record.in_amount || 0), out_num: Number(record.out_num || 0), out_amount: Number(record.out_amount || 0), user_random_id: Number(record.user_random_id || 0) })) });
         return selected;
@@ -239,7 +244,26 @@ export class RoomRecordsService implements RoomRecords {
         }>(`/api/stats/other_user_stats/${userRID}`, {});
         return result?.room_data?.[0] ?? null;
     }
-    peekPlayerProfile(userRID: number): PlayerProfile | undefined { return this.profiles.get(userRID); }
+    peekPlayerProfile(userRID: number): PlayerProfile | undefined {
+        const profile = this.profiles.get(userRID);
+        if (profile) this.rememberProfile(userRID, profile);
+        return profile;
+    }
+    private rememberProfile(userRID: number, profile: PlayerProfile): void {
+        this.profiles.delete(userRID);
+        this.profiles.set(userRID, profile);
+        if (this.profiles.size <= RoomRecordsService.PROFILE_CACHE_LIMIT) return;
+        // Evict the least recently used non-seated player first, including on prefetch.
+        const seated = new Set(this.data.snapshot?.playersList.filter(p => p.seatId > 0).map(p => p.userRid) ?? []);
+        for (const id of this.profiles.keys()) {
+            if (!seated.has(id)) {
+                this.profiles.delete(id);
+                return;
+            }
+        }
+        const oldest = this.profiles.keys().next();
+        if (!oldest.done) this.profiles.delete(oldest.value);
+    }
     prefetchPlayers(userRIDs: number[]): Promise<void> {
         const ids = [...new Set(userRIDs)].filter(id => Number.isSafeInteger(id) && id > 0 && !this.profiles.has(id) && !this.profileTasks.has(id));
         if (!ids.length) return Promise.resolve();
@@ -285,7 +309,7 @@ export class RoomRecordsService implements RoomRecords {
             const stats = playerProfileStats(raw?.data ?? raw);
             if (basic || stats) {
                 const profile = {basic, stats};
-                this.profiles.set(userRID, profile);
+                this.rememberProfile(userRID, profile);
                 profiles.set(userRID, profile);
             } else {
                 this.profiles.delete(userRID);

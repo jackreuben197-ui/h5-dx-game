@@ -86,7 +86,10 @@ export class RecordDialogView {
             this.swiping = false;
             this.panel.style.removeProperty('transform');
             this.root.hidden = true;
-            this.previousFocus?.focus({ preventScroll: true });
+            // A nested profile can be opened from a row that is removed on close.
+            const previousFocus = this.previousFocus;
+            this.previousFocus = undefined;
+            previousFocus?.focus({ preventScroll: true });
         }
     }
     /** Dragging uses screen CSS pixels; the existing panel geometry stays unchanged. */
@@ -126,5 +129,5 @@ export class RecordDialogView {
         this.root.style.setProperty('--record-height', `${(this.dock ? height : Math.min(height - config.layout.heightGap, config.layout.panelHeight * unit))}px`);
         this.root.dataset.short = String(height < config.layout.shortHeight * unit);
     }
-    destroy(): void { this.openingAnimation?.cancel(); this.root.onclick = null; this.root.onkeydown = null; this.closeButton.onclick = null; this.root.remove(); }
+    destroy(): void { this.previousFocus = undefined; this.openingAnimation?.cancel(); this.root.onclick = null; this.root.onkeydown = null; this.closeButton.onclick = null; this.root.remove(); }
 }

@@ -102,6 +102,7 @@ export interface TexasReportSummary {
  *  - 静态缓存全部迁移到本对象上 —— 不再使用 Map<roomId,_> 静态字段，因为每个房间都有自己的 TexasGameRoomData 实例。
  */
 export default class TexasGameRoomDataReport extends EventSource {
+    private static readonly ROUND_CACHE_LIMIT = 10;
     public static readonly PLAYERS_CHANGE = 'REPORT_PLAYERS_CHANGE';
     public static readonly OBSERVERS_CHANGE = 'REPORT_OBSERVERS_CHANGE';
     public static readonly SUMMARY_CHANGE = 'REPORT_SUMMARY_CHANGE';
@@ -129,6 +130,8 @@ export default class TexasGameRoomDataReport extends EventSource {
     public squidRounds: Map<number, TexasReportSquidRoundSnapshot> = new Map();
     /** 当前分页缓存来自哪个玩法，防止蘑菇和鱿鱼共用 Map 时串数据。 */
     public squidRoundMode: TexasReportRoundMode | null = null;
+    /** 保留完整分页范围，即使包含最新总数的页面已从内存中淘汰。 */
+    public squidTotalRounds = 0;
     /** 标记 Roomers 是否已经从服务端拉过一次。面板根据它决定是否要等首屏数据。 */
     public roomersFetched: boolean = false;
     public roomersLoading: boolean = false;
@@ -203,16 +206,34 @@ export default class TexasGameRoomDataReport extends EventSource {
     public prepareSquidRoundMode(mode: TexasReportRoundMode): boolean {
         if (this.squidRoundMode === mode) return false;
         this.squidRoundMode = mode;
+        this.squidTotalRounds = 0;
         // 玩法换了就把旧页丢掉，不能拿蘑菇回包冒充鱿鱼。
         this.squidRounds = new Map();
         return true;
     }
 
+    public useCachedRound(round: number): boolean {
+        const page = this.squidRounds.get(round);
+        if (!page) return false;
+        // 访问顺序改变不需要触发一次战绩重绘。
+        this.squidRounds.delete(round);
+        this.squidRounds.set(round, page);
+        return true;
+    }
+
     /** 用 HTTP 鱿鱼/蘑菇分页结果写入指定 round 缓存。 */
     public setSquidRound(mode: TexasReportRoundMode, round: number, snapshot: TexasReportSquidRoundSnapshot): void {
-        const next = this.squidRoundMode === mode ? new Map(this.squidRounds) : new Map<number, TexasReportSquidRoundSnapshot>();
+        const sameMode = this.squidRoundMode === mode;
+        const next = sameMode ? new Map(this.squidRounds) : new Map<number, TexasReportSquidRoundSnapshot>();
         this.squidRoundMode = mode;
+        // An empty response can still use page 1 as a fallback key.
+        this.squidTotalRounds = Math.max(sameMode ? this.squidTotalRounds : 0, snapshot.totalRound || 0);
+        next.delete(round);
         next.set(round, snapshot);
+        if (next.size > TexasGameRoomDataReport.ROUND_CACHE_LIMIT) {
+            const oldest = next.keys().next();
+            if (!oldest.done) next.delete(oldest.value);
+        }
         this.squidRounds = next;
     }
     // ============================================================
@@ -371,8 +392,9 @@ export default class TexasGameRoomDataReport extends EventSource {
         this.summary = { totalPot: 0, totalBringin: 0, totalHand: 0, insurance: 0, startTime: 0 };
         this.jackpotRecords = [];
         this.insuranceRecords = [];
-        this.squidRounds = new Map();
         this.squidRoundMode = null;
+        this.squidTotalRounds = 0;
+        this.squidRounds = new Map();
         this.roomersLoading = false;
         this.roomersFetched = false;
         this.jackpotFetched = false;

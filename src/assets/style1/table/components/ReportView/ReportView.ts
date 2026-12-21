@@ -16,6 +16,8 @@ import { ReportValueFitter } from './ReportValueFitter.js';
 import './layout.css';
 const t = (key: string, fallback: string) => i18nMgr.Get(key, [], fallback);
 const chips = (wire: number) => ChipFormatter.amount(wire);
+// Opening renders the latest snapshot once, without replaying each initial binding.
+const reportEvent = { dataSource: 'report', initIgnore: true };
 export class ReportView {
     readonly dialog: RecordDialogView;
     readonly root: HTMLElement;
@@ -48,34 +50,53 @@ export class ReportView {
         this.dialog.body.append(details, this.dialog.status, this.list, this.summary, this.observers);
         this.pagination = new RecordPaginationView(round => void controller.select('mode', round));
         this.dialog.footer.append(this.pagination.root, this.tabs);
-        this.bindings.bind({ panel: controller, report: controller.records.data.report });
+        this.bindings.bind({ panel: controller });
         i18nMgr.register(this);
     }
     refreshLanguage(): void { this.render(); }
     @bindEvent(ReportController.CHANGE, 'panel')
-    private onPanel(): void { this.render(); }
-    @bindEvent(ReportData.PLAYERS_CHANGE, 'report')
-    private onPlayers(): void { this.render(); }
-    @bindEvent(ReportData.OBSERVERS_CHANGE, 'report')
-    private onObservers(): void { this.render(); }
-    @bindEvent(ReportData.SUMMARY_CHANGE, 'report')
-    private onSummary(): void { this.render(); }
-    @bindEvent(ReportData.JACKPOT_CHANGE, 'report')
-    private onJackpot(): void { this.render(); }
-    @bindEvent(ReportData.INSURANCE_CHANGE, 'report')
-    private onInsurance(): void { this.render(); }
-    @bindEvent(ReportData.SQUID_ROUND_CHANGE, 'report')
-    private onRounds(): void { this.render(); }
+    private onPanel(): void {
+        if (this.controller.state.open) {
+            this.bindings.bind({report: this.controller.records.data.report});
+            this.render();
+        } else if (!this.root.hidden) {
+            this.releasePanel();
+        }
+    }
+    private releasePanel(): void {
+        this.bindings.bind({report: null});
+        clearInterval(this.tick);
+        this.tick = undefined;
+        this.values.clear();
+        this.playerInfo.close();
+        this.dialog.show(false);
+        this.list.replaceChildren();
+        this.tabs.replaceChildren();
+        this.clearBattleDetails();
+        this.dialog.status.textContent = '';
+        this.room.textContent = this.deposit.textContent = this.remaining.textContent = '';
+    }
+    private clearBattleDetails(): void {
+        this.summary.replaceChildren();
+        this.observers.replaceChildren();
+    }
+    @bindEvent(ReportData.PLAYERS_CHANGE, reportEvent)
+    private onPlayers(): void { if (this.controller.state.tab === 'battle') this.render(); }
+    @bindEvent(ReportData.OBSERVERS_CHANGE, reportEvent)
+    private onObservers(): void { if (this.controller.state.tab === 'battle') this.render(); }
+    @bindEvent(ReportData.SUMMARY_CHANGE, reportEvent)
+    private onSummary(): void { if (this.controller.state.tab === 'battle') this.render(); }
+    @bindEvent(ReportData.JACKPOT_CHANGE, reportEvent)
+    private onJackpot(): void { if (this.controller.state.tab === 'jackpot') this.render(); }
+    @bindEvent(ReportData.INSURANCE_CHANGE, reportEvent)
+    private onInsurance(): void { if (this.controller.state.tab === 'insurance') this.render(); }
+    @bindEvent(ReportData.SQUID_ROUND_CHANGE, reportEvent)
+    private onRounds(): void { if (this.controller.state.tab === 'mode') this.render(); }
     private render(): void {
         const { state, records } = this.controller;
+        if (!state.open) return;
         this.values.clear();
-        this.dialog.show(state.open);
-        if (!state.open) {
-            this.playerInfo.close();
-            clearInterval(this.tick);
-            this.tick = undefined;
-            return;
-        }
+        this.dialog.show(true);
         if (!this.tick)
             this.tick = setInterval(() => this.renderTime(), 1000);
         this.renderTime();
@@ -169,6 +190,17 @@ export class ReportView {
                     own: p.user_random_id === records.userRID,
                 })));
         }
+        this.summary.hidden = this.observers.hidden = state.tab !== 'battle';
+        if (state.tab === 'battle') this.renderBattleDetails(amount);
+        else this.clearBattleDetails();
+        const total = state.tab === 'mode' ? report.squidTotalRounds : 0;
+        this.pagination.root.hidden = total === 0;
+        this.pagination.update(total ? state.round || total : 0, total, state.loading);
+        this.pagination.labels(t('MX_ReportRound', '轮次'), t('MX_PreviousRound', '上一轮'), t('MX_NextRound', '下一轮'));
+    }
+    private renderBattleDetails(amount: (wire: number) => string): void {
+        const { records } = this.controller;
+        const report = records.data.report;
         const s = report.summary;
         const avg = s.totalHand ? Math.trunc(s.totalPot / s.totalHand) : 0;
         const summary = [
@@ -197,11 +229,6 @@ export class ReportView {
             return item;
         }));
         this.observers.replaceChildren(element('h3', '', `${t('MX_Observers', '观众')}　${report.observers.length}`), rail);
-        this.summary.hidden = this.observers.hidden = state.tab !== 'battle';
-        const total = state.tab === 'mode' ? TexasReportPresentation.getTotalRound(report.squidRounds) : 0;
-        this.pagination.root.hidden = total === 0;
-        this.pagination.update(total ? state.round || total : 0, total, state.loading);
-        this.pagination.labels(t('MX_ReportRound', '轮次'), t('MX_PreviousRound', '上一轮'), t('MX_NextRound', '下一轮'));
     }
     private table(headers: string[], rows: {
         cells: (string | HTMLElement)[];
@@ -264,5 +291,5 @@ export class ReportView {
         this.root.style.setProperty('--record-unit', `${designWidth / config.layout.designWidth}px`);
         this.playerInfo.onFrameResize(w, h);
     }
-    destroy(): void { clearInterval(this.tick); this.bindings.destroy(); this.controller.destroy(); this.values.clear(); this.playerInfo.destroy(); this.dialog.destroy(); }
+    destroy(): void { this.releasePanel(); this.bindings.destroy(); this.controller.destroy(); this.playerInfo.destroy(); this.dialog.destroy(); }
 }

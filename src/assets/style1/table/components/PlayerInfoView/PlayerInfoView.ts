@@ -59,7 +59,10 @@ export class PlayerInfoView {
     this.tab = 'data';
     this.muted = false; this.balance = undefined;
     this.offBalance?.();
-    this.offBalance=this.records?.subscribeDiamondBalance?.(value=>{this.balanceRevision++;this.balance=value;this.renderBalance();});
+    this.offBalance=this.records?.subscribeDiamondBalance?.(value=>{
+      if (generation !== this.generation) return;
+      this.balanceRevision++;this.balance=value;this.renderBalance();
+    });
     const balanceRevision=this.balanceRevision;
     this.dialog.show(true);
     this.render();
@@ -111,11 +114,20 @@ export class PlayerInfoView {
     if (this.busy) return;
     const generation = this.generation;
     this.busy = true; this.dialog.status.textContent = '';
-    const giftButtons=this.dialog.panel.querySelectorAll<HTMLButtonElement>('.mx-player-profile-gift-grid button');
-    giftButtons.forEach(button=>button.disabled=true);
+    this.setGiftButtonsDisabled(true);
     try { await action(); if(generation === this.generation) done?.(); }
     catch (error) { if(generation === this.generation) this.dialog.status.textContent = error instanceof Error ? error.message : String(error); }
-    finally { if(generation === this.generation) this.busy = false; giftButtons.forEach(button=>button.disabled=false); }
+    finally {
+      if (generation === this.generation) {
+        this.busy = false;
+        this.setGiftButtonsDisabled(false);
+      }
+    }
+  }
+  private setGiftButtonsDisabled(disabled: boolean): void {
+    // Do not retain a detached grid across the network request.
+    this.dialog.panel.querySelectorAll<HTMLButtonElement>('.mx-player-profile-gift-grid button')
+      .forEach(button => button.disabled = disabled);
   }
   private confirm(message: () => string, action: () => void): void {
     this.confirmDialog?.open({
@@ -405,6 +417,24 @@ export class PlayerInfoView {
     const scale = Math.min(config.layout.maxScale, width / config.layout.fitWidth, (height - 16) / config.layout.fitHeight);
     this.root.style.setProperty('--player-profile-unit', `${scale}px`);
   }
-  close(): void { clearTimeout(this.refreshTimer); this.offBalance?.();this.offBalance=undefined; ++this.generation; this.dialog.show(false); this.player = undefined; this.profile = undefined; this.confirmDialog?.close('player-admin'); this.dialog.panel.querySelector('.mx-player-profile-actions')?.remove(); this.dialog.status.textContent = ''; }
+  close(): void {
+    clearTimeout(this.refreshTimer);
+    this.refreshTimer = undefined;
+    this.offBalance?.();
+    this.offBalance = undefined;
+    this.dialog.show(false);
+    // Hiding the panel may blur a remark editor. Invalidate its UI callback too.
+    ++this.generation;
+    this.confirmDialog?.close('player-admin');
+    this.player = undefined;
+    this.profile = undefined;
+    this.balance = undefined;
+    this.dialog.header.querySelector('.mx-player-profile-header')?.remove();
+    this.dialog.body.replaceChildren();
+    this.dialog.footer.replaceChildren();
+    this.dialog.panel.querySelector('.mx-player-profile-actions')?.remove();
+    this.dialog.panel.querySelector('.mx-player-profile-balance')?.remove();
+    this.dialog.status.textContent = '';
+  }
   destroy(): void { this.offPartner(); this.close(); this.dialog.destroy(); }
 }

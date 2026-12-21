@@ -68,7 +68,14 @@ export class ReportPlayerInfoView {
             body.append(grid);
         }
     }
-    close(): void { ++this.generation; this.dialog.show(false); }
+    close(): void {
+        ++this.generation;
+        this.dialog.show(false);
+        this.player = undefined;
+        this.stats = undefined;
+        this.dialog.body.replaceChildren();
+        this.dialog.status.textContent = '';
+    }
     onFrameResize(w: number, h: number): void { this.dialog.onFrameResize(w, h); }
     destroy(): void { this.close(); this.dialog.destroy(); }
 }
