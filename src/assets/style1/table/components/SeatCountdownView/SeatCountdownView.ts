@@ -26,8 +26,7 @@ export class SeatCountdownView {
   private timer?: SeatCountdown;
   private keep = false;
   private frame = 0;
-  private maskStep = -1;
-  private dotStep = -1;
+  private visualStep = -1;
   constructor(private readonly rounded=false) {
     this.root.classList.toggle('mx-seat-timer-rounded',rounded);
     this.root.hidden = true; i18nLabel.bind(this.root, () => i18nMgr.Get("MX_ActionCountdown", [], "操作倒计时"), 'aria-label');
@@ -73,21 +72,14 @@ export class SeatCountdownView {
     if (remaining <= 0) { this.stop(); return; }
     const timeProgress = Math.min(1, remaining / this.timer.totalTime);
     const ballProgress = 1 - timeProgress;
-    // CC fill shrinks clockwise from twelve o'clock; original ring texture supplies the glow.
-    // Bound gradient variants: sub-degree changes are invisible at avatar size but
-    // would otherwise allocate a new CSS mask on every animation frame in WebKit.
+    const table = this.root.closest<HTMLElement>('.mx-table');
+    // Share one visual step for the mask and its endpoint, independent of the deadline.
     const step = Math.floor(ballProgress * config.layout.progressSteps);
-    if (step !== this.maskStep) {
-      this.maskStep = step;
-      const angle = step / config.layout.progressSteps * 360;
+    if (step !== this.visualStep) {
+      this.visualStep = step;
+      const angle = step * 360 / config.layout.progressSteps;
       this.ring.style.maskImage = `conic-gradient(from 0deg, transparent 0deg ${angle}deg, #000 ${angle}deg 360deg)`;
-    }
-    const table=this.root.closest<HTMLElement>('.mx-table');
-    // Keep the clock and ring independent of the small moving endpoint.
-    const dotStep = Math.floor(step / 3);
-    if (dotStep !== this.dotStep) {
-      this.dotStep = dotStep;
-      this.positionDot(ballProgress, table);
+      this.positionDot(step / config.layout.progressSteps, table);
     }
     const seconds = String(Math.ceil(remaining));
     if (this.root.dataset.remaining !== seconds) this.root.dataset.remaining = seconds;
@@ -126,6 +118,6 @@ export class SeatCountdownView {
       target -= length;
     }
   }
-  stop(): void { cancelAnimationFrame(this.frame); this.frame = 0; this.maskStep = this.dotStep = -1; this.timer = undefined; this.root.hidden = true; }
+  stop(): void { cancelAnimationFrame(this.frame); this.frame = 0; this.visualStep = -1; this.timer = undefined; this.root.hidden = true; }
   destroy(): void { this.stop(); this.root.remove(); }
 }

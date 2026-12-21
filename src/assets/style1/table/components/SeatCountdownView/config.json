@@ -51,7 +51,7 @@
       "mx-seat-timer-texture-inset": "0"
     },
     "points": 24,
-    "progressSteps": 360,
+    "progressSteps": 120,
     "diameter": 199,
     "pathInset": 4,
     "balancedHalf": 95.5,

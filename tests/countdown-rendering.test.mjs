@@ -54,16 +54,18 @@ test('60 fps countdown covers the ring in 3 degree steps and expires at the serv
     for (let i = 0; i < 1500; i++) advance(1000 / 60);
     advance(1);
     const masks = nodes.get('mx-seat-timer-ring').writes.filter(([key]) => key === 'maskImage');
-    assert.ok(masks.length <= 360, `mask writes: ${masks.length}`);
+    assert.equal(masks.length, 120, 'one mask update per 3 degrees');
     const dot = nodes.get('mx-seat-timer-dot');
     const moves = () => dot.writes.filter(([key]) => key === 'transform').map(([, value]) => value);
     const path = moves();
     assert.equal(path.length, 120);
     assert.equal(new Set(path).size, 120);
     for (const [index, value] of path.entries()) {
+      const degrees = 3 * index;
+      assert.equal(masks[index][1], `conic-gradient(from 0deg, transparent 0deg ${degrees}deg, #000 ${degrees}deg 360deg)`);
       const [, x, y] = value.match(/^translate\(([^,]+)px, ([^)]+)px\)/);
       const angle = Math.atan2(Number(x), -Number(y)) * 180 / Math.PI;
-      const error = (angle - 3 * index + 540) % 360 - 180;
+      const error = (angle - degrees + 540) % 360 - 180;
       assert.ok(Math.abs(error) < 1, 'dot tracks the ring clockwise');
     }
     assert.equal(view.root.hidden, true);
@@ -104,11 +106,14 @@ test('60 fps countdown covers the ring in 3 degree steps and expires at the serv
       view.root.closest = () => ({ dataset: { tableLayout: 'balanced', orientation: 'portrait' } });
       view.render({ seat: 1, deadline: now / 1000 + 10, totalTime: 10 });
       const writes = () => nodes.get('mx-seat-timer-dot').writes.filter(([k]) => k === 'transform');
+      const maskWrites = () => nodes.get('mx-seat-timer-ring').writes.filter(([k]) => k === 'maskImage');
       assert.equal(writes().length, 1, 'rounded path does not write an intermediate polygon position');
-      advance(16);
+      advance(50); // 1.8 degrees, still inside the first step.
       assert.equal(writes().length, 1);
-      advance(100);
+      assert.equal(maskWrites().length, 1);
+      advance(50);
       assert.equal(writes().length, 2);
+      assert.equal(maskWrites().length, 2);
       assert.ok(writes().every(([, value]) => !/rotate|NaN/.test(value)));
       view.destroy();
       assert.equal(frames.size, 0);
