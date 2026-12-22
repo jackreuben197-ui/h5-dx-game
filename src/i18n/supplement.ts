@@ -44,7 +44,6 @@ export const supplement: Record<string, Record<string, string>> = {
   MX_BBAmount:{cn:'BB',zh:'BB',en:'BB',pt:'BB'},
   MX_SquidRoundEnded:{cn:'本轮鱼游戏结束',zh:'本輪魚遊戲結束',en:'Squid round finished',pt:'Rodada de lula encerrada'},
   MX_SquidStand:{cn:'站起',zh:'站起',en:'Stand up',pt:'Levantar'},
-  MX_TablePoolRate:{cn:'本桌入池率',zh:'本桌入池率',en:'Table VPIP',pt:'VPIP da mesa'},
   MX_InsurancePlayers:{cn:'人底池',zh:'人底池',en:'players in pot',pt:'jogadores no pote'},
   MX_InsuranceOdds:{cn:'赔率',zh:'賠率',en:'Odds',pt:'Cotações'},
   MX_AmountDisplay:{"cn": "金额显示", "zh": "金額顯示", "en": "Amount display", "pt": "Exibição de valores"},

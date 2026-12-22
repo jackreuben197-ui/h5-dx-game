@@ -130,7 +130,9 @@ export class ReportView {
         this.list.replaceChildren();
         if (state.tab === 'battle') {
             const players = TexasReportPresentation.filterAndSortPlayers(report.players, tableUsers, state.onlyTable);
-            const headers = [t('UITexasReport_player', '玩家'), `${t('UITexasReport_hand', '手数')}/${t('MX_TablePoolRate', '本桌入池率')}`, t('UITexasReport_bring', '总带入'), t('UITexasReport_pl', '盈亏')];
+            const vpip = i18nMgr.getResourceLocale().startsWith('zh_')
+                ? t('UIPlayerInfo_TablePoolRate', '本桌入池率') : 'VPIP';
+            const headers = [t('UITexasReport_player', '玩家'), `${t('UITexasReport_hand', '手数')}/${vpip}`, t('UITexasReport_bring', '总带入'), t('UITexasReport_pl', '盈亏')];
             if (mode !== 'none')
                 headers.splice(3, 0, t(mode === 'mush' ? 'UIMush' : 'UISquid', mode === 'mush' ? '蘑菇' : '鱿鱼'));
             this.table(headers, players.map(p => {
