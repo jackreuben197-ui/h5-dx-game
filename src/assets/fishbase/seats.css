@@ -34,6 +34,23 @@
   z-index: 10;
 }
 .mx-game[data-skin-family="fishbase"] .mx-dealer::after { content: "D"; }
+/* Scale about the avatar's top edge. The identity origin is the avatar center. */
+.mx-game[data-skin-family="fishbase"] .mx-table[data-table-layout="original"] .mx-seat > .mx-seat-identity {
+  scale: var(--fish-bottom-scale, none);
+  translate: 0 calc((var(--fish-bottom-scale) - 1) * 99.5px);
+}
+/* Keep room between the original table's stack and the fold button for D. */
+.mx-game[data-skin-family="fishbase"] .mx-table[data-table-layout="original"][data-orientation="portrait"]:is([data-betting-layout="round"],[data-betting-layout="mixed"]) .mx-seat-mine {
+  & > .mx-dealer {
+    width: var(--fish-dealer-size);
+    height: var(--fish-dealer-size);
+  }
+  & .mx-player-info {
+    top: calc(var(--mx-betting-info-y) - 5 * var(--mx-betting-local-unit));
+    min-height: calc(21 * var(--mx-betting-local-unit));
+    padding-block: var(--mx-betting-local-unit);
+  }
+}
 /* The DX dealer is already centered with translate. Avoid a second offset from the new layout. */
 .mx-game[data-skin-family="fishbase"] .mx-table:is([data-betting-layout="mixed"],[data-betting-layout="round"]) .mx-seat.mx-seat-mine > .mx-dealer {
   margin: 0;

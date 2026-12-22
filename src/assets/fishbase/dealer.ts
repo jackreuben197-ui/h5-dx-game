@@ -1,9 +1,12 @@
 import { tableLayouts } from '../style1/table/layouts/TableLayoutProfile.js';
+import { SeatPosition, SeatPositionCaculator } from '../style1/table/layouts/seat-layout.js';
 
 type Point = readonly [number, number];
 type Box = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
 
 const settlementPositions = new WeakMap<HTMLElement, { layoutKey: string; offset: Point }>();
+const originalSeats = new SeatPositionCaculator();
+const topRow = new Set([SeatPosition.TopMiddleLeft, SeatPosition.TopMiddle, SeatPosition.TopMiddleRight]);
 
 /** Fixed seat anchors for original controls. Never move D in response to other views. */
 function classicOpponentOffset(count: number, slot: number, aboveAvatar: number): Point {
@@ -97,7 +100,11 @@ export function positionDealer(table: HTMLElement, count: number, bottomSeat: nu
   const ringSide = ringAnchor?.[0] === 30 || ringAnchor?.[0] === 410;
   // The pair beside the board has only a quarter-avatar gap between the squid and card backs.
   const besideBoard = ringSide && ringAnchor?.[1] === 324;
-  const diameter = besideBoard ? w / 4
+  const originalTop = layout === 'original' && (portrait
+    ? topRow.has(originalSeats.getPositions(count)?.[slot] ?? SeatPosition.Default)
+    : seat.dataset.edge === 'top');
+  const diameter = layout === 'original' ? w * (slot === 0 || originalTop ? .30 : .38)
+    : besideBoard ? w / 4
     : bettingHero ? w * .498
     : classic ? 30 * classicUnit
     : w * (portrait && ring ? 20.9 / referenceWidth : .38);
@@ -108,6 +115,14 @@ export function positionDealer(table: HTMLElement, count: number, bottomSeat: nu
     badge.style.setProperty('--fish-dealer-y',(y-frame.top)/zoom+'px');
     return seat.getAnimations().some(animation => animation.playState === 'running');
   };
+  if (layout === 'original') {
+    // Reserve the top row's lower edge for bets. Leave space for the action pill above the avatar.
+    settlementPositions.delete(badge);
+    if (originalTop) return place([cx, avatar.top - w * .12 - diameter / 2]);
+    const info = seat.querySelector('.mx-player-info')?.getBoundingClientRect();
+    if (!info?.height) return false;
+    return place([info.left + info.width / 2, info.bottom + Math.max(2.5, w * .05) + diameter / 2]);
+  }
   if (!newControls) {
     settlementPositions.delete(badge);
     const aboveAvatar = -.5 - radius / w;

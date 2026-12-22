@@ -1,5 +1,6 @@
 import type { TableLayoutId } from '../../data/TexasGamePersonalSettings.js';
-import { defaultTableUi } from '../style1/table/layouts/DefaultTableUi.js';
+import { LayoutOriginal } from '../style1/table/layouts/LayoutOriginal.js';
+import { legacyBalanceBottom } from '../style1/table/layouts/seat-bet-layout.js';
 import { BettingLayout } from '../style1/table/layouts/BettingLayout.js';
 import { LayoutBalanced } from '../style1/table/layouts/LayoutBalanced.js';
 import { LayoutOval } from '../style1/table/layouts/LayoutOval.js';
@@ -13,6 +14,27 @@ import bettingMetrics from '../style1/table/layouts/betting-layout.json' with { 
 // Design coordinates (440 × 782), clockwise from the local bottom seat.
 const eightSeats = [[220,596],[30,438],[30,324],[30,214],[220,166],[410,214],[410,324],[410,438]] as const;
 const opponentSize = { oval: 65, balanced: 66 };
+
+class FishbaseOriginalLayout extends LayoutOriginal {
+  override positions(state: TableSnapshot, publicCardScale = 1) {
+    const seats = super.positions(state, publicCardScale);
+    if (this.landscape) return seats;
+    const id = state.mySeat || 1;
+    const bottom = seats.get(id);
+    if (!bottom || !state.players.some(player => player.seat === id)) return seats;
+    // Observers have no controls. Keep the bottom opponent's cards and identity together.
+    const available = ((this.viewportBottom - 6) / this.unit - bottom.y) / bottom.scale;
+    const required = (state.mySeat ? 152.5 : legacyBalanceBottom) + 199 * .30;
+    if (!state.mySeat) {
+      bottom.y -= Math.max(0, required - available) * bottom.scale;
+    } else if (available < required) {
+      // Keep the local cards and controls anchored. Fit only the identity and D above navigation.
+      const scale = (199 / 2 + available) / (199 / 2 + required);
+      bottom.styles = { ...bottom.styles, '--fish-bottom-scale': String(scale) };
+    }
+    return seats;
+  }
+}
 
 class FishbaseBettingLayout extends BettingLayout {
   override positions(state: TableSnapshot, publicCardScale = 1) {
@@ -73,7 +95,7 @@ class FishbaseClassicLayout extends LayoutClassic {
 
 export function createFishbaseLayout(id: TableLayoutId, chipStyle: 'classic' | 'professional' = 'professional') {
   if (id === 'classic') return new FishbaseBettingLayout(new FishbaseClassicLayout());
-  if (id !== 'balanced' && id !== 'oval') return defaultTableUi.createLayout(id);
+  if (id === 'original') return new BettingLayout(new FishbaseOriginalLayout());
   const base = tableLayouts[id];
   const profile = {
     ...base,
