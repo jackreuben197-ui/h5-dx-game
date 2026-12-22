@@ -2,6 +2,12 @@
   "paths": {
     "classicFelt": "raw/table-personal/classic-felt.webp",
     "purpleFelt": "raw/table-personal/purple-felt.png",
+    "nex-red": "raw/table-personal/nex-red.svg",
+    "nex-green": "raw/table-personal/nex-green.svg",
+    "nex-blue": "raw/table-personal/nex-blue.svg",
+    "nex-indigo": "raw/table-personal/nex-indigo.svg",
+    "nex-black": "raw/table-personal/nex-black.svg",
+    "nex-gold": "raw/table-personal/nex-gold.svg",
     "red": "raw/table-personal/red.svg",
     "green": "raw/table-personal/green.svg",
     "blue": "raw/table-personal/blue.svg",
@@ -16,6 +22,12 @@
     "purpleFelt": {
       "pack": false
     },
+    "nex-red": { "pack": false },
+    "nex-green": { "pack": false },
+    "nex-blue": { "pack": false },
+    "nex-indigo": { "pack": false },
+    "nex-black": { "pack": false },
+    "nex-gold": { "pack": false },
     "red": {
       "pack": false
     },

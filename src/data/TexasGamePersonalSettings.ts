@@ -21,7 +21,7 @@ const StorageKey = {
 };
 const AssetCollectionType = { SpriteFrameCard0:1, SpriteFrameCard1:2 } as const;
 type PokerCardType = 1 | 2;
-import { TABLE_SIZE_STEPS, TABLE_FELT_COLORS, TABLE_CARD_BACKS } from '../config/AppearanceConfig.js';
+import { TABLE_SIZE_STEPS, TABLE_FELT_COLORS, TABLE_CARD_BACKS, type CardBackId } from '../config/AppearanceConfig.js';
 export { TABLE_SIZE_STEPS, TABLE_FELT_COLORS, TABLE_CARD_BACKS } from '../config/AppearanceConfig.js';
 export type TableLayoutId = 'original' | 'classic' | 'balanced' | 'oval';
 export type BettingLayoutId = 'original' | 'round' | 'mixed';
@@ -33,7 +33,7 @@ export interface TableAppearance {
     /** Shared by layouts with a limited desk list. Zero selects the tintable felt. */
     limitedDeskId?: number;
     feltColor: string;
-    cardBack: typeof TABLE_CARD_BACKS[number] | 'original';
+    cardBack: CardBackId | 'original';
     originalLayoutCardBack?: TableAppearance['cardBack'];
     publicCardSize: number;
     tableTextSize: number;
@@ -112,9 +112,20 @@ export class TexasGamePersonalSettings extends EventSource {
     allowOriginalDisplaySizes = false;
     get supportsDisplaySizes(): boolean { return this.supportsLayoutCustomization || this.allowOriginalDisplaySizes; }
     originalCardBackPreview?: string;
+    private featuredBacks: readonly CardBackId[] = [];
+    get featuredCardBacks(): readonly CardBackId[] { return this.featuredBacks; }
+    setFeaturedCardBacks(backs: readonly CardBackId[]): void {
+        if (this.featuredBacks === backs) return;
+        this.featuredBacks = backs;
+        this.restoreDeskAppearance();
+    }
+    private get defaultCardBack(): CardBackId { return this.featuredBacks[0] ?? DEFAULT_CARD_BACK; }
+    private knownCardBack(id: unknown): CardBackId | undefined {
+        return this.featuredBacks.find(back => back === id) ?? TABLE_CARD_BACKS.find(back => back === id);
+    }
     get usesOriginalCardBackChoice(): boolean { return !!this.originalCardBackPreview && this.appearance.layout === 'original'; }
     get selectedCardBack(): TableAppearance['cardBack'] {
-        return this.usesOriginalCardBackChoice ? this.appearance.originalLayoutCardBack ?? DEFAULT_CARD_BACK : this.appearance.cardBack;
+        return this.usesOriginalCardBackChoice ? this.appearance.originalLayoutCardBack ?? this.defaultCardBack : this.appearance.cardBack;
     }
     get tableAppearance(): Readonly<TableAppearance> {
         if (this.supportsLayoutCustomization) return this.appearance;
@@ -194,8 +205,9 @@ export class TexasGamePersonalSettings extends EventSource {
         const known = typeof color === 'string' && (TABLE_FELT_COLORS.some(old => old === color) || this.palette?.some(family => family.shades.includes(color)));
         const limitedDesk = typeof p.limitedDeskId === 'number' && Number.isSafeInteger(p.limitedDeskId) && p.limitedDeskId >= 0
             ? {limitedDeskId: p.limitedDeskId} : {};
-        const originalLayoutCardBack = p.originalLayoutCardBack === 'original' || TABLE_CARD_BACKS.includes(p.originalLayoutCardBack as 'red') ? p.originalLayoutCardBack : undefined;
-        return {...limitedDesk,...(originalLayoutCardBack ? {originalLayoutCardBack} : {}),chipStyle:p.chipStyle==='classic'?'classic':'professional',layout,bettingLayout:p.bettingLayout==='original'||p.bettingLayout==='round'?p.bettingLayout:'mixed',style:p.style==='solid'?'solid':'legacy',feltColor:known ? color : this.initialFelt,cardBack:TABLE_CARD_BACKS.find(color => color === p.cardBack) ?? DEFAULT_CARD_BACK,publicCardSize:size(p.publicCardSize),tableTextSize:size(p.tableTextSize),betButtonSize:size(p.betButtonSize)};
+        const originalLayoutCardBack = p.originalLayoutCardBack === 'original' ? 'original' : this.knownCardBack(p.originalLayoutCardBack);
+        const cardBack = this.knownCardBack(p.cardBack) ?? this.defaultCardBack;
+        return {...limitedDesk,...(originalLayoutCardBack ? {originalLayoutCardBack} : {}),chipStyle:p.chipStyle==='classic'?'classic':'professional',layout,bettingLayout:p.bettingLayout==='original'||p.bettingLayout==='round'?p.bettingLayout:'mixed',style:p.style==='solid'?'solid':'legacy',feltColor:known ? color : this.initialFelt,cardBack,publicCardSize:size(p.publicCardSize),tableTextSize:size(p.tableTextSize),betButtonSize:size(p.betButtonSize)};
     }
     public static readonly SLIDER_SUBMIT_CHANGE = 'SLIDER_SUBMIT_CHANGE';
     @observable(TexasGamePersonalSettings.SLIDER_SUBMIT_CHANGE)
@@ -370,7 +382,7 @@ export class TexasGamePersonalSettings extends EventSource {
     }
     private restoreDeskAppearance(): void {
         const saved = this.read<TableAppearance | undefined>(StorageKey.TABLE_APPEARANCE, undefined);
-        const defaults = {...defaultAppearance(), layout:this.defaultLayout, feltColor:this.initialFelt};
+        const defaults = {...defaultAppearance(), layout:this.defaultLayout, feltColor:this.initialFelt, cardBack:this.defaultCardBack};
         if (this.defaultDeskId !== undefined) defaults.style = 'legacy';
         this.appearance = this.validateAppearance(saved ?? defaults);
         // Older clients could save numbered mode for desk 1 without writing a desk ID.

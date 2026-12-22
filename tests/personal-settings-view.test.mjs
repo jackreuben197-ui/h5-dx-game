@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
+import { NEX_CARD_BACKS } from '../.test-build/config/AppearanceConfig.js';
 import { TexasGamePersonalSettings, TABLE_FELT_COLORS, TABLE_CARD_BACKS } from '../.test-build/data/TexasGamePersonalSettings.js';
 
 // Exercise the real event-driven view and settings with deferred asset loading.
@@ -17,7 +18,7 @@ const mocks={
   export function element(...args){return new Node(...args)}`,
   box:'export const componentBox=node=>node;',
   previews:`import {element} from 'qa:dom'; export class LayoutPreview{root=element('img','mx-layout-preview')} export class BettingLayoutPreview{root;constructor(mode){this.root=element('span','mx-betting-layout-preview');this.root.dataset.bettingLayout=mode}} export class DeskPreview{root=element('img','mx-settings-desk-thumb')}`,
-  skin:'export const cardBacks={red:"red.svg",green:"green.svg",blue:"blue.svg",indigo:"indigo.svg",black:"black.svg",gold:"gold.svg"};',
+  skin:'export const cardBacks='+JSON.stringify(Object.fromEntries([...NEX_CARD_BACKS,...TABLE_CARD_BACKS].map(back=>[back,back+'.svg'])))+';',
   sprites:'export const SpriteAtlas={paint(){}};',
   resources:'export const AppearanceResources={desk:async()=>{},cards:async()=>{}};',
   i18n:'export const i18nMgr={language:"zh_CN",Get:key=>key};',
@@ -33,6 +34,31 @@ const {PersonalSettingsView,AppearanceResources}=await import('data:text/javascr
 const next=()=>new Promise(resolve=>setImmediate(resolve));
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no});return{promise,resolve,reject}};
 const find=(view,cls)=>view.root.querySelector('.'+cls);
+
+test('DX keeps six NEX backs above the existing row with a single selection',()=>{
+  const settings=new TexasGamePersonalSettings('settings-nex');
+  settings.originalCardBackPreview='original.png';
+  settings.setFeaturedCardBacks(NEX_CARD_BACKS);
+  const view=new PersonalSettingsView(settings);
+  const rows=find(view,'mx-settings-appearance-options').children.filter(n=>n.className.split(' ').includes('mx-settings-backs'));
+  const visible=()=>rows.flatMap(row=>row.children.filter(b=>!b.hidden));
+  const selected=()=>visible().filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.children[0].src);
+  assert.deepEqual(rows.map(r=>r.children.length),[6,7]);
+  assert.equal(visible().length,12);
+  assert.deepEqual(selected(),['nex-red.svg']);
+  rows[1].children[1].onclick();
+  assert.deepEqual(selected(),['red.svg']);
+  settings.updateAppearance({layout:'original'});
+  assert.equal(visible().length,13);
+  assert.deepEqual(selected(),['nex-red.svg']);
+  rows[0].children[5].onclick();
+  assert.deepEqual(selected(),['nex-gold.svg']);
+  rows[1].children[0].onclick();
+  assert.deepEqual(selected(),['original.png']);
+  settings.updateAppearance({layout:'classic'});
+  assert.deepEqual(selected(),['red.svg']);
+  view.destroy();
+});
 
 test('each plain card-back choice updates selection while retaining the rest of the table appearance',()=>{
   const settings=new TexasGamePersonalSettings('settings-plain-backs');

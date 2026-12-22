@@ -2,6 +2,7 @@ import { style1 } from '../style1/index.js';
 import { createFishbaseLayout } from './layout.js';
 import type { UiSkin } from '../../ui/UiSkin.js';
 import { TexasGamePersonalSettings } from '../../data/TexasGamePersonalSettings.js';
+import { NEX_CARD_BACKS } from '../../config/AppearanceConfig.js';
 import { resolveFishbaseDesks, type FishbaseDeskOverrides } from './desks.js';
 import { fishEffects } from './effects.js';
 import { fishbaseChipArt } from './chips.js';
@@ -31,6 +32,7 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
       preferences.setFeltPalette(fishbaseFeltPalette);
       preferences.allowOriginalDisplaySizes = true;
       preferences.originalCardBackPreview = new URL('./cards/back.png', import.meta.url).href;
+      preferences.setFeaturedCardBacks(NEX_CARD_BACKS);
       preferences.setDefaultDesk(catalog.ids[0]);
       const client = style1.createClient(container, {
         ...options,

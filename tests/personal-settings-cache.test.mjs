@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TexasGamePersonalSettings } from '../.test-build/data/TexasGamePersonalSettings.js';
+import { NEX_CARD_BACKS, TABLE_CARD_BACKS } from '../.test-build/config/AppearanceConfig.js';
 
 function storage(t) {
   const values=new Map();
@@ -10,7 +11,39 @@ function storage(t) {
   return values;
 }
 
-test('all layouts start red, migrate hidden defaults and preserve explicit choices', t => {
+test('DX starts with NEX red on all layouts and restores new, legacy and original backs', t => {
+  const values = storage(t);
+  const open = id => {
+    const settings = new TexasGamePersonalSettings('fishbase');
+    settings.originalCardBackPreview = 'original.png';
+    settings.setFeaturedCardBacks(NEX_CARD_BACKS);
+    settings.setAccount(id);
+    return settings;
+  };
+  const settings = open(1);
+  for (const layout of ['balanced', 'classic', 'oval', 'original']) {
+    settings.updateAppearance({layout});
+    assert.equal(settings.selectedCardBack, 'nex-red');
+    assert.equal(settings.tableAppearance.cardBack, 'nex-red');
+  }
+  for (const back of [...NEX_CARD_BACKS, ...TABLE_CARD_BACKS]) {
+    settings.updateAppearance({layout:'original', originalLayoutCardBack:back, cardBack:'gold'});
+    assert.equal(open(1).tableAppearance.cardBack, back);
+    settings.updateAppearance({layout:'classic', cardBack:back, originalLayoutCardBack:'original'});
+    assert.equal(open(1).tableAppearance.cardBack, back);
+  }
+  values.set('moyu_TABLE_PREFERENCES:v1:fishbase:2', JSON.stringify({
+    TABLE_APPEARANCE: {layout:'classic', cardBack:'red', originalLayoutCardBack:'original'}
+  }));
+  settings.setAccount(2);
+  assert.equal(settings.selectedCardBack, 'red');
+  settings.updateAppearance({layout:'original'});
+  assert.equal(settings.tableAppearance.cardBack, 'original');
+  settings.setAccount(3);
+  assert.equal(settings.selectedCardBack, 'nex-red');
+});
+
+test('skins without featured backs start red, migrate hidden defaults and preserve explicit choices', t => {
   const values = storage(t);
   const settings = new TexasGamePersonalSettings('fishbase');
   settings.originalCardBackPreview = 'original.png';

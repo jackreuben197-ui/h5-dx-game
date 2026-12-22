@@ -69,8 +69,10 @@ export class PersonalSettingsView {
     const backHeading=this.heading('MX_CardBacks');
     fixed.append(this.heading('MX_AmountDisplay'),amountModes);
     const backs=element('div','mx-settings-backs');
+    const featured = this.settings.featuredCardBacks;
+    const featuredRow = featured.length ? element('div','mx-settings-backs mx-settings-featured-backs') : undefined;
     const backOptions = this.settings.originalCardBackPreview ? ['original', ...TABLE_CARD_BACKS] as const : TABLE_CARD_BACKS;
-    for (const color of backOptions) {
+    for (const color of [...featured, ...backOptions]) {
       const b = element('button','mx-settings-back');
       b.type = 'button';
       if (color === 'original') i18nLabel.bind(b,()=>i18nMgr.Get('Fishbase_OriginalCardBack'),'aria-label');
@@ -84,7 +86,8 @@ export class PersonalSettingsView {
         b.hidden = color === 'original' && !this.settings.usesOriginalCardBackChoice;
         b.setAttribute('aria-pressed',String(this.settings.selectedCardBack === color));
       });
-      backs.append(b);
+      const row = featuredRow && color !== 'original' && featured.includes(color) ? featuredRow : backs;
+      row.append(b);
     }
     const deckHeading=this.heading('UITexasSetting_qAONskmY');
 
@@ -125,10 +128,13 @@ export class PersonalSettingsView {
       }
       options.append(this.heading('Fishbase_ChipStyle'), choices);
     }
-    options.append(backHeading,backs,deckHeading,decks,sizeHeading,sizes,this.heading('MX_TableStyle'));
+    options.append(backHeading);
+    if (featuredRow) options.append(featuredRow);
+    options.append(backs,deckHeading,decks,sizeHeading,sizes,this.heading('MX_TableStyle'));
     appearance.append(fixed,options);
     this.appearanceRefresh.push(()=>{
       backHeading.hidden=backs.hidden=!this.settings.supportsLayoutCustomization && !this.settings.usesOriginalCardBackChoice;
+      if (featuredRow) featuredRow.hidden=backs.hidden;
       sizeHeading.hidden=sizes.hidden=!this.settings.supportsDisplaySizes;
     });
     // 桌布类型和图片共用同一选择序号，切换类型后忽略在途图片的旧选择。
