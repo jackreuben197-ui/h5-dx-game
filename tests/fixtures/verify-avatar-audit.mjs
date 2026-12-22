@@ -1,3 +1,4 @@
+import { assertRaisePosition } from './assert-raise-position.mjs';
 import assert from 'node:assert/strict';import{writeFile}from'node:fs/promises';import{fileURLToPath}from'node:url';
 const{chromium}=await import(process.env.MX_PLAYWRIGHT_MODULE||'playwright-core');const out=fileURLToPath(new URL('../../docs/qa/layout-audit-2026-11-16',import.meta.url));
 const b=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true,args:['--mute-audio']});const results=[];
@@ -7,7 +8,7 @@ for(const layout of ['original','balanced','oval','classic'])for(const[width,hei
  const metrics=await p.locator('#audit-stage').evaluate(root=>{const offset=root.getBoundingClientRect();const rect=e=>{const r=e.getBoundingClientRect();return{x:r.x-offset.x,y:r.y-offset.y,w:r.width,h:r.height};};const own=root.querySelector('.mx-seat-mine');return{cards:[...own.querySelectorAll('.mx-card-slot')].map(rect),dealer:rect(own.querySelector('.mx-dealer')),stack:rect(own.querySelector('.mx-stack')),outside:[...root.querySelectorAll('.mx-card-slot,.mx-player-name,.mx-stack')].filter(e=>e.checkVisibility()).map(rect).filter(r=>r.x< -1||r.y< -1||r.x+r.w>offset.width+1||r.y+r.h>offset.height+1)};});
  const hit=(a,b)=>Math.min(a.x+a.w,b.x+b.w)>Math.max(a.x,b.x)+.5&&Math.min(a.y+a.h,b.y+b.h)>Math.max(a.y,b.y)+.5;
  assert.equal(metrics.outside.length,0,`${layout} ${width}: overflow`);assert.ok(!metrics.cards.some(c=>hit(c,metrics.dealer)),`${layout}: dealer overlaps card`);assert.ok(!hit(metrics.stack,metrics.dealer),`${layout}: dealer overlaps stack`);
- if(layout!=='original'){const before=await p.locator('.mx-operation-raise').boundingBox();await p.locator('.mx-operation-raise').click();const after=await p.locator('.mx-raise-confirm').boundingBox();assert.ok(['x','y','width','height'].every(k=>Math.abs(before[k]-after[k])<.2),`${layout}: confirmation moved`);}
+ if(layout!=='original') await assertRaisePosition(p);
  await p.locator('#audit-stage').screenshot({path:`${out}/scenarios/${layout}-${width}x${height}-anchors.jpg`,type:'jpeg',quality:82});results.push({layout,width,height,metrics,result:'pass'});
 }
 for(const layout of['original','balanced','oval','classic']){

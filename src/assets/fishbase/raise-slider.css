@@ -1,0 +1,132 @@
+/* DX portrait raise rail. Keep the editor in the operation layer so the
+   existing turn, amount and gesture handling also applies to all layouts. */
+.mx-game[data-skin-family="fishbase"] .mx-table[data-orientation="portrait"] .mx-operation[data-mode="raise"] {
+  --dx-raise-y: calc(var(--mx-operation-row-y) + 28px - var(--mx-op-upper-y));
+  --dx-rail-height: min(clamp(144px, 26%, 236px), var(--dx-raise-y) - 64px);
+  --dx-knob: 44px;
+  background: rgb(0 0 0 / 9%);
+
+  &.mx-raise-dragging { background: rgb(0 0 0 / 42%); }
+  & .mx-operation-row { opacity: 1; }
+  & .mx-operation-raise:disabled {
+    display: block;
+    opacity: .35;
+    pointer-events: none;
+  }
+  & .mx-operation-quick { opacity: .38; }
+  &.mx-raise-dragging .mx-operation-quick { opacity: .18; }
+
+  & .mx-raise-track {
+    /* Same usable travel as updateSliderPointer: half a knob at each end. */
+    --dx-rise: calc((100% - var(--dx-knob)) * var(--mx-raise-fraction, 0));
+    top: calc(var(--dx-raise-y) - var(--dx-rail-height));
+    transform: translateX(-50%);
+    width: 10px;
+    height: var(--dx-rail-height);
+    background: #15171af5 !important;
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 1px #ffffff30, 0 3px 9px #0006;
+    pointer-events: none;
+  }
+  & .mx-raise-track::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--dx-knob) / 2) 0;
+    background: radial-gradient(circle, #fff9 1.2px, transparent 1.6px) center / 100% 12px repeat-y;
+  }
+  & .mx-raise-track::after {
+    left: 50%;
+    bottom: calc(var(--dx-knob) / 2);
+    width: 3px;
+    transform: translateX(-50%);
+    height: var(--dx-rise);
+    background: linear-gradient(90deg, #b47724, #ffe29a, #da9838);
+  }
+  & .mx-raise-range {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: 60px;
+    height: 100%;
+    pointer-events: auto;
+    opacity: 0;
+  }
+
+  & .mx-raise-thumb {
+    left: 50%;
+    bottom: var(--dx-rise);
+    transform: translateX(-50%);
+    width: var(--dx-knob);
+    height: var(--dx-knob);
+    border-radius: 50%;
+    background: linear-gradient(#fffef9, #e1ded6 38%, #aea99f 55%, #e9e5db 93%) !important;
+    box-shadow: inset 0 1px 1px #fff, inset 0 -1px 2px #5d534780, 0 2px 0 #3a332b, 0 4px 8px #0008;
+  }
+  & .mx-raise-thumb::before, & .mx-raise-thumb::after {
+    content: "";
+    position: absolute;
+    inset: calc(50% - 1.5px) 34%;
+    background: #211a11;
+    border-radius: 1px;
+  }
+  & .mx-raise-thumb::after { transform: rotate(90deg); }
+
+  & .mx-raise-amount {
+    display: contents;
+    visibility: visible;
+    pointer-events: none;
+    color: #fff;
+    font: 600 13px/1.2 -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  & .mx-raise-chip { display: none; }
+  & :is(.mx-raise-percent, .mx-raise-value) {
+    position: absolute;
+    display: block;
+    width: max-content;
+    min-width: 48px;
+    max-width: min(36vw, 160px);
+    padding: 5px 10px;
+    text-align: center;
+    background: linear-gradient(#29282dfc, #0e0f14fc);
+    border-radius: 10px;
+    box-shadow: inset 0 1px 1px #ffffff30, 0 3px 8px #0005;
+    font-variant-numeric: tabular-nums;
+  }
+  & .mx-raise-percent {
+    right: 36px;
+    bottom: calc(var(--dx-rise) + var(--dx-knob) / 2);
+    transform: translateY(50%);
+  }
+  & .mx-raise-value {
+    left: 37px;
+    top: 0;
+    border-radius: 20px;
+  }
+
+  & .mx-raise-confirm {
+    top: calc(var(--dx-raise-y) - var(--dx-rail-height) - 8px);
+    transform: translate(-50%, -100%);
+    width: max-content;
+    max-width: 90%;
+    min-width: 84px;
+    height: auto;
+    min-height: 36px;
+    padding: 6px 14px;
+    color: #271804;
+    font-size: 13px !important;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: normal;
+    text-shadow: 0 1px 1px #ffffff50;
+    background: linear-gradient(#ffe891 0%, #ffcc39 46%, #e99b0f 100%) !important;
+    border-radius: 24px;
+    box-shadow: inset 0 1px 2px #fff7c4, inset 0 -1px 2px #ae6e1d66, 0 4px 10px #0005;
+  }
+  & .mx-raise-confirm::after { content: none; }
+  & .mx-raise-confirm-value {
+    display: inline;
+    margin-left: .35em;
+    white-space: nowrap;
+  }
+  &[data-slider-submit="release"] .mx-raise-confirm { display: none; }
+}

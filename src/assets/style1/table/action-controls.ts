@@ -29,6 +29,7 @@ export class ActionControls {
   private raiseValue = node('span', 'mx-raise-value');
   private range = node('input', 'mx-raise-range');
   private confirm = node('button', 'mx-raise-confirm', () => i18nMgr.Get('UITexas_confirm', [], '确定'));
+  private confirmValue = node('span', 'mx-raise-confirm-value');
   private buttons = new Map<Action, HTMLButtonElement>();
   private state?: TableSnapshot;
   private mode: 'actions' | 'raise' = 'actions';
@@ -50,13 +51,13 @@ export class ActionControls {
     private settings: TexasGamePersonalSettings = defaultSettings,
   ) {
     this.auto=new AutoOperationView((action,amount)=>this.submit(action,amount));
-    this.offAccount=this.settings.on(TexasGamePersonalSettings.ACCOUNT_CHANGE,()=>{this.accountGeneration++;this.gesture.cancel();this.mode='actions';this.state=undefined;this.busy=false;this.submitted=undefined;this.refresh();});
-    const cancelSliderGesture = () => this.gesture.cancel();
-    this.offSubmit = this.settings.on(TexasGamePersonalSettings.SLIDER_SUBMIT_CHANGE, cancelSliderGesture);
-    this.offAppearance = this.settings.on(TexasGamePersonalSettings.APPEARANCE_CHANGE, () => {
-      cancelSliderGesture();
+    this.offAccount=this.settings.on(TexasGamePersonalSettings.ACCOUNT_CHANGE,()=>{this.accountGeneration++;this.cancelDrag();this.mode='actions';this.state=undefined;this.busy=false;this.submitted=undefined;this.refresh();});
+    const refreshSlider = () => {
+      this.cancelDrag();
       this.refresh();
-    });
+    };
+    this.offSubmit = this.settings.on(TexasGamePersonalSettings.SLIDER_SUBMIT_CHANGE, refreshSlider);
+    this.offAppearance = this.settings.on(TexasGamePersonalSettings.APPEARANCE_CHANGE, refreshSlider);
     this.offSettings=this.settings.on(TexasGamePersonalSettings.SHORTCUTS_CHANGGE,()=>this.refresh());
     i18nLabel.bind(this.root, () => i18nMgr.Get("MX_TableActions", [], "牌桌操作"), 'aria-label');
     for (const [action, label] of [
@@ -75,7 +76,7 @@ export class ActionControls {
         if (action === 'raise') {
           this.mode = 'raise';
           this.range.value = '0';
-          this.amount.hidden = true;
+          this.amount.classList.add('mx-raise-initial');
           this.refresh();
           this.range.focus();
         } else if (action === 'fold' && this.state?.actions.includes('check')) {
@@ -111,6 +112,7 @@ export class ActionControls {
       e.preventDefault();
       this.range.focus({preventScroll:true});
       this.range.setPointerCapture(e.pointerId);
+      this.root.classList.add('mx-raise-dragging');
       this.updateSliderPointer(e.clientY);
     };
     this.range.onpointermove = e => {
@@ -119,18 +121,23 @@ export class ActionControls {
       this.gesture.move(e.pointerId);
       this.updateSliderPointer(e.clientY);
     };
-    this.range.onpointercancel = this.range.onlostpointercapture = () => { this.gesture.cancel(); };
+    this.range.onpointercancel = this.range.onlostpointercapture = e => {
+      if (this.gesture.owns(e.pointerId)) this.cancelDrag();
+    };
     this.range.onpointerup = e => {
-      if(this.gesture.owns(e.pointerId))this.updateSliderPointer(e.clientY);
+      if (!this.gesture.owns(e.pointerId)) return;
+      this.updateSliderPointer(e.clientY);
+      this.root.classList.remove('mx-raise-dragging');
       const completed=this.gesture.finish(e.pointerId,this.key,this.range.value);
       if (!completed || this.mode !== 'raise' || this.settings.tableSliderSubmit !== 'release') return;
       const selection = this.selection();
       if (selection) void this.submit(selection.action, selection.amount);
     };
-    this.range.onblur=()=>this.gesture.cancel();
-    this.range.oninput = () => { this.amount.hidden = false; this.updateAmount(); };
+    this.range.onblur=()=>this.cancelDrag();
+    this.range.oninput = () => { this.amount.classList.remove('mx-raise-initial'); this.updateAmount(); };
     const thumb=node('span','mx-raise-thumb');SpriteAtlas.paint(thumb,'raiseThumb');track.append(thumb);
     this.confirm.type = 'button';
+    this.confirm.append(this.confirmValue);
     SpriteAtlas.paint(this.confirm,'raise');
     this.confirm.onclick = () => {
       if(this.mode!=='raise')return;
@@ -159,7 +166,7 @@ export class ActionControls {
     this.refresh();
   }
   private close() {
-    this.gesture.cancel();
+    this.cancelDrag();
     const previousMode = this.mode;
     this.mode = 'actions';
     this.refresh();
@@ -173,7 +180,7 @@ export class ActionControls {
     const inset=Math.min(rect.height/2-0.5,(thumb?.height??0)/2);
     const progress=Math.max(0,Math.min(1,(rect.bottom-inset-clientY)/(rect.height-2*inset)));
     this.range.value=String(Math.round(progress*Number(this.range.max)));
-    this.amount.hidden=false;
+    this.amount.classList.remove('mx-raise-initial');
     this.updateAmount();
   }
   private selection(): { action: Action; amount: number } | undefined {
@@ -188,17 +195,19 @@ export class ActionControls {
   private updateAmount() {
     const v = this.selection();
     if (!v) return;
-    const percent = Math.round(Number(this.range.value) / Math.max(1, Number(this.range.max)) * 100);
+    const fraction = Number(this.range.value) / Math.max(1, Number(this.range.max));
+    const percent = Math.round(fraction * 100);
+    this.range.parentElement?.style.setProperty('--mx-raise-fraction', String(fraction));
     this.range.parentElement?.style.setProperty('--mx-raise-progress', `${percent}%`);
     this.percent.textContent=`${percent}%`;
     chipLabel(this.raiseValue,ChipFormatter.format(v.amount, this.state?.smallBlind, this.state?.showBB));
     this.range.setAttribute('aria-valuetext', `${percent}% ${v.action === 'allin' ? i18nMgr.Get('adaptation30074', [], '全下') : i18nMgr.Get('adaptation10045', [], '加注')} ${this.raiseValue.textContent}`);
-    i18nLabel.bind(this.confirm, () => i18nMgr.Get('UITexas_confirm', [], '确定'));
+    this.confirmValue.textContent = this.raiseValue.textContent;
   }
   private async submit(action: Action, amount?: number) {
     const deadline=this.state?.countdowns?.find(c=>c.seat===this.state?.mySeat)?.deadline;
     if (this.disposed || this.busy || this.submitted?.key===this.key || !this.state?.actions.includes(action) || (deadline && deadline<=Date.now()/1000)) return;
-    this.gesture.cancel();
+    this.cancelDrag();
     const generation=this.accountGeneration;
     this.submitted={key:this.key,action};
     this.busy = true;
@@ -221,7 +230,7 @@ export class ActionControls {
     if(state.presentation==='sync'&&state.revision!==this.state?.revision)this.submitted=undefined;
     if (key !== this.key) {
       this.confirmDialog.close('fold');
-      this.gesture.cancel();
+      this.cancelDrag();
       this.mode = 'actions';
       this.range.value = '0';
       this.key = key;
@@ -229,15 +238,18 @@ export class ActionControls {
     this.state = state;
     if (!state.actions.includes('fold') || !state.actions.includes('check')) this.confirmDialog.close('fold');
     this.root.hidden = !state.mySeat;
-    if (
-      (!state.actions.includes('raise') && this.mode === 'raise')
-    )
+    if (!state.actions.includes('raise') && this.mode === 'raise') {
+      this.cancelDrag();
       this.mode = 'actions';
+    }
     this.refresh();
   }
-  cancelDrag(): void { this.gesture.cancel(); }
+  cancelDrag(): void {
+    this.gesture.cancel();
+    this.root.classList.remove('mx-raise-dragging');
+  }
   setScale(scale: number): void {
-    if(scale!==this.opScale)this.gesture.cancel();
+    if(scale!==this.opScale)this.cancelDrag();
     this.opScale = scale;
     const css = this.root.style;
     css.setProperty('--mx-op-button-size', `${ActionButton.config.w * scale}px`);
@@ -268,6 +280,7 @@ export class ActionControls {
   }
   private refresh() {
     this.root.dataset.mode = this.mode;
+    this.root.dataset.sliderSubmit = this.settings.tableSliderSubmit;
     const submittedAction=this.submitted?.key===this.key?this.submitted.action:undefined;
     const items = this.state ? ShortcutBet.calculate(this.settings.tableShortcuts,this.state) : [];
     const layout: Record<number, readonly [number, number][]> = {
@@ -312,7 +325,7 @@ export class ActionControls {
       button.hidden =
         !actions.includes(action) ||
         (action === 'check' && actions.includes('call')) ||
-        (action === 'raise' && (!canRaise || this.mode === 'raise')) ||
+        (action === 'raise' && !canRaise) ||
         (action === 'allin' && (canRaise || !b?.allIn));
       if (action === 'call') chipLabel(button, () => `${i18nMgr.Get("UITexas_call")}\n${ChipFormatter.format(b?.call ?? 0, s?.smallBlind, s?.showBB)}`);
       if (action === 'straddle') chipLabel(button, () => `${i18nMgr.Get('UITexas_straddle',[],'抓')}\n${ChipFormatter.format(b?.straddle??0,s?.smallBlind,s?.showBB)}`);
@@ -336,7 +349,8 @@ export class ActionControls {
     }
     this.root
       .querySelectorAll<HTMLButtonElement | HTMLInputElement>('button,input')
-      .forEach((e) => (e.disabled = this.busy&&!this.auto.root.contains(e)));
+      .forEach((e) => (e.disabled = (this.busy && !this.auto.root.contains(e)) ||
+        (this.mode === 'raise' && e === this.buttons.get('raise'))));
     this.foldCountdown.render(s&&actions.includes('fold')&&!s.handEnded&&!this.busy?s.countdowns?.find(c=>c.seat===s.mySeat):undefined);
     // Close the current turn immediately, including before an acknowledgement or broadcast.
     if(s)this.auto.render(s,submittedAction);
@@ -348,7 +362,7 @@ export class ActionControls {
     this.offSubmit();
     this.offAppearance();
     this.offAccount();
-    this.gesture.cancel();
+    this.cancelDrag();
     this.auto.destroy();
     this.foldCountdown.destroy();
     this.disposed = true;

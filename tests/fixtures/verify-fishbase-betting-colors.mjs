@@ -32,7 +32,8 @@ try {
     }
     await page.locator('.mx-operation-raise').click();
     await page.locator('.mx-raise-confirm').waitFor();
-    assert.deepEqual(await paint(page.locator('.mx-raise-confirm')), [action, 'none']);
+    const [, gradient] = await paint(page.locator('.mx-raise-confirm'));
+    assert.ok(gradient.includes('linear-gradient') && gradient.includes('rgb(255, 204, 57)'), 'DX gold confirm');
     await open('auto', mode);
     const autoFold = page.locator('.mx-auto-fold');
     await autoFold.click();

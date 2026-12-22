@@ -1,3 +1,4 @@
+import { assertRaisePosition } from './assert-raise-position.mjs';
 import assert from 'node:assert/strict';
 const {chromium}=await import(process.env.MX_PLAYWRIGHT_MODULE||'playwright-core');
 const base=process.env.MX_AUDIT_BASE||'http://127.0.0.1:4180';
@@ -31,7 +32,7 @@ try{
  }
  console.log(JSON.stringify({cases,errors}));assert.deepEqual(errors,[]);
  await page.setViewportSize({width:440,height:782});await page.goto(`${base}/tests/fixtures/home-screen-audit.html?layout=balanced&scene=actions&betting=mixed&quick=5`);await page.locator('#audit-stage[data-ready=true]').waitFor();
- const raise=page.locator('.mx-operation-raise'),before=await raise.boundingBox();await raise.click();const confirm=await page.locator('.mx-raise-confirm').boundingBox();for(const k of ['x','y','width','height'])assert.ok(Math.abs(before[k]-confirm[k])<.2,'confirmation follows raise');
+ await assertRaisePosition(page);
 
  await page.keyboard.press('Escape');
  await page.goto(`${base}/tests/fixtures/home-screen-audit.html?layout=balanced&scene=settings-quick&betting=mixed`);

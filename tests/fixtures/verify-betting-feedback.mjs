@@ -19,6 +19,11 @@ try{
  cases++;
  if(process.env.MX_BETTING_SCREENSHOT_DIR&&layout==='balanced'&&scale===100)await p.screenshot({path:`${process.env.MX_BETTING_SCREENSHOT_DIR}/${mode}.png`});
  }
- await p.goto(`${base}/tests/fixtures/home-screen-audit.html?layout=balanced&scene=raise&betting=mixed`);await p.locator('#audit-stage[data-ready=true]').waitFor();const r=await p.locator('.mx-raise-range').boundingBox();await p.mouse.click(r.x+r.width/2,r.y+r.height/2);const chip=await p.locator('.mx-raise-chip').boundingBox();near(chip.width,18,'raise chip width');near(chip.height,18,'raise chip height');if(process.env.MX_BETTING_SCREENSHOT_DIR)await p.screenshot({path:`${process.env.MX_BETTING_SCREENSHOT_DIR}/raise.png`});
- console.log(`${cases} countdown and center layout cases passed; raise chip 18px`);
+ await p.goto(`${base}/tests/fixtures/home-screen-audit.html?layout=balanced&scene=raise&betting=mixed`);await p.locator('#audit-stage[data-ready=true]').waitFor();const r=await p.locator('.mx-raise-range').boundingBox();await p.mouse.click(r.x+r.width/2,r.y+r.height/2);
+ const value=p.locator('.mx-raise-value');
+ assert.ok(await value.isVisible());
+ assert.equal(await value.textContent(),await p.locator('.mx-raise-confirm-value').textContent());
+ assert.ok((await value.boundingBox()).x>r.x+r.width,'amount on the right');
+ if(process.env.MX_BETTING_SCREENSHOT_DIR)await p.screenshot({path:`${process.env.MX_BETTING_SCREENSHOT_DIR}/raise.png`});
+ console.log(`${cases} countdown and center layout cases passed; raise amounts match`);
 }finally{await b.close();}
