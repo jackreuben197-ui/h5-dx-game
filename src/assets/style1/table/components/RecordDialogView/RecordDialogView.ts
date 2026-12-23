@@ -70,7 +70,8 @@ export class RecordDialogView {
             this.previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
             this.root.hidden = false;
             this.root.scrollLeft = 0;
-            if (this.dock && !this.swiping) {
+            // Only skip automatic entry. Interactive swipes still settle from the user's offset.
+            if (this.dock && !this.swiping && !this.root.matches('.mx-table[data-reduced-rendering] > :is(.mx-report-overlay, .mx-history-overlay)')) {
                 this.openingAnimation?.cancel();
                 this.openingAnimation = this.panel.animate([
                     { transform: `translateX(${this.dock === 'right' ? '100%' : '-100%'})` },

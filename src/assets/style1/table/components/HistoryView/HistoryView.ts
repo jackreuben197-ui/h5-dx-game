@@ -13,6 +13,41 @@ import { HistoryPlayerView } from '../HistoryPlayerView/HistoryPlayerView.js';
 import { HistoryStreetView } from '../HistoryStreetView/HistoryStreetView.js';
 import { element } from '../../dom.js';
 const t = (key: string, fallback: string) => i18nMgr.Get(key, [], fallback);
+
+// Keep the same text and sprite nodes across quote updates, including free/paid transitions.
+function actionLabel(button: HTMLButtonElement, separator = ' ') {
+    const label = document.createTextNode('');
+    const icon = element('span', 'mx-record-icon');
+    const price = document.createTextNode('');
+    button.append(label);
+    return (text: string, value?: number, privateUc = false) => {
+        const next = value === undefined ? text : text + separator;
+        if (label.data !== next) label.data = next;
+        if (value === undefined) {
+            if (icon.parentNode) {
+                icon.remove();
+                price.remove();
+            }
+            return;
+        }
+        const path = privateUc ? config.paths.emojiUc : config.paths.recordDiamond;
+        if (icon.dataset.sprite !== path) SpriteAtlas.paint(icon, path);
+        const amount = ` ${value}`;
+        if (price.data !== amount) price.data = amount;
+        if (!icon.parentNode) button.append(icon, price);
+    };
+}
+
+function watchLabel(button: HTMLButtonElement) {
+    const update = actionLabel(button);
+    return (label: string, value?: number, privateUc = false, freeCount = 0) => {
+        if (freeCount) update(`${label} ${t('UIMIneVIPFreeTip', '免费')} ${freeCount}`);
+        else if (value === undefined) update(label + ' …');
+        else if (privateUc && value <= 0) update(label);
+        else update(label, value, privateUc);
+    };
+}
+
 export class HistoryView {
     readonly dialog: RecordDialogView;
     readonly root: HTMLElement;
@@ -31,6 +66,10 @@ export class HistoryView {
     private collect = element('button', '');
     private peek = element('button', '');
     private reveal = element('button', '');
+    private star = element('span', 'mx-record-icon');
+    private setCollectLabel = actionLabel(this.collect, ' · ');
+    private setPeekLabel = watchLabel(this.peek);
+    private setRevealLabel = watchLabel(this.reveal);
     private balance = element('span', 'mx-history-balance');
     private retry = element('button', '');
     private renderedBB?: boolean;
@@ -41,6 +80,8 @@ export class HistoryView {
         this.dialog.header.append(this.room);
         SpriteAtlas.paint(this.detailsArrow, config.paths.recordDetails);
         this.details.append(this.detailsLabel, this.detailsArrow);
+        SpriteAtlas.mask(this.star, config.paths.recordFavorite, '#fff');
+        this.collect.prepend(this.star);
         const diamond = element('span', 'mx-record-icon');
         SpriteAtlas.paint(diamond, config.paths.recordDiamond);
         const balanceLine = element('span', 'mx-history-balance-value');
@@ -87,35 +128,17 @@ export class HistoryView {
         this.details.setAttribute('aria-expanded', String(state.details));
         this.details.setAttribute('aria-pressed', String(state.details));
         this.details.disabled = !model;
-        this.collect.textContent = state.collecting ? '…' : t(state.collected ? 'MX_Collected' : 'MX_Collect', state.collected ? '已收藏' : '收藏');
-        const star = element('span', 'mx-record-icon');
-        SpriteAtlas.mask(star, config.paths.recordFavorite, state.collected ? '#ffd957' : '#fff');
-        this.collect.prepend(star);
-        this.collect.setAttribute('aria-pressed', String(state.collected));
+        const quote = state.quote;
+        const collectLabel = state.collecting ? '…' : t(state.collected ? 'MX_Collected' : 'MX_Collect', state.collected ? '已收藏' : '收藏');
+        this.setCollectLabel(collectLabel, quote?.privateUc && !state.collected && quote.collectPrice ? quote.collectPrice : undefined, true);
+        if (this.collect.getAttribute('aria-pressed') !== String(state.collected)) {
+            this.star.style.backgroundColor = state.collected ? '#ffd957' : '#fff';
+            this.collect.setAttribute('aria-pressed', String(state.collected));
+        }
         this.collect.disabled = !model?.hasMe || !state.collectReady || busy || !!state.quoteLoading;
         this.collect.hidden = !model?.hasMe;
-        const quote = state.quote;
-        const showPrice = (button: HTMLButtonElement, label: string, value?: number) => {
-            button.textContent = label;
-            if (value === undefined) {
-                button.append(' …');
-            } else if (!quote?.privateUc || value > 0) {
-                const icon = element('span', 'mx-record-icon');
-                SpriteAtlas.paint(icon, quote?.privateUc ? config.paths.emojiUc : config.paths.recordDiamond);
-                button.append(' ', icon, ` ${value}`);
-            }
-        };
-        if (quote?.privateUc && !state.collected && quote.collectPrice) {
-            const icon = element('span', 'mx-record-icon');
-            SpriteAtlas.paint(icon, config.paths.emojiUc);
-            this.collect.append(' · ', icon, ` ${quote.collectPrice}`);
-        }
-        showPrice(this.peek, t('UITexas_payLookHandCard', '偷偷看'), quote?.peekPrice);
-        const revealLabel = t('UIViewAllPublicCards', '发发看');
-        if (quote?.freeCount)
-            this.reveal.textContent = `${revealLabel} ${t('UIMIneVIPFreeTip', '免费')} ${quote.freeCount}`;
-        else
-            showPrice(this.reveal, revealLabel, quote?.revealPrice);
+        this.setPeekLabel(t('UITexas_payLookHandCard', '偷偷看'), quote?.peekPrice, quote?.privateUc);
+        this.setRevealLabel(t('UIViewAllPublicCards', '发发看'), quote?.revealPrice, quote?.privateUc, quote?.freeCount);
         this.peek.hidden = !quote?.canPeek;
         this.reveal.hidden = !quote?.canReveal;
         this.peek.disabled = busy || !!state.quoteLoading;

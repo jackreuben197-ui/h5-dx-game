@@ -21,6 +21,11 @@
     0 calc(14 * var(--mx-glass-unit)) calc(50 * var(--mx-glass-unit)) rgba(0,0,0,.25);
   backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
 }
+/* Keep the existing rim and gradient without sampling the moving table behind these panels. */
+.mx-table[data-reduced-rendering] > :is(.mx-report-overlay,.mx-history-overlay,.mx-player-profile-overlay) > .mx-record-panel.mx-dialog-glass{
+  background-color:rgba(24,30,34,.76);
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
 .mx-dialog-glass.mx-squid-result-light{
   background:linear-gradient(135deg,rgba(43,55,61,.95),rgba(20,28,36,.94));
   backdrop-filter:none;-webkit-backdrop-filter:none;
