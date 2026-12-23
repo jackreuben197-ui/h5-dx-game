@@ -228,13 +228,149 @@ test('unchanged nine-player room updates do not reconfigure playback or multiply
  await Promise.all(users.map(user=>f.media.subscribe(user)));
  let changes=0;f.media.on(TableMedia.CHANGE,()=>changes++);
  for(let i=0;i<100;i++){f.media.sync();await Promise.all([...f.media.subscribing.values()]);}
- assert.equal(changes,100,'only the room update should notify; already subscribed peers do not each re-render');
+ assert.equal(changes,1,'the new roster renders once, unchanged packets do not notify media listeners');
  assert.equal(f.subscriptions.length,8);
  for(const user of users){assert.deepEqual(user.audioTrack.volumes,[100]);assert.equal(user.audioTrack.plays,1);}
  await f.media.toggleRemote('audio',9);assert.deepEqual(users[0].audioTrack.volumes,[100,0]);
  for(let i=0;i<5;i++){f.media.sync();await Promise.all([...f.media.subscribing.values()]);}
  assert.deepEqual(users[0].audioTrack.volumes,[100,0]);
  await f.media.toggleRemote('audio',9);assert.deepEqual(users[0].audioTrack.volumes,[100,0,100]);
+});
+
+test('spectators without viewing permission do not join or emit changes on poker updates',async t=>{
+ const f=mediaFixture(t);observe(f,{isAdmin:true,viewVideo:0});
+ let changes=0;f.media.on(TableMedia.CHANGE,()=>changes++);
+ for(let i=0;i<1000;i++)f.media.sync();
+ await f.media.queue;
+ assert.equal(changes,0);assert.equal(f.clients.length,0);assert.equal(f.media.volumeTimer,undefined);
+ f.data.record.roomAdmin.viewVideo=1;await f.join();
+ assert.equal(f.captures,0);assert.equal(f.media.volumeTimer,undefined);
+});
+
+test('one pending subscription survives timeout without packet retries or playing a departed peer',async t=>{
+ const f=mediaFixture(t);observe(f);await f.join();
+ t.mock.timers.enable({apis:['setTimeout']});
+ const client=f.clients[0],user={uid:9,hasAudio:true};client.remoteUsers.push(user);
+ const subscribe=client.subscribe.bind(client);
+ let calls=0,finish,track;
+ client.subscribe=async(u,kind)=>{
+  calls++;await new Promise(resolve=>{finish=resolve;});
+  await subscribe(u,kind);track=u.audioTrack;
+ };
+ client.handlers.get('user-published')(user,'audio');
+ let requests=0;
+ const syncTrack=f.media.syncTrack.bind(f.media);
+ f.media.syncTrack=(...args)=>{requests++;return syncTrack(...args);};
+ for(let i=0;i<20000;i++)f.media.sync();
+ assert.equal(requests,0);assert.equal(f.media.subscribing.size,1);
+ const waiting=Promise.all([...f.media.subscribing]);
+ t.mock.timers.tick(15000);await waiting;
+ assert.equal(f.media.subscribing.size,0);
+ assert.ok(f.diagnostics.some(([,entry])=>entry.event==='subscribe-timeout'));
+ client.handlers.get('user-published')(user,'audio');assert.equal(calls,1);
+ f.data.snapshot.playersList.length=0;f.media.sync();finish();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(f.unsubscriptions,[[9,'audio']]);assert.equal(track.plays,0);
+ assert.equal(user.audioTrack,undefined);assert.equal(f.media.volumeTimer,undefined);
+});
+
+test('departure stops audio immediately, deduplicates release and prevents pointer recovery',async t=>{
+ const f=mediaFixture(t);await f.join();
+ const client=f.clients[0],user={uid:9,hasAudio:true};client.remoteUsers.push(user);
+ await f.media.subscribe(user);
+ let calls=0,finish;
+ client.unsubscribe=async()=>{calls++;await new Promise(resolve=>{finish=resolve;});delete user.audioTrack;};
+ f.data.snapshot.playersList.pop();
+ for(let i=0;i<100;i++)f.media.sync();
+ f.media.resumeAudio();
+ assert.equal(calls,1);assert.equal(user.audioTrack.plays,1);assert.equal(user.audioTrack.isPlaying,false);
+ assert.equal(f.media.volumeTimer,undefined);
+ finish();await Promise.all([...f.media.subscribing]);
+ assert.equal(user.audioTrack,undefined);
+});
+
+test('a failed subscribe retries once, then reconnect reconciles unchanged seats',async t=>{
+ const f=mediaFixture(t);await f.join();
+ t.mock.timers.enable({apis:['setTimeout']});
+ const client=f.clients[0],user={uid:9,hasAudio:true};client.remoteUsers.push(user);
+ const subscribe=client.subscribe.bind(client);
+ let calls=0;client.subscribe=async()=>{calls++;throw Error('temporary network error');};
+ await f.media.subscribe(user);
+ for(let i=0;i<3;i++){t.mock.timers.tick(2000);await Promise.all([...f.media.subscribing]);}
+ assert.equal(calls,2);assert.equal(f.media.retries.size,0);
+ client.subscribe=subscribe;
+ client.handlers.get('connection-state-change')('CONNECTED','RECONNECTING');
+ await Promise.all([...f.media.subscribing]);assert.equal(user.audioTrack.isPlaying,true);
+});
+
+test('a video retry does not cut short the muted audio grace period',async t=>{
+ const f=mediaFixture(t,3,VideoModel.FULL_TIME);await f.join();
+ t.mock.timers.enable({apis:['setTimeout']});
+ const client=f.clients[0],user={uid:9,hasAudio:true};client.remoteUsers.push(user);
+ await f.media.subscribe(user);await f.media.setOneKeyMute(true);
+ user.hasVideo=true;const original=client.subscribe.bind(client);
+ client.subscribe=async()=>{throw Error('video temporarily unavailable');};
+ await f.media.subscribe(user);client.subscribe=original;
+ t.mock.timers.tick(2000);await Promise.all([...f.media.subscribing]);
+ assert.ok(user.videoTrack);assert.ok(user.audioTrack);assert.equal(user.audioTrack.isPlaying,false);
+ t.mock.timers.tick(8000);await Promise.all([...f.media.subscribing]);
+ assert.equal(user.audioTrack,undefined);assert.ok(user.videoTrack);
+});
+
+test('speaker polling follows visibility and listening, hidden local mic still has ended protection',async t=>{
+ const old=Object.getOwnPropertyDescriptor(globalThis,'document');
+ const doc=Object.assign(new EventTarget(),{visibilityState:'visible'});
+ Object.defineProperty(globalThis,'document',{value:doc,configurable:true});
+ t.after(()=>{if(old)Object.defineProperty(globalThis,'document',old);else delete globalThis.document;});
+ const visibility=state=>{doc.visibilityState=state;doc.dispatchEvent(new Event('visibilitychange'));};
+ t.mock.timers.enable({apis:['setInterval']});
+ const f=mediaFixture(t);await f.join();
+ assert.equal(f.media.volumeTimer,undefined);
+ const client=f.clients[0],user={uid:9,hasAudio:true};client.remoteUsers.push(user);
+ await f.media.subscribe(user);
+ let reads=0;user.audioTrack.getVolumeLevel=()=>{reads++;return .9;};
+ t.mock.timers.tick(300);assert.equal(reads,1);
+ visibility('hidden');assert.equal(f.media.volumeTimer,undefined);
+ assert.equal(user.audioTrack.isPlaying,true);assert.equal(f.media.speaking.size,0);
+ visibility('visible');t.mock.timers.tick(300);assert.equal(reads,2);
+ await f.media.setOneKeyMute(true);assert.equal(f.media.volumeTimer,undefined);
+ await f.media.setOneKeyMute(false);await f.media.toggle('voice');
+ visibility('hidden');t.mock.timers.tick(600);assert.equal(reads,2);
+ f.media.audio.getMediaStreamTrack().readyState='ended';t.mock.timers.tick(300);await f.media.queue;
+ assert.deepEqual(f.standups,[1]);assert.equal(f.captures,0);
+ f.abort.abort();
+});
+
+test('revoking observer access immediately silences a blocked session and ignores stale publications',async t=>{
+ const f=mediaFixture(t);observe(f);await f.join();
+ const client=f.clients[0],user={uid:9,hasAudio:true};client.remoteUsers.push(user);
+ const publish=client.handlers.get('user-published');
+ await f.media.subscribe(user);
+ let release;f.media.run(()=>new Promise(resolve=>{release=resolve;}));await Promise.resolve();
+ try{
+  f.data.record.roomAdmin.viewVideo=0;f.media.sync();
+  assert.equal(user.audioTrack.isPlaying,false);assert.equal(client.left,true);
+  publish(user,'audio');f.media.resumeAudio();
+  assert.equal(user.audioTrack.plays,1);assert.equal(f.media.volumeTimer,undefined);
+ }finally{release();await f.media.queue;}
+});
+
+test('destroy releases capture, listeners and timers before blocked operations resolve',async t=>{
+ const f=mediaFixture(t,3,VideoModel.FULL_TIME);await f.join();
+ const client=f.clients[0],user={uid:9,hasAudio:true};client.remoteUsers.push(user);
+ await f.media.subscribe(user);await f.media.toggleRemote('audio',9);
+ let unblock,finish;
+ const blocked=f.media.run(()=>new Promise(resolve=>{unblock=resolve;}));
+ await Promise.resolve();
+ const subscribe=client.subscribe.bind(client);
+ client.subscribe=async(u,kind)=>{await new Promise(resolve=>{finish=resolve;});await subscribe(u,kind);};
+ user.hasVideo=true;const pending=f.media.subscribe(user);
+ f.abort.abort();
+ assert.equal(f.captures,0);assert.equal(client.left,true);assert.equal(client.handlers.size,0);
+ assert.equal(f.media.subscribing.size,0);assert.equal(f.media.audioRelease.size,0);
+ assert.equal(f.media.volumeTimer,undefined);assert.equal(f.media.joined,false);
+ await pending;finish();unblock();await blocked;await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(user.videoTrack.isPlaying,false);assert.deepEqual(f.errors,[]);
 });
 
 test('muted remote audio is excluded from speaker polling',async(t)=>{
