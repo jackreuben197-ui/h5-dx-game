@@ -53,6 +53,8 @@ export class PlayerInfoView {
     clearTimeout(this.refreshTimer);
     const generation = ++this.generation;
     this.busy = false;
+    this.dialog.header.querySelector('.mx-player-profile-header')?.remove();
+    this.dialog.status.textContent = '';
     this.player = player;
     this.root.dataset.game = this.records?.target.matchID || this.records?.data.mtt ? 'mtt' : 'cash';
     this.profile = this.records?.peekPlayerProfile?.(player.userRid ?? 0);
@@ -74,10 +76,23 @@ export class PlayerInfoView {
       this.profile = profile;
       if (profile?.basic?.remark_name !== undefined) this.onRemark?.(player.userRid!, profile.basic.remark_name, profile.basic.nick_name || player.name);
       this.dialog.status.textContent = profile ? '' : t('MX_NoData', '暂无数据');
-      this.render();
-      if (!partnerMode.isHidden('diamond') && !this.records.config.global.isChannelDiamondFreeMode) void this.records.diamondBalance().then(value => {if (generation === this.generation&&balanceRevision===this.balanceRevision) {this.balance = value; this.render();}}).catch(() => undefined);
-      if (this.canManage()) void this.records.playerMuted(player.userRid!).then(value => {if (generation === this.generation) {this.muted = value; this.render();}}).catch(() => undefined);
-      if (this.canUseProps()) void this.emojis?.refresh().then(() => {if (generation === this.generation) this.render();}).catch(() => undefined);
+      this.renderHeader(player);
+      this.refreshStats();
+      if (!partnerMode.isHidden('diamond') && !this.records.config.global.isChannelDiamondFreeMode) {
+        void this.records.diamondBalance().then(value => {
+          if (generation !== this.generation || balanceRevision !== this.balanceRevision) return;
+          this.balance = value;
+          this.renderBalance();
+        }).catch(() => undefined);
+      }
+      if (this.canManage()) void this.records.playerMuted(player.userRid!).then(value => {
+        if (generation !== this.generation) return;
+        this.muted = value;
+        this.refreshToggles();
+      }).catch(() => undefined);
+      if (this.canUseProps()) void this.emojis?.refresh().then(() => {
+        if (generation === this.generation) this.renderProps();
+      }).catch(() => undefined);
     } catch (error) {
       if (generation === this.generation)
         this.dialog.status.textContent = error instanceof Error ? error.message : String(error);
@@ -94,7 +109,7 @@ export class PlayerInfoView {
           if (generation !== this.generation) return;
           this.profile = profile;
           this.dialog.status.textContent = profile?.stats ? '' : t('MX_NoData', '暂无数据');
-          if (this.tab === 'data' || this.tab === 'allin') this.renderBody();
+          this.refreshStats();
         }
       } catch (error) {
         if (generation === this.generation) this.dialog.status.textContent = String(error);
@@ -138,22 +153,34 @@ export class PlayerInfoView {
     });
   }
 
-  private render(): void {
-    const player = this.player;
-    if (!player || this.root.hidden) return;
+  private renderHeader(player: Player): void {
     const basic = this.profile?.basic;
     const avatar = basic?.avatar || player.avatar;
     const header = this.dialog.header;
-    header.querySelector('.mx-player-profile-header')?.remove();
-    const identity = element('div', 'mx-player-profile-header');
-    const avatarFrame = element('div', 'mx-player-profile-avatar-frame');
-    const fallback = element('div', 'mx-player-profile-avatar-fallback');
-    SpriteAtlas.paint(fallback, player.seat % 2 ? config.paths.avatar : config.paths.avatarAlt);
-    const photo = element('img', 'mx-player-profile-avatar');
-    photo.alt = '';
-    photo.onerror = () => { photo.hidden = true; };
-    if (avatar) photo.src = avatar;
-    else photo.hidden = true;
+    let identity = header.querySelector<HTMLElement>('.mx-player-profile-header');
+    if (!identity) {
+      identity = element('div', 'mx-player-profile-header');
+      const avatarFrame = element('div', 'mx-player-profile-avatar-frame');
+      const fallback = element('div', 'mx-player-profile-avatar-fallback');
+      SpriteAtlas.paint(fallback, player.seat % 2 ? config.paths.avatar : config.paths.avatarAlt);
+      const photo = element('img', 'mx-player-profile-avatar');
+      photo.alt = '';
+      photo.onerror = () => { photo.hidden = true; };
+      avatarFrame.append(fallback, photo);
+      identity.append(avatarFrame);
+      header.append(identity);
+    }
+    const photo = identity.querySelector('img')!;
+    if (avatar && photo.getAttribute('src') !== avatar) {
+      photo.hidden = false;
+      photo.src = avatar;
+    } else if (!avatar) {
+      photo.hidden = true;
+      photo.removeAttribute('src');
+    }
+    // A late profile response must not discard a remark being typed.
+    if (identity.querySelector('.mx-player-profile-remark-input')) return;
+    identity.querySelector('.mx-player-profile-details')?.remove();
     const details = element('div', 'mx-player-profile-details');
     const name = element('div', 'mx-player-profile-name', StringHelper.LengthNick(basic?.nick_name || player.name, 16));
     const sex = basic?.sex ?? player.sex;
@@ -172,24 +199,32 @@ export class PlayerInfoView {
         const input = element('input', 'mx-player-profile-remark-input') as HTMLInputElement;
         input.value = basic?.remark_name || ''; input.maxLength = 40; input.setAttribute('aria-label', t('UIUserRemarks_7S612w03','备注'));
         remark.replaceWith(input); input.focus(); input.select();
+        const finish = () => {
+          // Removing the focused editor also fires blur in Chrome.
+          input.onblur = null;
+          input.replaceWith(remark);
+          this.renderHeader(player);
+        };
         const save = () => {
           const value = input.value.trim();
-          if (value === (basic?.remark_name || '')) {input.replaceWith(remark); return;}
+          if (value === (basic?.remark_name || '')) {finish(); return;}
           void this.run(() => this.records!.savePlayerRemark(player.userRid!, value), () => {
             if (this.profile?.basic) this.profile.basic.remark_name = value;
             this.onRemark?.(player.userRid!, value, this.profile?.basic?.nick_name || player.name);
-            this.render();
+            finish();
           });
         };
-        input.onkeydown = event => {if (event.key === 'Enter') save(); if (event.key === 'Escape') input.replaceWith(remark);};
+        input.onkeydown = event => {if (event.key === 'Enter') save(); if (event.key === 'Escape') finish();};
         input.onblur = save;
       };
       details.append(remark);
     }
-    avatarFrame.append(fallback, photo);
-    identity.append(avatarFrame, details);
-    header.append(identity);
+    identity.append(details);
+  }
 
+  private render(): void {
+    if (!this.player || this.root.hidden) return;
+    this.renderHeader(this.player);
     const tabs = this.dialog.footer;
     tabs.replaceChildren();
     const tabItems: Array<['data' | 'allin' | 'gift', string]> = [['data', t('MX_PlayerData', '数据')], ['allin', t('MX_PlayerAllIn', 'All-in')]];
@@ -210,9 +245,12 @@ export class PlayerInfoView {
     [...this.dialog.footer.querySelectorAll('button')].forEach(button => button.setAttribute('aria-pressed', String(button.textContent === (this.tab === 'data' ? t('MX_PlayerData','数据') : this.tab === 'allin' ? t('MX_PlayerAllIn','All-in') : t('MX_GiftDiamonds','赠送钻石')))));
   }
 
+  private refreshStats(): void {
+    if (this.tab !== 'gift') this.renderBody();
+  }
+
   private renderBody(): void {
     const body = this.dialog.body;
-    body.replaceChildren();
     const stats = this.profile?.stats;
     if (this.tab === 'gift') {
       if (!this.canGift()) {this.tab = 'data'; this.renderBody(); return;}
@@ -225,7 +263,7 @@ export class PlayerInfoView {
         button.onclick = () => void this.run(() => this.records!.giftDiamonds(this.player!.userRid!,amount), () => this.close());
         choices.append(button);
       }
-      gift.append(choices); body.append(gift); return;
+      gift.append(choices); body.replaceChildren(gift); return;
     }
     if (this.tab === 'data') {
       const metrics = playerProfileMetrics(stats, {
@@ -254,14 +292,24 @@ export class PlayerInfoView {
         [t('adaptation10317', '摊牌率'), metrics.showdown],
         [t('UIClub_Text39', '摊牌胜率'), metrics.showdownWin],
       ];
-      const grid = element('div', 'mx-player-profile-grid');
-      for (const [label, value] of values) {
-        const item = element('div', 'mx-player-profile-stat');
-        const name = element('span', '', label), number = element('strong', '', value);
-        item.append(...(isMtt ? [name, number] : [number, name]));
-        grid.append(item);
+      let grid = body.querySelector<HTMLElement>('.mx-player-profile-grid');
+      if (!grid || grid.childElementCount !== values.length) {
+        grid = element('div', 'mx-player-profile-grid');
+        for (const [label, value] of values) {
+          const item = element('div', 'mx-player-profile-stat');
+          const name = element('span', '', label), number = element('strong', '', value);
+          item.append(...(isMtt ? [name, number] : [number, name]));
+          grid.append(item);
+        }
+        body.replaceChildren(grid,element('p','mx-player-profile-period',()=>t('MX_PlayerStatsPeriod','仅展示近60天数据')));
+      } else {
+        for (const [index, [label, value]] of values.entries()) {
+          const item = grid.children[index]!;
+          const name = item.querySelector('span')!, number = item.querySelector('strong')!;
+          if (name.textContent !== label) name.textContent = label;
+          if (number.textContent !== value) number.textContent = value;
+        }
       }
-      body.append(grid,element('p','mx-player-profile-period',()=>t('MX_PlayerStatsPeriod','仅展示近60天数据')));
       return;
     }
     const allin = stats?.allin_data;
@@ -299,25 +347,31 @@ export class PlayerInfoView {
     const [active = 0, passive = 0, behind = 0, ahead = 0] = rates.map(rate => Math.max(0, Math.min(1, rate)));
     polygon(`${center},${center-extent*active} ${center+extent*behind},${center} ${center},${center+extent*ahead} ${center-extent*passive},${center}`, 'mx-player-profile-radar-value');
     chart.prepend(svg);
-    body.append(chart);
+    body.replaceChildren(chart);
   }
 
   private renderBalance(): void {
-    this.dialog.panel.querySelector('.mx-player-profile-balance')?.remove();
-    if (this.root.hidden || partnerMode.isHidden('diamond') || this.records?.config.global.isChannelDiamondFreeMode) return;
-    const balance=element('div','mx-player-profile-balance');
-    const icon=element('span','mx-player-profile-balance-icon');
-    SpriteAtlas.paint(icon,config.paths.recordDiamond);
-    balance.append(element('span','',`${t('MX_DiamondBalance','钻石余额')}: ${this.balance === undefined ? '—' : this.balance.toLocaleString('en-US')}`),icon);
-    this.dialog.panel.append(balance);
+    let balance = this.dialog.panel.querySelector<HTMLElement>('.mx-player-profile-balance');
+    if (this.root.hidden || partnerMode.isHidden('diamond') || this.records?.config.global.isChannelDiamondFreeMode) {
+      balance?.remove();
+      return;
+    }
+    if (!balance) {
+      balance = element('div','mx-player-profile-balance');
+      const icon = element('span','mx-player-profile-balance-icon');
+      SpriteAtlas.paint(icon,config.paths.recordDiamond);
+      balance.append(element('span',''),icon);
+      this.dialog.panel.append(balance);
+    }
+    balance.firstElementChild!.textContent = `${t('MX_DiamondBalance','钻石余额')}: ${this.balance === undefined ? '—' : this.balance.toLocaleString('en-US')}`;
   }
 
-  private renderActions(): void {
-    this.dialog.panel.querySelector('.mx-player-profile-actions')?.remove();
+  private renderProps(): void {
     if (!this.player || !this.isOther()) return;
-    const actions = element('div','mx-player-profile-actions');
+    const actions = this.dialog.panel.querySelector<HTMLElement>('.mx-player-profile-actions') ?? element('div','mx-player-profile-actions');
+    const list = actions.querySelector<HTMLElement>('.mx-player-profile-props') ?? element('div','mx-player-profile-props');
+    const buttons: HTMLButtonElement[] = [];
     if (this.canUseProps()) {
-      const list = element('div','mx-player-profile-props');
       const items = this.propOrder ?? props.map(([,type,label]) => [type,label] as const);
       for (const [type,label] of items) {
         const index = props.findIndex(item => item[1] === type);
@@ -328,30 +382,46 @@ export class PlayerInfoView {
         if (!prop && !this.propOrder) continue;
         const price = Number(prop?.payPrice) || 0;
         const cost = !prop || EmojiPropRules.isPropFree(prop) || price <= 0 ? '' : this.records?.config.global.isChannelDiamondFreeMode ? StringHelper.GetLongString(price) : String(price);
-        const button = element('button','mx-player-profile-prop'); button.type = 'button'; button.dataset.propType = String(type); button.setAttribute('aria-label',`${label}${cost}`);
+        const button = list.querySelector<HTMLButtonElement>(`button[data-prop-type="${type}"]`) ?? element('button','mx-player-profile-prop');
+        button.type = 'button'; button.dataset.propType = String(type); button.setAttribute('aria-label',`${label}${cost}`);
         const artwork = this.propIcons?.[code];
-        if (artwork) {
+        if (!button.firstChild && artwork) {
           const icon = element('img', 'mx-player-profile-prop-icon');
           icon.alt = '';
           icon.src = artwork;
           icon.style.objectFit = 'contain';
           button.append(icon);
-        } else {
+        } else if (!button.firstChild) {
           const icon = element('span', 'mx-player-profile-prop-icon');
           SpriteAtlas.paint(icon, (config.paths as Record<string,string>)[`playerProp${index + 1}`]!);
           button.append(icon);
         }
-        if (cost) {
+        const oldCost = button.querySelector('.mx-player-profile-prop-cost');
+        if (oldCost?.textContent !== cost) oldCost?.remove();
+        if (cost && oldCost?.textContent !== cost) {
           const badge = element('span','mx-player-profile-prop-cost');
           const currency = element('span','mx-player-profile-prop-currency');
           SpriteAtlas.paint(currency, this.records?.config.global.isChannelDiamondFreeMode ? config.paths.emojiUc : config.paths.emojiDiamond);
           badge.append(document.createTextNode(cost), currency); button.append(badge);
         }
         button.onclick = () => void this.run(() => this.emojis!.throwProp(this.player!.userRid!,prop ?? null,type));
-        list.append(button);
+        buttons.push(button);
       }
-      if (list.childElementCount) actions.append(list);
     }
+    if (buttons.length) {
+      if (list.childElementCount !== buttons.length || buttons.some((b, i) => b !== list.children[i])) list.replaceChildren(...buttons);
+      if (!list.parentNode) actions.prepend(list);
+      if (!actions.parentNode) this.dialog.panel.append(actions);
+    } else {
+      list.remove();
+      if (!actions.childElementCount) actions.remove();
+    }
+  }
+
+  private renderActions(): void {
+    this.dialog.panel.querySelector('.mx-player-profile-actions')?.remove();
+    if (!this.player || !this.isOther()) return;
+    const actions = element('div','mx-player-profile-actions');
     if (this.canManage()) {
       const controls = element('div','mx-player-profile-controls');
       const add = (label: string, click: () => void) => {const button = element('button','',label); button.type='button'; button.onclick=click; controls.append(button);};
@@ -390,6 +460,7 @@ export class PlayerInfoView {
       this.dialog.panel.append(actions);
       this.refreshToggles();
     }
+    this.renderProps();
   }
 
   // Update the current controls in place, even if the profile refreshed during the request.

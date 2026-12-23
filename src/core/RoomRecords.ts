@@ -53,7 +53,7 @@ export interface RoomRecords {
     leaveTable?():void;
     insurance(): Promise<void>;
     round(mode: TexasReportRoundMode, round: number): Promise<number>;
-    replay(hand: number): Promise<ReplayHandData | null>;
+    replay(hand: number, refresh?: boolean, stillCurrent?: () => boolean): Promise<ReplayHandData | null>;
     historyQuote(data: ReplayHandData): Promise<HistoryQuote>;
     peek(data: ReplayHandData): Promise<void>;
     reveal(data: ReplayHandData, round: number): Promise<void>;

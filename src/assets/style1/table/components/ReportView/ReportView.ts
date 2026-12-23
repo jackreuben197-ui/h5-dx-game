@@ -18,6 +18,23 @@ const t = (key: string, fallback: string) => i18nMgr.Get(key, [], fallback);
 const chips = (wire: number) => ChipFormatter.amount(wire);
 // Opening renders the latest snapshot once, without replaying each initial binding.
 const reportEvent = { dataSource: 'report', initIgnore: true };
+function updateText(node: Element, value: string): void {
+    if (node.textContent !== value) node.textContent = value;
+}
+// Keep nodes only while their rows are visible. Update handlers with the latest data.
+function syncRows<T, N extends HTMLElement>(parent: HTMLElement, rows: T[], key: (row: T, index: number) => string,
+    create: () => N, update: (node: N, row: T) => void): void {
+    const old = new Map(Array.from(parent.children, node => [(node as N).dataset.key, node as N] as const));
+    rows.forEach((row, index) => {
+        const id = key(row, index);
+        const node = old.get(id) ?? create();
+        old.delete(id);
+        node.dataset.key = id;
+        update(node, row);
+        if (parent.children[index] !== node) parent.insertBefore(node, parent.children[index] ?? null);
+    });
+    while (parent.childElementCount > rows.length) parent.lastElementChild!.remove();
+}
 export class ReportView {
     readonly dialog: RecordDialogView;
     readonly root: HTMLElement;
@@ -36,6 +53,7 @@ export class ReportView {
     get profileRoot(): HTMLElement { return this.playerInfo.root; }
     private values = new ReportValueFitter();
     private tick?: ReturnType<typeof setInterval>;
+    private renderFrame?: number;
     constructor(readonly controller: ReportController, private readonly showBB = () => false) {
         this.dialog = new RecordDialogView(() => t('UIMine_RecordList', '战绩'), () => controller.close(), 'left', config.layout.dockTop);
         this.root = this.dialog.root;
@@ -59,12 +77,15 @@ export class ReportView {
     private onPanel(): void {
         if (this.controller.state.open) {
             this.bindings.bind({report: this.controller.records.data.report});
-            this.render();
+            if (this.root.hidden) this.render();
+            else this.scheduleRender();
         } else if (!this.root.hidden) {
             this.releasePanel();
         }
     }
     private releasePanel(): void {
+        if (this.renderFrame !== undefined) cancelAnimationFrame(this.renderFrame);
+        this.renderFrame = undefined;
         this.bindings.bind({report: null});
         clearInterval(this.tick);
         this.tick = undefined;
@@ -82,21 +103,28 @@ export class ReportView {
         this.observers.replaceChildren();
     }
     @bindEvent(ReportData.PLAYERS_CHANGE, reportEvent)
-    private onPlayers(): void { if (this.controller.state.tab === 'battle') this.render(); }
+    private onPlayers(): void { this.scheduleRender('battle'); }
     @bindEvent(ReportData.OBSERVERS_CHANGE, reportEvent)
-    private onObservers(): void { if (this.controller.state.tab === 'battle') this.render(); }
+    private onObservers(): void { this.scheduleRender('battle'); }
     @bindEvent(ReportData.SUMMARY_CHANGE, reportEvent)
-    private onSummary(): void { if (this.controller.state.tab === 'battle') this.render(); }
+    private onSummary(): void { this.scheduleRender('battle'); }
     @bindEvent(ReportData.JACKPOT_CHANGE, reportEvent)
-    private onJackpot(): void { if (this.controller.state.tab === 'jackpot') this.render(); }
+    private onJackpot(): void { this.scheduleRender('jackpot'); }
     @bindEvent(ReportData.INSURANCE_CHANGE, reportEvent)
-    private onInsurance(): void { if (this.controller.state.tab === 'insurance') this.render(); }
+    private onInsurance(): void { this.scheduleRender('insurance'); }
     @bindEvent(ReportData.SQUID_ROUND_CHANGE, reportEvent)
-    private onRounds(): void { if (this.controller.state.tab === 'mode') this.render(); }
+    private onRounds(): void { this.scheduleRender('mode'); }
+    private scheduleRender(tab?: ReportTab): void {
+        const { state } = this.controller;
+        if (!state.open || (tab && state.tab !== tab) || this.renderFrame !== undefined) return;
+        this.renderFrame = requestAnimationFrame(() => {
+            this.renderFrame = undefined;
+            this.render();
+        });
+    }
     private render(): void {
         const { state, records } = this.controller;
         if (!state.open) return;
-        this.values.clear();
         this.dialog.show(true);
         if (!this.tick)
             this.tick = setInterval(() => this.renderTime(), 1000);
@@ -122,12 +150,16 @@ export class ReportView {
         const tabs = this.controller.tabs.map(key => [key, labels[key]] as const);
         this.tabs.hidden=tabs.length<=1;
         this.dialog.footer.hidden=tabs.length<=1&&state.tab==='battle';
-        this.tabs.replaceChildren(...tabs.map(([key, label]) => { const b = element('button', '', label); b.type = 'button'; b.setAttribute('aria-pressed', String(state.tab === key)); b.onclick = () => void this.controller.select(key); return b; }));
+        syncRows(this.tabs, tabs, ([key]) => key, () => element('button', ''), (button, [key, label]) => {
+            updateText(button, label);
+            button.type = 'button';
+            button.setAttribute('aria-pressed', String(state.tab === key));
+            button.onclick = () => void this.controller.select(key);
+        });
         const report = records.data.report;
         const blind = records.data.snapshot?.roomInfo?.smallBlind ?? 0;
         const amount = (wire: number) => ChipFormatter.tableAmount(wire, blind, this.showBB());
         const tableUsers = new Set(records.data.snapshot?.playersList.map(p => p.userRid) ?? []);
-        this.list.replaceChildren();
         if (state.tab === 'battle') {
             const players = TexasReportPresentation.filterAndSortPlayers(report.players, tableUsers, state.onlyTable);
             const vpip = i18nMgr.getResourceLocale().startsWith('zh_')
@@ -196,6 +228,7 @@ export class ReportView {
         this.summary.hidden = this.observers.hidden = state.tab !== 'battle';
         if (state.tab === 'battle') this.renderBattleDetails(amount);
         else this.clearBattleDetails();
+        this.values.prune(this.dialog.body);
         const total = state.tab === 'mode' ? report.squidTotalRounds : 0;
         this.pagination.root.hidden = total === 0;
         this.pagination.update(total ? state.round || total : 0, total, state.loading);
@@ -214,24 +247,40 @@ export class ReportView {
             [t('MX_TotalDuration', '总时长'), this.durationInHours(records.data.record?.playDuration ?? 0)],
             [t('UITexasHistory_insurance', '保险池'), profitAmount('strong', s.insurance, chips(s.insurance))],
         ] as const;
-        this.summary.replaceChildren(...summary.map(([label, value]) => {
-            const cell = element('div', '');
-            cell.append(element('span', '', label), this.values.wrap(typeof value === 'string' ? element('strong', '', value) : value));
-            return cell;
-        }));
-        const rail = element('div', 'mx-report-observer-rail');
+        summary.forEach(([label, value], index) => {
+            let cell = this.summary.children[index];
+            if (!cell) {
+                cell = element('div', '');
+                cell.append(element('span', ''), this.values.wrap(element('strong', '')));
+                this.summary.append(cell);
+            }
+            updateText(cell.firstElementChild!, label);
+            const number = cell.querySelector('strong')!;
+            number.className = typeof value === 'string' ? '' : value.className;
+            updateText(number, typeof value === 'string' ? value : value.textContent ?? '');
+        });
+        if (!this.observers.firstChild) this.observers.append(element('h3', ''), element('div', 'mx-report-observer-rail'));
+        updateText(this.observers.firstElementChild!, `${t('MX_Observers', '观众')}　${report.observers.length}`);
+        const rail = this.observers.lastElementChild as HTMLElement;
         const observers = [...report.observers].sort((a, b) =>
             Number(b.isOnline) - Number(a.isOnline) || a.userRid - b.userRid);
-        rail.append(...observers.map(p => {
+        syncRows(rail, observers, p => String(p.userRid), () => {
             const item = element('button', 'mx-record-person');
-            item.classList.toggle('mx-record-offline', !p.isOnline);
-            item.type = 'button'; item.onclick = () => void this.playerInfo.open(p);
-            const img = element('img', ''); img.src = p.avatar; img.alt = ''; img.loading = 'lazy';
+            item.type = 'button';
+            const img = element('img', ''); img.alt = ''; img.loading = 'lazy';
             img.onerror = () => img.style.visibility = 'hidden';
-            item.append(img, element('span', '', StringHelper.LengthNick(p.name)));
+            item.append(img, element('span', ''));
             return item;
-        }));
-        this.observers.replaceChildren(element('h3', '', `${t('MX_Observers', '观众')}　${report.observers.length}`), rail);
+        }, (item, p) => {
+            item.classList.toggle('mx-record-offline', !p.isOnline);
+            item.onclick = () => void this.playerInfo.open(p);
+            const img = item.firstElementChild as HTMLImageElement;
+            if (img.getAttribute('src') !== p.avatar) {
+                img.style.visibility = '';
+                img.src = p.avatar;
+            }
+            updateText(item.lastElementChild!, StringHelper.LengthNick(p.name));
+        });
     }
     private table(headers: string[], rows: {
         cells: (string | HTMLElement)[];
@@ -239,39 +288,49 @@ export class ReportView {
         offline?: boolean;
         player?: TexasReportPlayerInfo;
     }[]): void {
-        const table = element('table', 'mx-record-table'), head = element('thead', ''), tr = element('tr', '');
+        let table = this.list.querySelector('table');
+        if (!table || table.dataset.tab !== this.controller.state.tab || table.dataset.columns !== String(headers.length)) {
+            table = element('table', 'mx-record-table');
+            table.dataset.columns = String(headers.length);
+            table.dataset.tab = this.controller.state.tab;
+            const tr = table.createTHead().insertRow();
+            headers.forEach(() => tr.append(element('th', '')));
+            table.createTBody();
+            this.list.replaceChildren(table);
+        }
         table.lang = i18nMgr.getCurrentLocale().replace('_', '-');
-        table.dataset.columns = String(headers.length);
-        table.dataset.tab = this.controller.state.tab;
-        headers.forEach(label => tr.append(element('th', '', label)));
-        head.append(tr);
-        table.append(head);
-        const body = element('tbody', '');
-        rows.forEach(row => {
-            const tr = element('tr', row.own ? 'mx-record-own' : '');
+        const head = table.tHead!.rows[0]!;
+        headers.forEach((label, i) => updateText(head.cells[i]!, label));
+        syncRows(table.tBodies[0]!, rows, (row, i) => String(row.player?.userRid ?? i), () => element('tr', ''), (tr, row) => {
+            tr.classList.toggle('mx-record-own', !!row.own);
             tr.classList.toggle('mx-record-offline', !!row.offline);
             row.cells.forEach((value, index) => {
-                const td = element('td', '');
+                const td = tr.cells[index] ?? tr.insertCell();
                 if (index === 0 && row.player) {
                     const player = row.player;
-                    const button = element('button', 'mx-report-player-link');
+                    const button = td.querySelector('button') ?? element('button', 'mx-report-player-link');
                     button.type = 'button';
                     button.onclick = () => void this.playerInfo.open(player);
-                    button.append(value);
-                    td.append(button);
+                    updateText(button, String(value));
+                    if (!button.parentNode) td.append(button);
                 } else if (index > 0 && !(this.controller.state.tab === 'jackpot' && index === 3)) {
-                    td.append(this.values.wrap(value));
+                    if (!td.firstChild) td.append(this.values.wrap(value));
+                    else {
+                        const text = td.firstElementChild!.firstElementChild!;
+                        if (typeof value === 'string') {
+                            if (text.firstElementChild || text.textContent !== value) text.textContent = value;
+                        } else if (!value.isEqualNode(text.firstElementChild)) text.replaceChildren(value);
+                    }
                 } else {
-                    td.append(value);
+                    updateText(td, String(value));
                 }
-                tr.append(td);
             });
-            body.append(tr);
         });
-        table.append(body);
-        this.list.append(table);
-        if (!rows.length)
-            this.list.append(element('p', 'mx-record-empty', t('UICareerRecordNon', '暂无数据')));
+        if (rows.length) table.nextElementSibling?.remove();
+        else {
+            if (!table.nextElementSibling) this.list.append(element('p', 'mx-record-empty'));
+            updateText(table.nextElementSibling!, t('UICareerRecordNon', '暂无数据'));
+        }
     }
     private renderTime(): void {
         const { records } = this.controller, s = records.data.report.summary, record = records.data.record;

@@ -26,7 +26,7 @@ export class ReportPlayerInfoView {
                 return;
             this.stats = stats;
             this.dialog.status.textContent = '';
-            this.render();
+            this.renderStats();
         }
         catch (error) {
             if (generation === this.generation)
@@ -48,6 +48,11 @@ export class ReportPlayerInfoView {
         if (p.avatar)
             body.append(avatar);
         body.append(element('h3', '', StringHelper.LengthNick(p.name)), element('p', '', `ID: ${p.userRid}`));
+        this.renderStats();
+    }
+    private renderStats(): void {
+        const body = this.dialog.body;
+        body.querySelector('.mx-report-summary')?.remove();
         const s = this.stats;
         if (s) {
             const grid = element('div', 'mx-report-summary');

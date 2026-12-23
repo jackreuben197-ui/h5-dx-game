@@ -38,6 +38,7 @@ export class RoomRecordsService implements RoomRecords {
     private chatService?:TableChatService;
     readonly jackpotFeature: JackpotService;
     private roomersTask?: Promise<void>;
+    private balanceTask?: Promise<number>;
     private static readonly PROFILE_CACHE_LIMIT = 30;
     private readonly profiles = new Map<number, PlayerProfile>();
     private roundRequest = 0;
@@ -202,9 +203,18 @@ export class RoomRecordsService implements RoomRecords {
             records: (value?.records ?? []).map(record => ({ name: String(record.name || ''), in_num: Number(record.in_num || 0), in_amount: Number(record.in_amount || 0), out_num: Number(record.out_num || 0), out_amount: Number(record.out_amount || 0), user_random_id: Number(record.user_random_id || 0) })) });
         return selected;
     }
-    replay(hand: number, refresh = false): Promise<ReplayHandData | null> {
-        if (this.replayTask)
-            return this.replayHand === hand ? this.replayTask : Promise.reject(new Error('牌谱正在加载，请稍候'));
+    replay(hand: number, refresh = false, stillCurrent?: () => boolean): Promise<ReplayHandData | null> {
+        if (this.replayTask) {
+            if (this.replayHand === hand) return this.replayTask;
+            // The protocol has one pendingHandNum. Let the previous hand settle before
+            // requesting the latest visible page, even if the previous request failed.
+            const resume = () => {
+                this.signal.throwIfAborted();
+                if (stillCurrent && !stillCurrent()) return null;
+                return this.replay(hand, refresh, stillCurrent);
+            };
+            return this.replayTask.then(resume, resume);
+        }
         this.replayHand = hand;
         return this.replayTask = this.loadReplay(hand, refresh).finally(() => { this.replayTask = undefined; this.replayHand = -1; });
     }
@@ -213,13 +223,13 @@ export class RoomRecordsService implements RoomRecords {
             throw new Error('无效手数');
         this.signal.throwIfAborted();
         this.data.replay.pendingHandNum = hand;
-        const cached = refresh ? undefined : this.data.replay.getCached(hand) ?? await this.storage.get(hand, this.signal);
-        this.signal.throwIfAborted();
-        if (cached?.s?.hand === hand) {
-            this.data.replay.applyReplay(cached);
-            return cached;
-        }
         try {
+            const cached = refresh ? undefined : this.data.replay.getCached(hand) ?? await this.storage.get(hand, this.signal);
+            this.signal.throwIfAborted();
+            if (cached?.s?.hand === hand) {
+                this.data.replay.applyReplay(cached);
+                return cached;
+            }
             await new PublicReplayRequest(this.client, this.pb).execute(this.target, this.signal, hand, this.data.snapshot?.roomInfo?.uniqueId ?? '');
             this.signal.throwIfAborted();
             const value = this.data.replay.getCached(hand) ?? null;
@@ -357,10 +367,16 @@ export class RoomRecordsService implements RoomRecords {
         if (this.target.matchID > 0 || !this.data.canManageRoom('disbandRoom')) throw new Error('没有房主操作权限');
         await this.post('/api/roomcenter/room/disband', {room_id: this.target.roomID});
     }
-    async diamondBalance(): Promise<number> {
-        if(partnerMode.isHidden('diamond'))return 0;
+    diamondBalance(): Promise<number> {
+        if (partnerMode.isHidden('diamond')) return Promise.resolve(0);
+        // Player profiles and replay quotes share this room's in-flight read only.
+        return this.balanceTask ??= this.loadDiamondBalance().finally(() => { this.balanceTask = undefined; });
+    }
+    private async loadDiamondBalance(): Promise<number> {
+        const owner = this.session?.userRID;
         const revision=this.session?.diamondRevision;
         const value = await this.post<{diamonds_wallet?: {diamonds?: number}}>('/api/user/user_diamonds_wallet', {});
+        if (this.session?.userRID !== owner) throw new DOMException('登录会话已变更', 'AbortError');
         const balance=Number(value?.diamonds_wallet?.diamonds || 0);
         if(this.session){if(revision===this.session.diamondRevision)this.session.setDiamonds(balance);return this.session.diamonds??balance;}
         return balance;

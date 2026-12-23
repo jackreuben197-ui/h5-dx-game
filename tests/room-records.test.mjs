@@ -220,6 +220,53 @@ test('history reads latest completed hand, decodes Chinese, reopens cached data 
  assert.equal(c.records.data.replay.getCached(23).collected,false);
  controller.close();controller.open();await tick();await controller.go(23);assert.equal(controller.state.collected,false);
 });
+test('profile and history share a pending balance read without overwriting newer session data', async t => {
+ const {records}=await setup(t);
+ let calls=0;
+ const pending=Promise.withResolvers();
+ records.http.request=()=>{calls++;return pending.promise;};
+ const reads=Array.from({length:20},()=>records.diamondBalance());
+ assert.equal(calls,1);
+ records.session.setDiamonds(777);
+ pending.resolve({diamonds_wallet:{diamonds:100}});
+ assert.deepEqual(await Promise.all(reads),Array(20).fill(777));
+ assert.equal(records.session.diamonds,777);
+ records.http.request=async()=>{throw new Error('offline');};
+ await assert.rejects(records.diamondBalance(),/offline/);
+ records.http.request=async()=>({diamonds_wallet:{diamonds:222}});
+ assert.equal(await records.diamondBalance(),222);
+});
+
+for(const outcome of ['success','failure','closed']) {
+ test('reopen replay across hands only resumes the last visible page after '+outcome,async t=>{
+   const {records}=await setup(t);
+   const controller=new HistoryController(records);
+   t.after(()=>controller.destroy());
+   const pending=Promise.withResolvers(), calls=[];
+   records.storage.get=async page=>{
+     calls.push(page);
+     if(page===24) return pending.promise;
+     return hand(page);
+   };
+   controller.open();
+   for(const next of [25,26]){
+     controller.close();
+     records.data.snapshot.handInfo.handNum=next+1;
+     controller.open();
+   }
+   if(outcome==='closed') controller.close();
+   assert.deepEqual(calls,[24]);
+   if(outcome==='failure') pending.reject(new Error('previous hand failed'));
+   else pending.resolve(hand(24));
+   await tick();await tick();
+   assert.deepEqual(calls,outcome==='closed'?[24]:[24,26]);
+   assert.equal(controller.state.loading,false);
+   assert.equal(controller.state.error,'');
+   assert.equal(controller.state.model?.handNum,outcome==='closed'?undefined:26);
+   assert.equal(records.data.replay.pendingHandNum,-1);
+   if(outcome==='closed') assert.equal(records.data.replay.current,null);
+ });
+}
 test('PublicReplay ignores wrong hand and safely handles malformed/empty payloads',()=>{
  const data=new ProtocolRoomData(),context=new MessageContext(data,pb);data.replay.pendingHandNum=24;
  PublicReplay({data:Buffer.from(JSON.stringify(hand(23))).toString('base64')},context);assert.equal(data.replay.current,null);assert.equal(data.replay.pendingHandNum,24);

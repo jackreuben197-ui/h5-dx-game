@@ -80,7 +80,8 @@ export class HistoryController extends EventSource {
         const generation = ++this.generation;
         this.state = { ...this.state, page, loading: true, error: '', data: undefined, model: undefined, collected: false, collectReady: false, quote: undefined };
         try {
-            const data = await this.records.replay(page);
+            const data = await this.records.replay(page, false,
+                () => this.state.open && generation === this.generation && this.state.page === page);
             if (generation !== this.generation)
                 return;
             // A rapid reopen can join a request whose change event already fired.

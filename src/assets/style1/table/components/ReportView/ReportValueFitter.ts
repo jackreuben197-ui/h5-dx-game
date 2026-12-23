@@ -31,6 +31,15 @@ export class ReportValueFitter {
         });
     }
 
+    prune(root: HTMLElement): void {
+        for (const [viewport, text] of this.values) {
+            if (root.contains(viewport)) continue;
+            this.observer.unobserve(viewport);
+            this.observer.unobserve(text);
+            this.values.delete(viewport);
+        }
+    }
+
     clear(): void {
         this.observer.disconnect();
         cancelAnimationFrame(this.frame);

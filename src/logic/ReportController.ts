@@ -24,13 +24,14 @@ export class ReportController extends EventSource {
         if (this.mode !== 'none') tabs.push('mode');
         return tabs;
     }
-    open(): void { this.state = { ...this.state, open: true }; void this.select('battle'); }
+    open(): void { void this.select('battle', this.state.round, true); }
     close(): void { ++this.generation; this.state = { ...this.state, open: false, loading: false }; }
     filter(onlyTable: boolean): void { this.state = { ...this.state, onlyTable }; }
-    async select(tab: ReportTab, round = this.state.round): Promise<void> {
+    async select(tab: ReportTab, round = this.state.round, open = this.state.open): Promise<void> {
         if (!this.tabs.includes(tab)) tab = 'battle';
         const generation = ++this.generation;
-        this.state = { ...this.state, tab, loading: true, error: '' };
+        this.state = { ...this.state, open, tab, loading: true, error: '' };
+        let error = '';
         try {
             if (tab === 'battle')
                 await this.records.refreshReport();
@@ -40,16 +41,14 @@ export class ReportController extends EventSource {
                 await this.records.jackpot();
             if (tab === 'mode' && this.mode !== 'none')
                 round = await this.records.round(this.mode, round);
-            if (generation === this.generation)
-                this.state = { ...this.state, round };
         }
-        catch (error) {
-            if (generation === this.generation)
-                this.state = { ...this.state, error: error instanceof Error ? error.message : String(error) };
+        catch (reason) {
+            error = reason instanceof Error ? reason.message : String(reason);
+            round = this.state.round;
         }
         finally {
             if (generation === this.generation)
-                this.state = { ...this.state, loading: false };
+                this.state = { ...this.state, round, error, loading: false };
         }
     }
     destroy(): void { this.close(); super.clear(); }
