@@ -7,6 +7,11 @@ type EventName = 'dx.deal' | 'dx.winner' | 'dx.clear' | Motion | 'dx.sample' | '
   | 'dx.perf' | 'dx.countdown'
   | 'dx.resources' | 'dx.scene' | 'dx.load' | 'dx.cancel' | 'dx.asset' | 'dx.sound' | 'dx.build';
 
+// Only the current room can request a render. No packet or room identifiers cross this boundary.
+export function tableUpdateExpected(): void {
+  try { window.dispatchEvent(new Event('dx:table-update')); } catch { /* Optional H5 observer. */ }
+}
+
 export function tableRendered(): void {
   actionRendered();
   try { window.dispatchEvent(new Event('dx:table-render')); } catch { /* Optional H5 observer. */ }

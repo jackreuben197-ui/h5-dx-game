@@ -1,4 +1,4 @@
-import { tableDiagnostic } from '../core/TableDiagnostics.js';
+import { tableDiagnostic, tableUpdateExpected } from '../core/TableDiagnostics.js';
 import { actionFinished, applyActionBroadcast } from '../core/NetworkDiagnostics.js';
 import { partnerMode } from './PartnerMode.js';
 import { AntiCheatRoomVideo } from '../net/messages/other/AntiCheatRoomVideo.js';
@@ -480,6 +480,8 @@ export class MxRoomHost implements RoomHost {
         context.pendingTurn = undefined;
       this.updateTableSettings();
       this.roomData.media?.sync();
+      // The router accepted this delta. The subscriber may render synchronously in receive().
+      if (phase || packet.code === code.MSG_S_ACTION_ALL) tableUpdateExpected();
       if (packet.code === code.MSG_S_ACTION_ALL)
         applyActionBroadcast(packet, () => context.receive({ type: 'snapshot', snapshot }));
       else context.receive({ type: 'snapshot', snapshot });

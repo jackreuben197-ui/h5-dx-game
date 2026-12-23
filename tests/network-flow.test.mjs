@@ -225,12 +225,19 @@ test('diagnostics isolate accepted hands, stale messages and cancelled animation
 test('only a render during an applied action broadcast receives timing', async t => {
   const c = await setup(t);
   const events = captureNetwork(t);
+  const trace = [];
+  window.addEventListener('dx:table-update', () => trace.push('update'));
+  window.addEventListener('dx:table-render', () => trace.push('render'));
+  await frame(c, pb.Code.MSG_S_START_INFO, start(), 9999);
+  await frame(c, pb.Code.MSG_S_ACTION_ALL, action(1, pb.Def.Action.CHECK), 9999);
+  assert.deepEqual(trace, []);
   const replace = c.data.replace.bind(c.data);
   c.data.replace = state => { replace(state); tableRendered(); };
   await frame(c, pb.Code.MSG_S_START_INFO, start());
   await frame(c, pb.Code.MSG_S_ACTION_ALL, action(1, pb.Def.Action.CHECK));
   tableRendered();
   assert.equal(events.filter(e => e.kind === 'render' && e.ms >= 0).length, 1);
+  assert.deepEqual(trace, ['update', 'render', 'update', 'render', 'render']);
 });
 test('binary WS callbacks update observable data without UI calls: deal, check, fold, board, winner, clear', async (t) => {
   const c = await setup(t);

@@ -66,6 +66,7 @@ try {
   const clientDir = `mx-client/${version.buildId}`;
   const manifest = JSON.parse(await readFile(join(root, 'dist/client/.vite/manifest.json'), 'utf8'));
   const entry = manifest['src/host-entry.ts'];
+  const scripts = Object.values(manifest).map(item => item.file).filter(file => file.endsWith('.js'));
   const cssFiles = [...new Set([...(entry?.css || []), ...Object.values(manifest).filter(item => item.file.endsWith('.css')).map(item => item.file)])];
   if (!entry?.file || !cssFiles.length) throw new Error('MX manifest 缺少入口或 CSS。');
   const htmlPath = join(stage, 'index.html');
@@ -92,7 +93,7 @@ try {
           let entryUrl = '';
           (async () => {
             const cssFiles = ${JSON.stringify(cssFiles)};
-            sceneStartup.begin(${JSON.stringify(version.buildId)}, cssFiles.length);
+            sceneStartup.begin(${JSON.stringify(version.buildId)}, cssFiles.length, ${JSON.stringify(scripts)});
             await Promise.all(cssFiles.map((file, index) => new Promise((resolve, reject) => {
               const link = document.createElement('link'); link.rel = 'stylesheet';
               link.href = new URL(${JSON.stringify(clientDir + '/')} + file, document.baseURI).href;

@@ -6,7 +6,7 @@ const base = new URL(process.env.H5_AUDIT_BASE || 'http://127.0.0.1:5196');
 assert.ok(['127.0.0.1','localhost','[::1]'].includes(base.hostname));
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
 try {
-  for (const scenario of ['css', 'script', 'mount', 'ready']) {
+  for (const scenario of ['css', 'script', 'dependency', 'mount', 'ready']) {
     const context = await browser.newContext({ serviceWorkers:'block', viewport:{ width:390, height:844 } });
     await context.routeWebSocket('**/*', wire => wire.close());
     let body, build;
@@ -29,7 +29,8 @@ try {
       if (match) {
         build = match[1];
         const script = url.pathname.endsWith('/mx-game.js');
-        if ((scenario === 'css' && url.pathname.endsWith('.css')) || (scenario === 'script' && script))
+        if ((scenario === 'css' && url.pathname.endsWith('.css')) || (scenario === 'script' && script)
+            || (scenario === 'dependency' && url.pathname.includes('/chunks/host-entry-')))
           return route.fulfill({status:404, body:'private-server-error'});
         if (scenario === 'mount' && script)
           return route.fulfill({ contentType:'application/javascript',
@@ -74,7 +75,17 @@ try {
     } else {
       assert.equal(bridge.length, 1);
       assert.equal(failed.length, 1);
-      assert.equal(failed[0][0], {css:1, script:2, mount:4}[scenario]);
+      assert.equal(failed[0][0], {css:1, script:2, dependency:2, mount:4}[scenario]);
+      const scripts = rows.filter(row => row.event === 'scene.script');
+      if (scenario === 'dependency' || scenario === 'script') {
+        assert.equal(scripts[0].asset, 'mx-game.js');
+        assert.equal(scripts[0].values[1], scenario === 'script' ? 404 : 200);
+        assert.ok(scripts.length <= 4);
+        if (scenario === 'dependency') {
+          assert.ok(scripts.some(s => /^chunks\/host-entry-[\w-]+\.js$/.test(s.asset) && s.values[1] === 404),
+            JSON.stringify(scripts));
+        }
+      } else assert.equal(scripts.length, 0);
       assert.ok(failed[0][2] >= 0 && failed[0][3] >= failed[0][2]);
       if (scenario === 'css') assert.ok(failed[0][4] >= 0);
     }
