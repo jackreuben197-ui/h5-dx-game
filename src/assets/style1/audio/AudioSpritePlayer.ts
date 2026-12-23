@@ -7,6 +7,7 @@ import { retainResourceFootprint } from '../../../logic/ResourceFootprint.js';
 export class AudioSpritePlayer {
   private context?:AudioContext;
   private buffers=new Map<string,Promise<AudioBuffer>>();
+  private readyFiles = new Set<string>();
   private bytes = 0;
   get decodedBytes(): number { return this.bytes; }
   private requests=new Set<AbortController>();
@@ -65,7 +66,15 @@ export class AudioSpritePlayer {
     osc.start(start); osc.stop(start + .16);
   }
   preloadFile(url: string): void {
-    if (!this.disposed) void this.buffer(url).catch(() => {});
+    if (!this.disposed) void this.buffer(url).then(() => {
+      if (!this.disposed) this.readyFiles.add(url);
+    }).catch(() => {});
+  }
+  /** A delayed drag sound would report an old position. Never queue it behind decoding or resume. */
+  playReadyFile(url: string): void {
+    if (this.disposed || !this.readyFiles.has(url)) return;
+    if (this.context?.state !== 'running') { this.unlock(); return; }
+    this.playFile(url);
   }
   playFile(url: string): void {
     if (!this.disposed) this.playBuffer(url, 0, undefined, {});
@@ -100,6 +109,7 @@ export class AudioSpritePlayer {
   }
   stop():void {for(const stop of [...this.voices])stop();}
   destroy():void {
+    this.readyFiles.clear();
     this.disposed=true;this.stop();for(const request of this.requests)request.abort();this.requests.clear();this.buffers.clear();this.bytes=0;
     for(const release of this.footprints)release();this.footprints.clear();
     if(this.context)void this.context.close().catch(()=>{});this.context=undefined;

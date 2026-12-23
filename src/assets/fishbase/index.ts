@@ -54,6 +54,7 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
           positionTopBet,
           positionDealer,
           tableSounds: {
+            sliderTick: new URL('./audio/raise-tick.wav', import.meta.url).href,
             deal: new URL('./audio/card-slide-4.m4a', import.meta.url).href,
             boardDeal: new URL('./audio/card-slide-4.m4a', import.meta.url).href,
             collectPot: new URL('./audio/chips-pot-gather.m4a', import.meta.url).href,

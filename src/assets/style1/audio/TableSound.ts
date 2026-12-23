@@ -32,6 +32,7 @@ export class TableSound {
   private turnTimer?:ReturnType<typeof setInterval>;
   private timerKey='';
   private lastRemaining=Infinity;
+  private lastSliderTick = -Infinity;
   private visibility = () => { if (document.hidden) this.stop(); else if (this.enabled) void this.music(); };
   constructor(private readonly tableSounds?: TableUiConfig['tableSounds'], private readonly synchronized = false,
     private readonly useClassicChipSounds?: () => boolean) {
@@ -63,6 +64,16 @@ export class TableSound {
     if (key === 'otherWin' || key === 'myWin' || key === 'collectPot')
       tableDiagnostic('dx.sound', key === 'collectPot' ? 2 : 1, Number(this.enabled && !document.hidden));
     if (!this.enabled || document.hidden) return;
+    if (key === 'sliderTick') {
+      const url = this.tableSounds?.sliderTick;
+      if (!url || this.disposed) return;
+      // One 28 ms sample per audible step, even when a single move skips many steps.
+      const now = performance.now();
+      if (now - this.lastSliderTick < 30) return;
+      this.lastSliderTick = now;
+      this.clips.playReadyFile(url);
+      return;
+    }
     const classic = this.useClassicChipSounds?.() && classicChipSounds[key];
     if (classic) {
       this.clips.play(config.paths[classic], config.media[classic]);

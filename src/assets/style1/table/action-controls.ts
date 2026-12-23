@@ -49,6 +49,7 @@ export class ActionControls {
     private confirmDialog: TableConfirmDialog,
     private addTimeCommand?:()=>Promise<void>,
     private settings: TexasGamePersonalSettings = defaultSettings,
+    private readonly onSliderTick?: () => void,
   ) {
     this.auto=new AutoOperationView((action,amount)=>this.submit(action,amount));
     this.offAccount=this.settings.on(TexasGamePersonalSettings.ACCOUNT_CHANGE,()=>{this.accountGeneration++;this.cancelDrag();this.mode='actions';this.state=undefined;this.busy=false;this.submitted=undefined;this.refresh();});
@@ -119,7 +120,9 @@ export class ActionControls {
       if(!this.gesture.owns(e.pointerId))return;
       e.preventDefault();
       this.gesture.move(e.pointerId);
+      const previous = this.range.value;
       this.updateSliderPointer(e.clientY);
+      if (this.range.value !== previous) this.onSliderTick?.();
     };
     this.range.onpointercancel = this.range.onlostpointercapture = e => {
       if (this.gesture.owns(e.pointerId)) this.cancelDrag();
