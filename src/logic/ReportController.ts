@@ -15,6 +15,11 @@ export class ReportController extends EventSource {
         return record && snapshot?.roomInfo ? GameplayTableSettingBasic.from(record, snapshot.roomInfo, snapshot.handInfo) : undefined;
     }
     get mode() { return TexasReportPresentation.resolveMode(this.basic ?? this.records.data.record ?? {}); }
+    get squidDeposit(): number {
+        const { data, userRID } = this.records;
+        if (!(userRID > 0)) return 0;
+        return data.report.players.find(player => player.userRid === userRID)?.deposit ?? 0;
+    }
     get tabs(): ReportTab[] {
         const tabs: ReportTab[] = ['battle'];
         const basic = this.basic;

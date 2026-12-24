@@ -134,12 +134,15 @@ export class ReportView {
         this.dialog.status.textContent = state.error || (state.loading ? t('MX_Loading', '加载中…') : '');
         this.filter.closest('label')!.hidden = state.tab !== 'battle';
         const mode = this.controller.mode;
-        const basic = records.data.tableSettings.basicInfo;
-        const depositBase = mode === 'mush' ? basic?.mushroomBase ?? records.data.record?.mushroomBase ?? 0 : basic?.squidBase ?? records.data.record?.squidBase ?? 0;
         this.deposit.hidden = state.tab !== 'battle' || mode === 'none';
-        this.deposit.textContent = mode === 'mush'
-            ? StringHelper.Format(t('UIMushYaJinDir', '蘑菇押金 {0}'), [chips(depositBase)])
-            : `${t('UISquidYaJin', '鱿鱼押金')}　${chips(depositBase)}`;
+        if (!this.deposit.hidden) {
+            if (mode === 'mush') {
+                const base = records.data.tableSettings.basicInfo?.mushroomBase ?? records.data.record?.mushroomBase ?? 0;
+                this.deposit.textContent = StringHelper.Format(t('UIMushYaJinDir', '蘑菇押金 {0}'), [chips(base)]);
+            } else {
+                this.deposit.textContent = `${t('UISquidYaJin', '鱿鱼押金')}　${chips(this.controller.squidDeposit)}`;
+            }
+        }
         if (!this.controller.tabs.includes(state.tab)) { void this.controller.select('battle'); return; }
         const labels: Record<ReportTab, string> = {
             battle: t('UITexasReport_title', '实时战况'),

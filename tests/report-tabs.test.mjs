@@ -1,7 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ReportController } from '../.test-build/logic/ReportController.js';
+import ReportData from '../.test-build/data/TexasGameRoomDataReport.js';
 import { pb } from './helpers/protocol-fixture.mjs';
+test('squid deposit follows the current user, independent of the table filter and squid value',()=>{
+ const data={record:{squidBase:2000},snapshot:{roomInfo:{deposit:24000},playersList:[]}};
+ const report=data.report=new ReportData(data);
+ const controller=new ReportController({data,userRID:104});
+ report.applyRoomers({playersList:[{userRid:105,deposit:15000}]});
+ assert.equal(controller.squidDeposit,0);
+ report.applySitDown(104,120000,24000,'自己','',4);
+ assert.equal(controller.squidDeposit,24000);
+ report.applyRoomers({playersList:[{userRid:105,deposit:15000},{userRid:104,deposit:22000}]});
+ controller.filter(true);
+ assert.equal(controller.squidDeposit,22000);
+ data.snapshot.playersList=[{userRid:104,seatId:4}];
+ const settle=(deposit,standUp=false)=>report.applyWinnerResult({resultsList:[{seatId:4,deposit,standUp}]},1);
+ settle(18000);
+ assert.equal(controller.squidDeposit,18000);
+ settle(0);
+ assert.equal(controller.squidDeposit,0);
+ settle(12000);
+ report.applyStandUp(104,120000,'自己','');
+ data.snapshot.playersList=[{userRid:105,seatId:4}];
+ settle(15000);
+ assert.equal(controller.squidDeposit,0);
+ report.applySitDown(104,120000,24000,'自己','',6);
+ assert.equal(controller.squidDeposit,24000);
+ report.applyRoomers({playersList:[]});
+ assert.equal(controller.squidDeposit,0);
+ controller.destroy();
+});
 test('report publishes one loading snapshot and one result, ignoring late responses after close',async()=>{
  const pending=Promise.withResolvers();
  const controller=new ReportController({data:{},refreshReport:()=>pending.promise});

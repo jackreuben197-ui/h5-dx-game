@@ -267,6 +267,10 @@ export default class TexasGameRoomDataReport extends EventSource {
             }
             if (!player) continue;
             player.seatId = winner.seatId;
+            // 押金是结算后的余额，不能累加，也不能仅凭旧座位号覆盖其他人的押金。
+            if (userID > 0 && !mushroomBase) {
+                player.deposit = winner.standUp ? 0 : winner.deposit ?? player.deposit;
+            }
             player.poolCount = (player.poolCount || 0) + (winner.inPool ? 1 : 0);
             player.handNum = (player.handNum || 0) + 1;
             player.isOnline = true;
@@ -334,14 +338,13 @@ export default class TexasGameRoomDataReport extends EventSource {
     /** 对应 Unity TexasSituationController.StandUp。累加带出，置为离线。 */
     public applyStandUp(userRid: number, bringOut: number, name: string, avatar: string): void {
         const players = this.players.map(player => ({ ...player }));
-        const mushroomBase = this._roomData.snapshot?.roomInfo?.mushroomBase || 0;
         const existing = players.find(p => Number(p.userRid) === Number(userRid));
         if (existing) {
             existing.bringOutTotal = (existing.bringOutTotal || 0) + bringOut;
             existing.isOnline = false;
             // 人已经离座，这个座位号不能再拿去匹配后面的赢家。
             existing.seatId = undefined;
-            if (mushroomBase > 0) existing.deposit = 0;
+            existing.deposit = 0;
             this.players = players;
             return;
         }
@@ -349,7 +352,6 @@ export default class TexasGameRoomDataReport extends EventSource {
         const player = this._emptyPlayer(userRid, name, avatar);
         player.bringOutTotal = bringOut;
         player.isOnline = false;
-        if (mushroomBase > 0) player.deposit = 0;
         players.push(player);
         this.players = players;
     }
