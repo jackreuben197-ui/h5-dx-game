@@ -3,6 +3,7 @@ import type { Player, TableSnapshot } from '../../../core/types.js';
 import type { TableSound } from '../audio/TableSound.js';
 import { CardView } from './components/CardView/CardView.js';
 import { SpriteAtlas } from './SpriteAtlas.js';
+import { easeInOut, GATHER_MS, type PotCollection } from './components/PotView/PotCollection.js';
 
 type Point = { x: number; y: number };
 const center = (box: DOMRect): Point => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
@@ -10,7 +11,9 @@ const center = (box: DOMRect): Point => ({ x: box.x + box.width / 2, y: box.y + 
 /** All distances come from the current rendered layout, including the spectator seat. */
 export class RoundMotion {
   private readonly diagnostics = new MotionDiagnostics();
-  get activeCount(): number { return this.animations.size; }
+  get activeCount(): number { return this.animations.size + Number(this.sharedPayouts.size > 0); }
+  private sharedPayouts = new Set<(now: number | null) => void>();
+  private payoutFrame?: number;
   get scheduledCount(): number { return this.timers.size; }
   private animations = new Set<Animation>();
   private timers = new Set<ReturnType<typeof setTimeout>>();
@@ -25,7 +28,7 @@ export class RoundMotion {
   private readonly deckCard = new CardView(0).root;
   private deckSettled = false;
 
-  constructor(private stage: HTMLElement, private sound: TableSound,
+  constructor(private stage: HTMLElement, private sound: TableSound, private collection: PotCollection,
     private payoutArt?: (amount: number, bigBlind: number) => string | undefined) {
     this.deckMarker.className = 'mx-round-deck';
     this.deckMarker.setAttribute('aria-hidden', 'true');
@@ -154,9 +157,12 @@ export class RoundMotion {
       fold.seal();
     }
   }
-  gather(): void {
-    this.gatherUntil = performance.now() + (this.reduced ? 0 : 330);
-    this.cue('collectPot', this.reduced ? 0 : 270);
+  gather(): number {
+    const reduced = this.reduced;
+    const deadline = performance.now() + GATHER_MS;
+    this.gatherUntil = reduced ? 0 : deadline;
+    this.cue('collectPot', reduced ? 0 : 270);
+    return deadline;
   }
   render(old: TableSnapshot | undefined, state: TableSnapshot, boards: HTMLElement[], pot: HTMLElement): void {
     if (!old || state.presentation === 'sync' || document.hidden || !this.stage.clientWidth) return;
@@ -237,10 +243,17 @@ export class RoundMotion {
         const delay = Math.max(0, this.gatherUntil - performance.now());
         const duration = this.reduced ? 0 : 360;
         const amount = p.settlement.win.collectedChips;
+        // Keep one slot for a shared frame if more winners arrive in a split pot.
+        const shared = this.paid.size >= this.collection.limit;
         payout ??= this.diagnostics.begin('dx.payout');
         if (duration) {
           const track = payout.reserve();
-          this.later(delay, () => track(this.flyPayout(pot, avatar, amount, (state.smallBlind ?? 0) * 2, duration)));
+          this.later(delay, () => {
+            // The deadline and the last animation callback can land in the
+            // same frame. Release the collection layer before starting payout.
+            this.collection.finish();
+            track(this.flyPayout(pot, avatar, amount, (state.smallBlind ?? 0) * 2, duration, shared));
+          });
         }
         seat.classList.add('mx-payout-pending');
         this.later(delay + duration, () => seat.classList.remove('mx-payout-pending'));
@@ -249,7 +262,33 @@ export class RoundMotion {
     }
     payout?.seal();
   }
-  private async flyPayout(pot: HTMLElement, avatar: HTMLElement, amount: number, bigBlind: number, duration: number): Promise<boolean | undefined> {
+  private readonly advancePayouts = () => {
+    this.payoutFrame = undefined;
+    const now = performance.now();
+    this.sharedPayouts.forEach(step => step(now));
+    if (this.sharedPayouts.size) this.payoutFrame = requestAnimationFrame(this.advancePayouts);
+  };
+  private sharedPayout(node: HTMLElement, dx: number, dy: number, duration: number): Promise<boolean> {
+    const start = performance.now();
+    return new Promise(resolve => {
+      const step = (now: number | null) => {
+        if (now === null || now - start >= duration || !node.isConnected) {
+          this.sharedPayouts.delete(step);
+          resolve(now !== null && node.isConnected);
+          return;
+        }
+        // Match the native flight's 85% arrival keyframe and fade-out.
+        const progress = easeInOut((now - start) / duration);
+        const travel = Math.min(1, progress / .85), fade = Math.max(0, (progress - .85) / .15);
+        node.style.transform = `translate(${dx * travel}px, ${dy * travel}px) scale(${.85 + .15 * travel - .2 * fade})`;
+        node.style.opacity = String(1 - fade);
+      };
+      this.sharedPayouts.add(step);
+      step(start);
+      if (this.payoutFrame === undefined) this.payoutFrame = requestAnimationFrame(this.advancePayouts);
+    });
+  }
+  private async flyPayout(pot: HTMLElement, avatar: HTMLElement, amount: number, bigBlind: number, duration: number, shared: boolean): Promise<boolean | undefined> {
     const origin = pot.getBoundingClientRect(), destination = avatar.getBoundingClientRect();
     if (!origin.width || !destination.width || !this.stage.clientWidth) return;
     const size = destination.width * .4;
@@ -263,8 +302,13 @@ export class RoundMotion {
     flight.classList.add('mx-payout-flight');
     const svg = flight.querySelector('svg');
     if (svg) svg.style.height = '100%';
-    const move = this.delta(from, center(destination));
     try {
+      if (shared) {
+        const to = center(destination), rect = this.stage.getBoundingClientRect();
+        return await this.sharedPayout(flight, (to.x - from.x) * this.stage.clientWidth / rect.width,
+          (to.y - from.y) * this.stage.clientHeight / rect.height, duration);
+      }
+      const move = this.delta(from, center(destination));
       return await this.play(flight, [
         { transform: 'scale(.85)', opacity: 1 },
         { transform: move, opacity: 1, offset: .85 },
@@ -284,6 +328,9 @@ export class RoundMotion {
   }
   cancel(reason = 5): void {
     this.diagnostics.cancel(reason);
+    if (this.payoutFrame !== undefined) cancelAnimationFrame(this.payoutFrame);
+    this.payoutFrame = undefined;
+    this.sharedPayouts.forEach(step => step(null));
     this.animations.forEach(a => a.cancel());
     this.timers.forEach(clearTimeout); this.timers.clear();
     this.cleanup.forEach(fn => fn());

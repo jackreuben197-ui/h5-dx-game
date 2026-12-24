@@ -78,7 +78,7 @@ import { defaultTableUi } from './layouts/DefaultTableUi.js';
 import { SeatView, type SeatComponent } from './components/SeatView/SeatView.js';
 import { PublicCardsView } from './components/PublicCardsView/PublicCardsView.js';
 import { PotView } from './components/PotView/PotView.js';
-import { animatePotCollection } from './components/PotView/PotCollection.js';
+import { PotCollection } from './components/PotView/PotCollection.js';
 import { NavigationView } from './components/NavigationView/NavigationView.js';
 import { SettlementWatchView } from './components/SettlementWatchView/SettlementWatchView.js';
 import { HandVisibilityView } from './components/HandVisibilityView/HandVisibilityView.js';
@@ -115,6 +115,7 @@ export class TableView {
   private stage = element('div', 'mx-stage');
   private seats = element('div', 'mx-seats');
   private bets = element('div', 'mx-bets');
+  private readonly collection = new PotCollection(this.reducedRendering);
   private actionBubbles=element('div','mx-action-bubbles');
   private roomInfo = new RoomInfoView();
   private info = this.roomInfo.root;
@@ -237,7 +238,7 @@ export class TableView {
       options.ui?.chipArt ? () => this.tableAppearance.chipStyle === 'classic' : undefined);
     if (options.ui?.synchronizedRoundMotion) {
       this.root.classList.add('mx-round-motion');
-      this.roundMotion = new RoundMotion(this.stage, this.sound, (amount, bigBlind) =>
+      this.roundMotion = new RoundMotion(this.stage, this.sound, this.collection, (amount, bigBlind) =>
         this.tableAppearance.chipStyle === 'classic' ? undefined : options.ui?.chipArt?.(amount, bigBlind, 'bet'));
     }
     if (this.reducedRendering) this.root.dataset.reducedRendering = 'true';
@@ -615,18 +616,15 @@ export class TableView {
     }
     if (previous.handEnded || (!state.handEnded && state.community.length <= previous.community.length)
         || !previous.players.some(player => (player.roundBet ?? 0) > 0)) return;
-    if (this.roundMotion) this.roundMotion.gather();
-    else this.sound.playPotCollection();
+    const deadline = this.roundMotion?.gather();
+    if (!this.roundMotion) this.sound.playPotCollection();
     if (this.options.ui?.animatePotCollection) {
       const mainChip = this.pot.pool.querySelector<HTMLElement>('.mx-pool-main .mx-pot-chip');
-      animatePotCollection(this.stage, this.bets, mainChip?.getClientRects().length ? mainChip : this.pot.total);
+      this.collection.play(this.stage, this.bets, mainChip?.getClientRects().length ? mainChip : this.pot.total, deadline);
     }
   }
   private clearPotCollection(): void {
-    this.bets.querySelectorAll('.mx-collecting-chip').forEach(chip => {
-      chip.getAnimations().forEach(flight => flight.cancel());
-      chip.remove();
-    });
+    this.collection.cancel();
   }
   private relayout(): void {
     if (!this.resizeTable()) return;
