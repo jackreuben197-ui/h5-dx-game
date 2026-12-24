@@ -148,7 +148,7 @@ export class ThrowPropSpinePlayer {
         return {x:a.x+(b ? (b.x-a.x)*eased : 0),y:a.y+(b ? (b.y-a.y)*eased : 0),scale:a.scale,opacity:item.opacity};
       }, !!item.loop, false, finish);
       if (!played || this.dead) return false;
-      if (item.sound) this.sound.playExternalEffect(EmojiSpineAssets.url(`audio/prop/${item.sound}.ogg`), this.sounds);
+      if (item.sound) this.sound.playExternalEffect(EmojiSpineAssets.url(`audio/prop/${item.sound}.ogg`), this.sounds, 'prop');
       if (item.loop || duration) timer = setTimeout(() => this.renderer.stop(key), duration ?? 3000);
       return await done;
     } catch (error) {

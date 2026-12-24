@@ -2,6 +2,7 @@ import { MediaElementSegment } from '../media/MediaElementSegment.js';
 import type { MediaRule } from './MediaRule.js';
 import config from './TableSound/config.json';
 import { AudioSpritePlayer } from './AudioSpritePlayer.js';
+import { PropSoundCache } from './PropSoundCache.js';
 import { tableDiagnostic } from '../../../core/TableDiagnostics.js';
 import type { TableSnapshot } from '../../../core/types.js';
 import type { TableUiConfig } from '../../../ui/TableUiConfig.js';
@@ -15,6 +16,7 @@ export class TableSound {
   readonly root = document.createElement('div');
   enabled = false;
   private clips=new AudioSpritePlayer();
+  private readonly propSounds = new PropSoundCache();
   private previous?: TableSnapshot;
   private settlementSoundHandled = false;
   private bgm?: HTMLAudioElement;
@@ -27,8 +29,8 @@ export class TableSound {
   get activeCount(): number {
     return this.clips.activeCount + this.effects.size + Number(!!this.bgm && !this.bgm.paused);
   }
-  get cachedCount(): number { return this.clips.cachedCount; }
-  get decodedBytes(): number { return this.clips.decodedBytes; }
+  get cachedCount(): number { return this.clips.cachedCount + this.propSounds.cachedCount; }
+  get decodedBytes(): number { return this.clips.decodedBytes + this.propSounds.decodedBytes; }
   private turnTimer?:ReturnType<typeof setInterval>;
   private timerKey='';
   private lastRemaining=Infinity;
@@ -96,18 +98,52 @@ export class TableSound {
   playPotCollection(): void { this.effect('collectPot'); }
 
   /** Room effects use the same mute/visibility lifecycle as table sound. */
-  playExternalEffect(url: string, owner?: Set<() => void>): () => void {
+  playExternalEffect(url: string, owner?: Set<() => void>, kind: 'emoji' | 'prop' = 'emoji'): () => void {
     if (this.disposed || !this.enabled || document.hidden) return () => {};
-    const audio = new Audio(url);
+    let audio: HTMLAudioElement | undefined;
+    let source: AudioBufferSourceNode | undefined;
+    const disconnect = () => {
+      if (!source) return;
+      source.onended = null;
+      source.disconnect();
+      source = undefined;
+    };
     const stop = () => {
       if (!this.effects.delete(stop)) return;
       owner?.delete(stop);
-      audio.onended = audio.onerror = null;
-      audio.pause(); audio.removeAttribute('src'); audio.remove();
+      source?.stop();
+      disconnect();
+      if (audio) {
+        audio.onended = audio.onerror = null;
+        audio.pause(); audio.removeAttribute('src'); audio.remove();
+        audio = undefined;
+      }
     };
-    audio.onended = stop; audio.onerror = stop;
-    this.effects.add(stop); owner?.add(stop); this.root.append(audio);
-    void audio.play().catch(stop);
+    const active = () => this.effects.has(stop) && !this.disposed && this.enabled && !document.hidden;
+    const native = () => {
+      if (!active()) return stop();
+      audio = new Audio(url);
+      audio.onended = audio.onerror = stop;
+      this.root.append(audio);
+      void audio.play().catch(stop);
+    };
+    this.effects.add(stop);
+    owner?.add(stop);
+    const context = kind === 'prop' && this.clips.runningContext;
+    if (!context) native();
+    else void this.propSounds.get(context, url).then(buffer => {
+      if (!active()) return stop();
+      if (context.state !== 'running') return native();
+      source = context.createBufferSource();
+      source.buffer = buffer;
+      source.connect(context.destination);
+      source.onended = () => { disconnect(); stop(); };
+      source.start();
+    }).catch(() => {
+      // Keep the media element path for browsers that cannot decode this Ogg file.
+      disconnect();
+      native();
+    });
     return stop;
   }
   present(state: TableSnapshot): void {
@@ -169,7 +205,9 @@ export class TableSound {
   }
   destroy(): void {
     if(this.turnTimer)clearInterval(this.turnTimer);
-    this.disposed = true; this.generation++; this.stop();this.clips.destroy();
+    this.disposed = true; this.generation++; this.stop();
+    this.propSounds.destroy();
+    this.clips.destroy();
     this.bgmSegment?.destroy();
     this.bgm?.removeAttribute('src'); this.root.remove(); this.previous = undefined;
     document.removeEventListener('visibilitychange', this.visibility);

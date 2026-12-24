@@ -84,11 +84,21 @@ export class EmojiSpineAssets {
             return response;
         };
         const [atlas, binary] = await Promise.all([read('.atlas').then(r => r.text()), read('.skel').then(r => r.arrayBuffer())]);
-        const names = [...atlas.matchAll(/^([^\r\n]+\.png)\s*$/gm)].map(m => m[1]!.trim());
+        const pages = [...atlas.matchAll(/^([^\r\n]+\.png)[ \t]*(?:\r?\nsize:[ \t]*(\d+),[ \t]*(\d+))?/gm)];
         const images = new Map<string, HTMLImageElement>();
-        await Promise.all(names.map(async name => {
+        await Promise.all(pages.map(async match => {
+            const name = match[1]!.trim();
             const url = config.file ? config.file(name) : this.url(`${path.slice(0, path.lastIndexOf('/') + 1)}${name}`);
             const image = await acquire(url);
+            // Spine 3.8 reads image.width/height for atlas UVs and meshes. WebGL
+            // uploads the smaller natural bitmap, without a full-size canvas copy.
+            if (config.propCode === 'throw' && match[2] && match[3]) {
+                const width = Number(match[2]), height = Number(match[3]);
+                if (width > image.naturalWidth && width * image.naturalHeight === height * image.naturalWidth) {
+                    image.width = width;
+                    image.height = height;
+                }
+            }
             images.set(name, image);
         }));
         return {atlas, binary: new Uint8Array(binary), images};

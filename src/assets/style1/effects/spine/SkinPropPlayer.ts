@@ -7,6 +7,7 @@ import type { EmojiSpineRenderer, EmojiAnchor, EffectAnchor } from './EmojiSpine
 export class SkinPropPlayer {
   private lanes = new Map<number, Promise<void>>();
   private active = new Set<string>();
+  private sounds = new Set<() => void>();
   private serial = 0;
   private disposed = false;
   private delays = new Map<ReturnType<typeof setTimeout>, () => void>();
@@ -37,7 +38,7 @@ export class SkinPropPlayer {
       return await new Promise<boolean>((resolve, reject) => {
         this.renderer.play(key, config, anchor, false, false, resolve).then(played => {
           if (!played) resolve(false);
-          else if (sound && !this.disposed) this.sound.playExternalEffect(EmojiSpineAssets.url('audio/prop/' + sound + '.ogg'));
+          else if (sound && !this.disposed) this.sound.playExternalEffect(EmojiSpineAssets.url('audio/prop/' + sound + '.ogg'), this.sounds, 'prop');
         }).catch(reject);
       });
     } finally { this.active.delete(key); }
@@ -95,6 +96,7 @@ export class SkinPropPlayer {
 
   destroy(): void {
     this.disposed = true;
+    this.sounds.forEach(stop => stop());
     for (const [timer, done] of this.delays) { clearTimeout(timer); done(); }
     this.delays.clear();
     for (const key of this.active) this.renderer.stop(key);

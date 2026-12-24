@@ -6,6 +6,9 @@ import { retainResourceFootprint } from '../../../logic/ResourceFootprint.js';
 /** One decoded buffer per pack, multiple independently stoppable voices. No game-engine dependency. */
 export class AudioSpritePlayer {
   private context?:AudioContext;
+  get runningContext(): AudioContext | undefined {
+    return this.context?.state === 'running' ? this.context : undefined;
+  }
   private buffers=new Map<string,Promise<AudioBuffer>>();
   private readyFiles = new Set<string>();
   private bytes = 0;
