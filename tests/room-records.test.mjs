@@ -27,7 +27,7 @@ async function setup(t, combineValue){
    httpCalls.push({url:String(url),body:JSON.parse(options.body)});
    const path=new URL(url).pathname;
    const value=path.endsWith('get_round_status')?{records:[{remove:0}]}:path.endsWith('/watch/num')?{pay_times:0}:path.endsWith('user_diamonds_wallet')?{diamonds_wallet:{diamonds:100}}:path.endsWith('/diamond/config')?{data:[]}:path.endsWith('/misc/combine')?combineValue??{}:{};
-   return Response.json({code:0,data:value});
+   return Response.json({code:0,data:typeof value==='function'?await value(httpCalls.at(-1).body):value});
  }}});
  t.after(()=>{session.abort();host.destroy();});
  transport.emit('enterTable',{token:'00000000000000000000000000000000'});transport.emit('syncUser',{randomId:104});
@@ -103,6 +103,39 @@ test('reopening a player fetches the latest hand count and shares an outstanding
  assert.equal(c.httpCalls.length,before+1);
  assert.equal(a.stats.room_data.total_hand,11);
  assert.equal(a,b);
+});
+test('a profile click bypasses a slow entry batch without letting stale data replace the click',async t=>{
+ const batch=Promise.withResolvers(), requests=[];
+ const c=await setup(t,body=>{
+   const ids=body.user_info_by_rid_req?.user_random_id;
+   if(!ids?.includes(707))return {};
+   requests.push(ids);
+   return ids.length>1?batch.promise:{user_info_by_rid_resp:[{random_num:707,nick_name:'新资料'}]};
+ });
+ const r=c.records, prefetch=r.prefetchPlayers([707,708,707]);
+ await r.prefetchPlayers([707,708]);
+ const click=r.playerProfile(707);
+ assert.equal(r.playerProfile(707),click);
+ await tick();
+ assert.deepEqual(requests,[[707,708],[707]]);
+ const profile=await click;
+ assert.equal(profile.basic.nick_name,'新资料');
+ batch.resolve({user_info_by_rid_resp:[{random_num:707,nick_name:'旧资料'},{random_num:708,nick_name:'其他玩家'}]});
+ await prefetch;
+ assert.equal(r.peekPlayerProfile(707),profile);
+ assert.equal(r.peekPlayerProfile(708).basic.nick_name,'其他玩家');
+});
+test('a failed entry batch can be retried',async t=>{
+ let attempts=0;
+ const c=await setup(t,body=>{
+   if(!body.user_info_by_rid_req?.user_random_id.includes(709))return {};
+   if(++attempts===1)throw new Error('offline');
+   return {user_info_by_rid_resp:[{random_num:709,nick_name:'重试成功'}]};
+ });
+ await assert.rejects(c.records.prefetchPlayers([709]));
+ await c.records.prefetchPlayers([709]);
+ assert.equal(attempts,2);
+ assert.equal(c.records.peekPlayerProfile(709).basic.nick_name,'重试成功');
 });
 test('batch profile matching also reads a user id outside the wrapped statistics data',async t=>{
  const c=await setup(t,{user_info_by_rid_resp:[{random_num:104,nick_name:'自己'},{random_num:105,nick_name:'好友'}],user_stats_by_user_rid_resp:[{user_random_id:104,data:{mtt_room_data:[{frist_times:2}]}},{user_random_id:105,data:{mtt_room_data:[{frist_times:9}]}}]});

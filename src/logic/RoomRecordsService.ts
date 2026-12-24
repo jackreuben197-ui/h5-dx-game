@@ -43,6 +43,7 @@ export class RoomRecordsService implements RoomRecords {
     private readonly profiles = new Map<number, PlayerProfile>();
     private roundRequest = 0;
     private profileTasks = new Map<number, Promise<PlayerProfile | null>>();
+    private readonly prefetchTasks = new Map<number, 'pending' | 'superseded'>();
     private replayTask?: Promise<ReplayHandData | null>;
     private replayHand = -1;
     private storage: ReplayStorage;
@@ -274,28 +275,29 @@ export class RoomRecordsService implements RoomRecords {
         const oldest = this.profiles.keys().next();
         if (!oldest.done) this.profiles.delete(oldest.value);
     }
-    prefetchPlayers(userRIDs: number[]): Promise<void> {
-        const ids = [...new Set(userRIDs)].filter(id => Number.isSafeInteger(id) && id > 0 && !this.profiles.has(id) && !this.profileTasks.has(id));
-        if (!ids.length) return Promise.resolve();
-        const task = this.loadProfiles(ids);
-        for (const id of ids) {
-            const pending = task.then(profiles => profiles.get(id) ?? null).finally(() => { this.profileTasks.delete(id); });
-            this.profileTasks.set(id, pending);
-            // Entry prefetch has no immediate caller for each seat; keep failures retryable without an unhandled rejection.
-            void pending.catch(() => undefined);
+    async prefetchPlayers(userRIDs: number[]): Promise<void> {
+        const ids = [...new Set(userRIDs)].filter(id => Number.isSafeInteger(id) && id > 0
+            && !this.profiles.has(id) && !this.profileTasks.has(id) && !this.prefetchTasks.has(id));
+        if (!ids.length) return;
+        for (const id of ids) this.prefetchTasks.set(id, 'pending');
+        try {
+            await this.loadProfiles(ids, true);
+        } finally {
+            for (const id of ids) this.prefetchTasks.delete(id);
         }
-        return task.then(() => undefined);
     }
     playerProfile(userRID: number): Promise<PlayerProfile | null> {
         if (!Number.isSafeInteger(userRID) || userRID <= 0) return Promise.reject(new Error('无效玩家'));
         // Only the first paint uses cached profile data. Hand counts change while the room is active.
         const pending = this.profileTasks.get(userRID);
         if (pending) return pending;
+        // A direct click takes precedence for this seat only, even if the batch finishes last.
+        if (this.prefetchTasks.has(userRID)) this.prefetchTasks.set(userRID, 'superseded');
         const task = this.loadProfiles([userRID]).then(profiles => profiles.get(userRID) ?? null).finally(() => { this.profileTasks.delete(userRID); });
         this.profileTasks.set(userRID, task);
         return task;
     }
-    private async loadProfiles(userRIDs: number[]): Promise<Map<number, PlayerProfile>> {
+    private async loadProfiles(userRIDs: number[], prefetch = false): Promise<Map<number, PlayerProfile>> {
         const room = this.data.record;
         if (!room) throw new Error('房间数据已失效');
         const result = await this.post<{
@@ -314,6 +316,7 @@ export class RoomRecordsService implements RoomRecords {
         const responses = result?.user_stats_by_user_rid_resp;
         const statsList = Array.isArray(responses) ? responses : responses ? [responses] : [];
         for (const userRID of userRIDs) {
+            if (prefetch && this.prefetchTasks.get(userRID) === 'superseded') continue;
             const basic = result?.user_info_by_rid_resp?.find(item => item?.random_num === userRID);
             const raw = statsList.find(item => Number(item?.data?.user_random_id ?? item?.user_random_id) === userRID);
             const stats = playerProfileStats(raw?.data ?? raw);
