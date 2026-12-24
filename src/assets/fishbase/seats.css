@@ -146,7 +146,7 @@
   inherits: true;
   initial-value: 1;
 }
-/* Face-up opponents keep the layout's hand anchor, including spectator bottom seats. */
+/* Keep revealed hands and their hand type above the mic (11) and dealer (up to 12). */
 .mx-game[data-skin-family=fishbase] .mx-table .mx-seat-revealed > .mx-hole-cards:not([hidden]) {
   --fish-avatar-width: var(--mx-SeatIdentityView-mx-avatar-hit-width);
   --fish-card-width: calc(var(--fish-avatar-width) * .492);
@@ -156,7 +156,7 @@
   height: auto !important;
   margin: 0 !important;
   transform: translate(-50%, -50%);
-  z-index: 7;
+  z-index: 13;
   pointer-events: none;
 }
 .mx-game[data-skin-family=fishbase] .mx-table[data-orientation=landscape]:not([data-table-layout=original]) .mx-seat-revealed > .mx-hole-cards {
