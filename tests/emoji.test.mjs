@@ -82,6 +82,8 @@ test('CC owned prop consumes inventory once and broadcasts with CT_NONE',async t
 });
 test('missing gun configuration sends 608 without local inventory use and respects server rejection',async t=>{
  const c=await setup(t,[]), plays=[];
+ let now=0;
+ t.mock.method(performance,'now',()=>now);
  c.service.data.on(TexasGameRoomDataEmoji.THROW_PROP,event=>plays.push(event));
  await assert.rejects(c.service.throwProp(105,null,999),/暂不可用/);
  const rejected=assert.rejects(c.service.throwProp(105,null,608),/17/);
@@ -95,8 +97,40 @@ test('missing gun configuration sends 608 without local inventory use and respec
  reply(c,17);await rejected;
  assert.equal(plays.length,0);
  assert.equal(c.http.filter(p=>p.url.endsWith('/user_prop/used')).length,0);
+ await c.service.throwProp(105,null,608);
+ assert.equal(c.sent.filter(p=>p.code===pb.Code.MSG_D_BROADCAST_MSG).length,1);
+ now=1000;
  const retry=c.service.throwProp(105,null,608);await tick();reply(c);await retry;
  assert.deepEqual(plays,[{userID:104,targetUserID:105,type:608}]);
+});
+test('throw cooldown covers all targets and props without queuing requests or consuming extra inventory',async t=>{
+ const c=await setup(t,[prop({prop_type:4,prop_code:'tomato_Button',prop_amount:4,game_prop_id:88})]);
+ let now=0;
+ t.mock.method(performance,'now',()=>now);
+ const broadcasts=()=>c.sent.filter(p=>p.code===pb.Code.MSG_D_BROADCAST_MSG).length;
+ const plays=[];
+ c.service.data.on(TexasGameRoomDataEmoji.THROW_PROP,e=>plays.push(e));
+ const first=c.service.throwProp(105,null,600);
+ await tick();
+ now=150;
+ reply(c);await first;await tick();
+ now=999;
+ await Promise.all([c.service.throwProp(105,null,600),c.service.throwProp(107,null,600),c.service.throwProp(107,null,610)]);
+ assert.equal(broadcasts(),1);
+ assert.equal(c.http.filter(p=>p.url.endsWith('/user_prop/used')).length,1);
+ assert.equal(c.service.data.throwCooldownRemainingMs,1);
+ now=1000;
+ const second=c.service.throwProp(107,null,610);await tick();
+ assert.equal(broadcasts(),2);
+ now=2200;
+ assert.equal(c.service.data.throwPending,true);
+ await c.service.throwProp(105,null,611);
+ assert.equal(broadcasts(),2);
+ reply(c);await second;await tick();
+ assert.equal(c.service.data.throwPending,false);
+ assert.equal(c.service.data.throwCooldownRemainingMs,0);
+ assert.equal(broadcasts(),2);
+ assert.deepEqual(plays.map(e=>[e.targetUserID,e.type]),[[105,600],[107,610]]);
 });
 test('a configured gun uses its server currency even when the UI opened before the list loaded',async t=>{
  const c=await setup(t,[prop({prop_type:4,prop_code:'boxing_Button',price_id:1})]);
@@ -154,12 +188,15 @@ test('CMS prop availability stays cached through panels, seating and resync unti
 test('owned throw prop updates inventory locally without applying CMS changes or refetching the list',async t=>{
  const available=[prop({prop_id:7,prop_type:4,prop_code:'tomato_Button',prop_amount:2,game_prop_id:88})];
  const c=await setup(t,available),events=[];
+ let now=0;
+ t.mock.method(performance,'now',()=>now);
  c.service.data.on(TexasGameRoomDataEmoji.PROP_LIST_CHANGE,list=>events.push(list));
  available.splice(0);
  for(const amount of [1,0]){
   const pending=c.service.throwProp(105,c.service.data.propList[0],600);await tick();reply(c);await pending;await tick();
   assert.equal(c.service.data.propList.length,1,'CMS-hidden props stay visible in the current room');
   assert.equal(c.service.data.propList[0].propAmount,amount);
+  now+=1000;
  }
  assert.equal(events.length,2,'inventory changes notify the room-local panel');
  assert.equal(c.http.filter(call=>call.body.api_list?.includes(62)).length,1);

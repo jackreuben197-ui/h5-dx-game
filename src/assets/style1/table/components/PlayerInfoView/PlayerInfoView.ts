@@ -5,6 +5,7 @@ import type { Player } from '../../../../../core/types.js';
 import type { PlayerProfile } from '../../../../../core/PlayerProfile.js';
 import type { RoomRecords } from '../../../../../core/RoomRecords.js';
 import type { RoomEmojis } from '../../../../../core/RoomEmojis.js';
+import { TexasGameRoomDataEmoji } from '../../../../../data/TexasGameRoomDataEmoji.js';
 import type { TableUiConfig } from '../../../../../ui/TableUiConfig.js';
 import { GameplayChatPropType } from '../../../../../logic/GameplayChatPropType.js';
 import { EmojiPropRules } from '../../../../../logic/EmojiPropRules.js';
@@ -35,6 +36,8 @@ export class PlayerInfoView {
   private tab: 'data' | 'allin' | 'gift' = 'data';
   private generation = 0;
   private refreshTimer?: ReturnType<typeof setTimeout>;
+  private propTimer?: ReturnType<typeof setTimeout>;
+  private offThrowState?: () => void;
   private muted = false;
   private balance?: number;
   private offBalance?:()=>void;
@@ -51,6 +54,9 @@ export class PlayerInfoView {
 
   async open(player: Player): Promise<void> {
     clearTimeout(this.refreshTimer);
+    clearTimeout(this.propTimer);
+    this.offThrowState?.();
+    this.offThrowState = this.emojis?.data.on(TexasGameRoomDataEmoji.THROW_STATE_CHANGE, () => this.syncPropButtons());
     const generation = ++this.generation;
     this.busy = false;
     this.dialog.header.querySelector('.mx-player-profile-header')?.remove();
@@ -366,6 +372,19 @@ export class PlayerInfoView {
     balance.firstElementChild!.textContent = `${t('MX_DiamondBalance','钻石余额')}: ${this.balance === undefined ? '—' : this.balance.toLocaleString('en-US')}`;
   }
 
+  private syncPropButtons(): void {
+    clearTimeout(this.propTimer);
+    const data = this.emojis?.data;
+    const buttons = this.dialog.panel.querySelectorAll<HTMLButtonElement>('.mx-player-profile-prop');
+    if (!data || !buttons.length) return;
+    const remaining = data.throwCooldownRemainingMs;
+    buttons.forEach(button => button.disabled = data.throwPending || remaining > 0);
+    // The request completion event wakes the panel even when the reply takes over a second.
+    if (!data.throwPending && remaining > 0) {
+      this.propTimer = setTimeout(() => this.syncPropButtons(), Math.ceil(remaining));
+    }
+  }
+
   private renderProps(): void {
     if (!this.player || !this.isOther()) return;
     const actions = this.dialog.panel.querySelector<HTMLElement>('.mx-player-profile-actions') ?? element('div','mx-player-profile-actions');
@@ -412,6 +431,7 @@ export class PlayerInfoView {
       if (list.childElementCount !== buttons.length || buttons.some((b, i) => b !== list.children[i])) list.replaceChildren(...buttons);
       if (!list.parentNode) actions.prepend(list);
       if (!actions.parentNode) this.dialog.panel.append(actions);
+      this.syncPropButtons();
     } else {
       list.remove();
       if (!actions.childElementCount) actions.remove();
@@ -489,6 +509,9 @@ export class PlayerInfoView {
     this.root.style.setProperty('--player-profile-unit', `${scale}px`);
   }
   close(): void {
+    clearTimeout(this.propTimer);
+    this.offThrowState?.();
+    this.offThrowState = undefined;
     clearTimeout(this.refreshTimer);
     this.refreshTimer = undefined;
     this.offBalance?.();

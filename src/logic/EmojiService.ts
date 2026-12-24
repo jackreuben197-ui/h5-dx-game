@@ -73,7 +73,7 @@ export class EmojiService implements RoomEmojis {
     }
     async throwProp(targetUserRID: number, prop: UserPropData | null, type: number): Promise<void> {
         if (!this.canSend() || !this.seatForUser(targetUserRID) || targetUserRID === this.session.userRID || !this.ready()) throw new Error('当前不能扔道具');
-        if (this.sending) return;
+        if (this.sending || this.data.throwCooldownRemainingMs > 0) return;
         // Resolve the price from the latest successful shop response before sending.
         await this.refresh();
         if (!this.canSend() || !this.seatForUser(targetUserRID)) throw new Error('当前不能扔道具');
@@ -82,8 +82,8 @@ export class EmojiService implements RoomEmojis {
         if (!code || !Number.isInteger(type) || type < PropsID.PROPSTOMATO || type > PropsID.PROPSBASEBALL) throw new Error('该道具暂不可用');
         const current = this.data.propList.find(p => p.propType === GameplayChatPropType.THROW_PROP && p.propCode === code) ?? null;
         if (prop && (prop.propCode !== code || current?.propID !== prop.propID)) throw new Error('该道具暂不可用');
+        if (!this.data.tryBeginThrowProp({type, userID: this.session.userRID, targetUserID: targetUserRID})) return;
         this.sending = true;
-        this.data.setPendingThrowProp({type, userID: this.session.userRID, targetUserID: targetUserRID});
         try {
             const task = new BroadcastMsgRequest(this.client, this.pb).executeThrow(this.target, this.signal, this.session, current, type, targetUserRID);
             if (current && current.propAmount > 0) void this.consume(current).catch(() => undefined);
