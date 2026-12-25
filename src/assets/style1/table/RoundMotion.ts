@@ -6,6 +6,14 @@ import { SpriteAtlas } from './SpriteAtlas.js';
 import { easeInOut, GATHER_MS, type PotCollection } from './components/PotView/PotCollection.js';
 
 type Point = { x: number; y: number };
+type Deal = {
+  card: HTMLElement;
+  delay: number;
+  slide: number;
+  flip: number;
+  hold?: number;
+  handKey?: string;
+};
 const center = (box: DOMRect): Point => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
 
 /** All distances come from the current rendered layout, including the spectator seat. */
@@ -75,10 +83,14 @@ export class RoundMotion {
     catch { return false; }
     finally { this.animations.delete(anim); anim.cancel(); }
   }
-  /** Clone into the stage so scaled avatars, side pots and board cards share one coordinate system. */
-  private copy(source: HTMLElement, box: DOMRect, at: Point): HTMLElement {
+  private stageSpace() {
     const stage = this.stage.getBoundingClientRect();
-    const sx = this.stage.clientWidth / stage.width, sy = this.stage.clientHeight / stage.height;
+    return { stage, sx: this.stage.clientWidth / stage.width, sy: this.stage.clientHeight / stage.height };
+  }
+  /** Clone into stage coordinates, optionally off-DOM for a whole deal. */
+  private copy(source: HTMLElement, box: DOMRect, at: Point, space = this.stageSpace(),
+    parent: HTMLElement | DocumentFragment = this.stage): HTMLElement {
+    const { stage, sx, sy } = space;
     const wrap = document.createElement('div');
     wrap.className = 'mx-round-flight';
     wrap.setAttribute('aria-hidden', 'true');
@@ -86,20 +98,40 @@ export class RoundMotion {
       left: (at.x - box.width / 2 - stage.x) * sx + 'px', top: (at.y - box.height / 2 - stage.y) * sy + 'px',
       width: box.width * sx + 'px', height: box.height * sy + 'px' });
     const art = source.cloneNode(true) as HTMLElement;
+    const style = source.isConnected ? getComputedStyle(source) : source.style;
     Object.assign(art.style, { display: 'block', position: 'absolute', inset: '0', margin: '0', width: '100%', height: '100%',
-      transform: 'none', translate: 'none', backgroundImage: source.isConnected ? getComputedStyle(source).backgroundImage : source.style.backgroundImage,
-      backgroundPosition: source.isConnected ? getComputedStyle(source).backgroundPosition : source.style.backgroundPosition, backgroundSize: source.isConnected ? getComputedStyle(source).backgroundSize : source.style.backgroundSize });
-    wrap.append(art); this.stage.append(wrap);
+      transform: 'none', translate: 'none', backgroundImage: style.backgroundImage,
+      backgroundPosition: style.backgroundPosition, backgroundSize: style.backgroundSize });
+    wrap.append(art); parent.append(wrap);
     return wrap;
   }
-  private delta(from: Point, to: Point): string {
-    const b = this.stage.getBoundingClientRect();
-    return `translate(${(to.x-from.x)*this.stage.clientWidth/b.width}px,${(to.y-from.y)*this.stage.clientHeight/b.height}px)`;
+  private delta(from: Point, to: Point, { sx, sy } = this.stageSpace()): string {
+    return `translate(${(to.x-from.x)*sx}px,${(to.y-from.y)*sy}px)`;
   }
-  private async deal(card: HTMLElement, delay: number, slide: number, flip: number, hold = 0, handKey?: string): Promise<boolean | undefined> {
-    const box = card.getBoundingClientRect();
-    if (!box.width || this.reduced) return;
-    const flight = this.copy(card, box, center(box));
+  private dealBatch(cards: Deal[], motion?: ReturnType<MotionDiagnostics['begin']>): void {
+    if (!cards.length || this.reduced) return;
+    const space = this.stageSpace();
+    if (!space.stage.width || !space.stage.height) return;
+    const deck = this.deck();
+    // Snapshot all targets before hiding cards or attaching any flight to the live table.
+    const targets = cards.map(request => ({ request, box: request.card.getBoundingClientRect() }));
+    const fragment = document.createDocumentFragment();
+    const ready = [];
+    for (const { request, box } of targets) {
+      if (!box.width) continue;
+      const at = center(box);
+      const flight = this.copy(request.card, box, at, space, fragment);
+      ready.push({ request, flight, move: this.delta(at, deck, space) });
+    }
+    this.stage.append(fragment);
+    for (const { request, flight, move } of ready) {
+      const track = motion?.reserve();
+      const task = this.deal(request, flight, move);
+      track?.(task);
+    }
+  }
+  private async deal({ card, delay, slide, flip, hold = 0, handKey }: Deal,
+    flight: HTMLElement, move: string): Promise<boolean> {
     const art = flight.firstElementChild as HTMLElement;
     // Clear the cloned face's inline paint before assigning the selected back.
     art.style.removeProperty('background-image');
@@ -114,7 +146,7 @@ export class RoundMotion {
     this.cleanup.add(release);
     try {
       const arrived = await this.play(flight, [
-        { transform: this.delta(center(box), this.deck()) + ' scale(.4) rotate(-12deg)', opacity: 0 },
+        { transform: move + ' scale(.4) rotate(-12deg)', opacity: 0 },
         { opacity: 1, offset: .12 }, { transform: 'none', opacity: 1 }
       ], slide, delay);
       if (!arrived || !hand.target.isConnected) return false;
@@ -174,14 +206,21 @@ export class RoundMotion {
       const count = Math.max(1, ...state.players.map(p => p.cards.length));
       const step = Math.min(80, 1200 / Math.max(1, order.length * count - 1));
       const cards = this.diagnostics.begin('dx.cards');
+      const hands: Deal[] = [];
+      const animateHands = !this.stage.closest('[data-reduced-rendering]');
+      const reduced = this.reduced;
       for (const [index, seat] of order.entries()) {
         this.seat(seat)?.querySelectorAll<HTMLElement>('.mx-hole-cards .mx-card').forEach((card, i) => {
-          const delay = this.reduced ? 0 : (i * order.length + index) * step;
-          if (!this.stage.closest('[data-reduced-rendering]')) cards.reserve()(this.deal(card, delay, 340, 220, 0, seat + ':' + i));
-          this.later(delay, () => { if (performance.now() - this.lastSlide >= 295) {
-            this.lastSlide = performance.now(); this.cue('deal');
-          } });
+          const delay = reduced ? 0 : (i * order.length + index) * step;
+          hands.push({ card, delay, slide: 340, flip: 220, handKey: seat + ':' + i });
         });
+      }
+      if (animateHands) this.dealBatch(hands, cards);
+      // Start the sound timers with the flights, including audio-only reduced rendering.
+      for (const { delay } of hands) {
+        this.later(delay, () => { if (performance.now() - this.lastSlide >= 295) {
+          this.lastSlide = performance.now(); this.cue('deal');
+        } });
       }
       cards.seal();
     }
@@ -195,17 +234,20 @@ export class RoundMotion {
     const hero = state.players.find(p => p.seat === state.mySeat);
     const previousHero = old.players.find(p => p.seat === state.mySeat);
     if (hero && previousHero && !hero.folded) {
+      let reveals: Deal[] | undefined;
       this.seat(hero.seat)?.querySelectorAll<HTMLElement>('.mx-hole-cards .mx-card').forEach((card, i) => {
         const active = this.activeHands.get(hero.seat + ':' + i);
         if (active && card !== active.target) {
           active.target = card; active.value = Number(card.dataset.cardValue); card.style.visibility = 'hidden';
         } else if (!active && !previousHero.cards[i] && hero.cards[i] && previousHero.cards.length) {
-          if (!this.stage.closest('[data-reduced-rendering]')) void this.deal(card, 0, 0, 220);
+          if (!this.stage.closest('[data-reduced-rendering]')) (reveals ??= []).push({ card, delay: 0, slide: 0, flip: 220 });
         }
       });
+      if (reveals) this.dealBatch(reveals);
     }
     const speed = state.actions.length === 0 && state.players.some(p => p.action === '全下') ? .72 : 1;
     let boardMotion: ReturnType<MotionDiagnostics['begin']> | undefined;
+    let boardCards: (Deal & { index: number })[] | undefined;
     for (const [row, board] of boards.entries()) {
       const before = (row ? old.secondCommunity : old.community) ?? [];
       const now = (row ? state.secondCommunity : state.community) ?? [];
@@ -215,7 +257,13 @@ export class RoundMotion {
         if (!card) return;
         const delay = this.reduced ? 0 : (i < 3 ? i * 90 : 0) * speed;
         boardMotion ??= this.diagnostics.begin('dx.board');
-        boardMotion.reserve()(this.deal(card, delay, 300 * speed, (i < 3 ? 450 : i === 3 ? 540 : 630) * speed, (i < 3 ? i * 165 : 0) * speed));
+        (boardCards ??= []).push({ card, index: i, delay, slide: 300 * speed, flip: (i < 3 ? 450 : i === 3 ? 540 : 630) * speed,
+          hold: (i < 3 ? i * 165 : 0) * speed });
+      });
+    }
+    if (boardCards) {
+      this.dealBatch(boardCards, boardMotion);
+      for (const { index: i, delay } of boardCards) {
         if (!this.boardCues.has(i)) {
           this.boardCues.add(i); this.cue('boardDeal', delay);
           if (i >= 3 && this.sound.enabled) {
@@ -225,7 +273,7 @@ export class RoundMotion {
             });
           }
         }
-      });
+      }
     }
     boardMotion?.seal();
     let payout: ReturnType<MotionDiagnostics['begin']> | undefined;
