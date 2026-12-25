@@ -1,3 +1,4 @@
+import { activeProbe } from '../../../core/CrashProbe.js';
 import cardConfig from './components/CardView/config.json';
 import { tableDiagnostic } from '../../../core/TableDiagnostics.js';
 declare const __DX_BUILD_TIME__: number;
@@ -21,6 +22,7 @@ export function imageStats() {
 const cache = new Map<string, Promise<HTMLImageElement>>();
 const imageFootprints = new Map<string, () => void>();
 function releaseImage(url: string) {
+  if (activeProbe && images.has(url)) activeProbe.drops++;
   imageFootprints.get(url)?.();
   imageFootprints.delete(url);
   images.delete(url);
@@ -28,6 +30,7 @@ function releaseImage(url: string) {
 }
 export function decodedImage(url: string): Promise<HTMLImageElement> {
   let task = cache.get(url);
+  if (activeProbe) { if (task) activeProbe.hits++; else activeProbe.loads++; }
   if (!task) {
     task = new Promise<HTMLImageElement>((resolve, reject) => {
       const image = new Image();
@@ -71,6 +74,25 @@ export function imageURLs(paths:readonly string[]):string[] {
 const decks = [Object.values(cardConfig.paths.faces), Object.values(cardConfig.paths.facesAlt)];
 const deckPaths = new Set(decks.flat());
 let lastDesk: string | undefined;
+// Categorize existing cache entries only. Shared atlas pages are counted once.
+let cardPages: Set<string> | undefined;
+export function imageBreakdown(root: HTMLElement) {
+  cardPages ??= new Set(imageURLs([...deckPaths, cardConfig.paths.back, cardConfig.paths.smallBack]));
+  let desk = 0, cards = 0, other = 0, avatar = 0;
+  for (const [url, img] of images) {
+    const bytes = img.naturalWidth * img.naturalHeight * 4;
+    if (url === lastDesk) desk += bytes;
+    else if (cardPages.has(url)) cards += bytes;
+    else other += bytes;
+  }
+  const seen = new Set<string>();
+  for (const img of root.querySelectorAll<HTMLImageElement>('img.mx-avatar-image')) {
+    if (seen.has(img.src)) continue;
+    seen.add(img.src);
+    avatar += img.naturalWidth * img.naturalHeight * 4;
+  }
+  return {desk, cards, other, avatar};
+}
 export function selectDesk(url: string) {
   if (lastDesk && lastDesk !== url) releaseImage(lastDesk);
   lastDesk = url;

@@ -1,3 +1,4 @@
+import { activeProbe } from '../../../../core/CrashProbe.js';
 import type { EmojiSpineRenderer, EmojiAnchor } from './EmojiSpineRenderer.js';
 import { PropSequence } from './PropSequence.js';
 import type { TableSound } from '../../audio/TableSound.js';
@@ -121,15 +122,20 @@ export class ThrowPropSpinePlayer {
     // Queue only metadata. Never acquire an atlas or start audio while waiting.
     if (this.queue.length >= ThrowPropSpinePlayer.MAX_WAITING) {
       const index = this.evictionIndex(this.role(data));
-      if (index < 0) return;
-      this.queue.splice(index, 1);
+      if (index < 0) { activeProbe?.finish(undefined, data.type, this.role(data), 5); return; }
+      const removed = this.queue.splice(index, 1)[0]!.data;
+      activeProbe?.finish(undefined, removed.type, this.role(removed), 5);
     }
     this.queue.push({data, expires: now + ThrowPropSpinePlayer.MAX_WAIT_MS});
     this.drain();
+    activeProbe?.queue(this.jobs.size, this.queue.length);
   }
 
   private expire(now: number): void {
-    while (this.queue.length && this.queue[0]!.expires <= now) this.queue.shift();
+    while (this.queue.length && this.queue[0]!.expires <= now) {
+      const old = this.queue.shift()!.data;
+      activeProbe?.finish(undefined, old.type, this.role(old), 6);
+    }
   }
 
   private available(data: ThrowPropBroadcastData): boolean {
@@ -151,29 +157,35 @@ export class ThrowPropSpinePlayer {
       const index = this.nextPlayable();
       if (index < 0) return;
       const {data} = this.queue.splice(index, 1)[0]!;
-      if (!this.anchor(data.userID) || !this.anchor(data.targetUserID)) continue;
+      if (!this.anchor(data.userID) || !this.anchor(data.targetUserID)) {
+        activeProbe?.finish(undefined, data.type, this.role(data), 5);
+        continue;
+      }
       const role = this.role(data);
       if (role !== 'bystander') this.nextPersonal = role === 'sender' ? 'receiver' : 'sender';
       const job = new PropSequence(data, this.renderer, this.sound, this.sounds);
       this.jobs.set(job, setTimeout(() => {
-        this.finish(job, true);
+        this.finish(job, true, 3);
       }, ThrowPropSpinePlayer.TIMEOUT_MS));
+      activeProbe?.start(job, data.type, this.jobs.size, this.queue.length);
       const art = this.art?.[data.type];
       const task = art && this.skinPlayer ? this.skinPlayer.present(job, art) : this.preloadAndPlay(data, job);
       void task.then(() => this.finish(job, false), error => {
         if (job.closed) return;
-        this.finish(job, true);
+        this.finish(job, true, 4);
         this.fail(error);
       });
     }
   }
 
-  private finish(job: PropSequence, cancel: boolean): void {
+  private finish(job: PropSequence, cancel: boolean, status: 1 | 2 | 3 | 4 = cancel ? 2 : 1): void {
     if (!this.jobs.has(job)) return;
     clearTimeout(this.jobs.get(job));
     this.jobs.delete(job);
     job.close(cancel);
+    activeProbe?.finish(job, job.data.type, this.role(job.data), status);
     this.drain();
+    activeProbe?.queue(this.jobs.size, this.queue.length);
   }
 
   private async preloadAndPlay(data: ThrowPropBroadcastData, job: PropSequence): Promise<void> {
@@ -218,7 +230,9 @@ export class ThrowPropSpinePlayer {
   }
 
   clear(): void {
+    if (activeProbe) for (const {data} of this.queue) activeProbe.finish(undefined, data.type, this.role(data), 2);
     this.queue.length = 0;
+    activeProbe?.queue(this.jobs.size, 0);
     this.nextPersonal = 'sender';
     for (const job of this.jobs.keys()) this.finish(job, true);
     this.sounds.forEach(stop => stop());

@@ -2,6 +2,7 @@ import { i18nMgr } from '../i18n/i18nMgr.js';
 import { partnerMode } from '../host/PartnerMode.js';
 import { RoomPanelCache } from './RoomPanelCache.js';
 import { DiamondPurchaseService } from './DiamondPurchaseService.js';
+import { writeDx } from '../core/CrashProbe.js';
 import { TableChatService } from './TableChatService.js';
 import { HostSessionData } from '../data/HostSessionData.js';
 import { JackpotService } from './JackpotService.js';
@@ -41,6 +42,7 @@ export class RoomRecordsService implements RoomRecords {
     private balanceTask?: Promise<number>;
     private static readonly PROFILE_CACHE_LIMIT = 30;
     private readonly profiles = new Map<number, PlayerProfile>();
+    get diagnosticProfiles(): number { return this.profiles.size; }
     private roundRequest = 0;
     private profileTasks = new Map<number, Promise<PlayerProfile | null>>();
     private readonly prefetchTasks = new Map<number, 'pending' | 'superseded'>();
@@ -88,7 +90,7 @@ export class RoomRecordsService implements RoomRecords {
                 const key='dzpk_h5_TRIBE_BLACK_USER_LIST_CACHE';
                 const previous=JSON.parse(globalThis.localStorage.getItem(key)??'null');
                 const tribeMap=previous?.version===1?previous.tribeMap??{}:{};
-                globalThis.localStorage.setItem(key,JSON.stringify({version:1,updatedAt:now,tribeMap:{...tribeMap,[tribeId]:{updatedAt:now,total:result.total??users.length,users}}}));
+                writeDx(globalThis.localStorage,key,JSON.stringify({version:1,updatedAt:now,tribeMap:{...tribeMap,[tribeId]:{updatedAt:now,total:result.total??users.length,users}}}),10);
             }catch{/* Storage restrictions must not prevent entry; H5 can fetch on open. */}
             this.safetyUpdated=now;
         }).finally(()=>{this.safetyTask=undefined;});

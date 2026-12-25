@@ -36,6 +36,23 @@ export class TableMedia extends EventSource {
     const remote = this.client?.remoteUsers ?? [];
     return [Number(!!this.audio) + Number(!!this.video), remote.filter(u => !!u.audioTrack).length, remote.filter(u => !!u.videoTrack).length];
   }
+  // Read existing SDK counters only. No extra subscription, device access, or RTC identifiers.
+  diagnosticAudio(): number[] {
+    const [, audio, video] = this.diagnosticTrackCounts;
+    let delay = -1, frozen = -1;
+    let discarded = -1;
+    try {
+      if (this.joined && audio && this.client) {
+        for (const stats of Object.values(this.client.getRemoteAudioStats())) {
+          if (Number.isFinite(stats.receiveDelay)) delay = Math.max(delay, Math.round(stats.receiveDelay));
+          if (Number.isFinite(stats.totalFreezeTime)) frozen = Math.max(frozen, Math.round(stats.totalFreezeTime * 1000));
+          if (Number.isFinite(stats.receivePacketsDiscarded)) discarded = Math.max(discarded, stats.receivePacketsDiscarded);
+        }
+      }
+    } catch { /* SDK statistics may be unavailable during reconnect. */ }
+    return [Number(this.joined), Number(this.microphoneActive), audio, video, this.subscribing.size,
+      this.retries.size, this.audioRelease.size, discarded + 1, delay + 1, frozen + 1];
+  }
   private client?: IAgoraRTCClient;
   private video?: ILocalVideoTrack;
   private audio?: ILocalAudioTrack;

@@ -1,3 +1,4 @@
+import { activeProbe } from '../../../../core/CrashProbe.js';
 import spine from '../../../../effects/spine/vendor/spine38.js';
 import { trackSpine } from './SpineMetrics.js';
 import { usesReducedTableRendering } from '../../table/layouts/stage-scaling.js';
@@ -110,7 +111,7 @@ export class EmojiSpineRenderer {
         return page.image;
     }
     private disposeEntry(entry: ClipEntry): void {
-        entry.textures.splice(0).forEach(texture => texture.dispose());
+        entry.textures.splice(0).forEach(texture => { texture.dispose(); activeProbe?.release(texture); });
         if (!entry.pages || entry.pages.released) return;
         entry.pages.released = true;
         entry.pages.controller.abort();
@@ -119,6 +120,7 @@ export class EmojiSpineRenderer {
             if (page && --page.users === 0) {
                 page.controller.abort();
                 page.texture?.dispose();
+                if (page.texture) activeProbe?.release(page.texture);
                 this.propPages.delete(url);
             }
         }
@@ -133,8 +135,10 @@ export class EmojiSpineRenderer {
             const image = asset.images.get(name);
             if (!image) throw new Error('Missing emoji texture ' + name);
             const page = pages && this.propPages.get(image.src);
-            if (page) return page.texture ??= new spine.webgl.GLTexture(this.context, image);
+            if (page?.texture) return page.texture;
             const texture = new spine.webgl.GLTexture(this.context, image);
+            activeProbe?.retain(texture, image);
+            if (page) return page.texture = texture;
             textures.push(texture);
             return texture;
         });
@@ -221,7 +225,7 @@ export class EmojiSpineRenderer {
         const release = () => {
             if (released) return;
             released = true;
-            owned?.splice(0).forEach(texture => texture.dispose());
+            owned?.splice(0).forEach(texture => { texture.dispose(); activeProbe?.release(texture); });
             if (entry) this.releaseEntry(config.spine, entry);
             this.scheduleIdle();
         };

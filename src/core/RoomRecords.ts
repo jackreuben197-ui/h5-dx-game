@@ -13,6 +13,7 @@ export interface SpecialOperations {
     readonly config: Pick<RoomRecords['config'], 'global' | 'diamonds'>;
 }
 export interface RoomRecords {
+    readonly diagnosticProfiles?: number;
     readonly media?: import('../media/TableMedia.js').TableMedia;
     readonly config: {
         global: GlobalConfigStore;

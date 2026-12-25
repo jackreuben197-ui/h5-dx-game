@@ -1,3 +1,4 @@
+import { activeProbe } from '../../../../core/CrashProbe.js';
 import spine from '../../../../effects/spine/vendor/spine38.js';
 import { trackSpine } from './SpineMetrics.js';
 import type { SpineAsset } from './SpineAssets.js';
@@ -45,7 +46,9 @@ export class DeskSpineRenderer {
       // CC's desk PNGs already contain premultiplied colors. Do not premultiply them twice on upload.
       this.context.gl.pixelStorei(this.context.gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       next.push(new spine.webgl.GLTexture(this.context, background));
+      activeProbe?.retain(next[0]!, background);
       const texture = new spine.webgl.GLTexture(this.context, asset.image);
+      activeProbe?.retain(texture, asset.image);
       next.push(texture);
       const atlas = new spine.TextureAtlas(asset.atlas, () => texture);
       const data = new spine.SkeletonBinary(new spine.AtlasAttachmentLoader(atlas)).readSkeletonData(asset.data as Uint8Array);
@@ -53,10 +56,10 @@ export class DeskSpineRenderer {
       const animation = new spine.AnimationState(new spine.AnimationStateData(data));
       animation.setAnimation(0, 'animation', true);
       animation.apply(skeleton);
-      this.textures.forEach(item => item.dispose());
+      this.textures.forEach(item => { item.dispose(); activeProbe?.release(item); });
       this.textures = next; this.skeleton = skeleton; this.animation = animation;
       this.stopped = false; this.last = 0; this.wake();
-    } catch (error) { next.forEach(item => item.dispose()); throw error; }
+    } catch (error) { next.forEach(item => { item.dispose(); activeProbe?.release(item); }); throw error; }
   }
   stop(): void { this.stopped = true; this.last = 0; this.cancelFrame(); }
   private cancelFrame(): void { cancelAnimationFrame(this.frame); this.frame = 0; }
@@ -99,7 +102,7 @@ export class DeskSpineRenderer {
     document.removeEventListener('visibilitychange', this.visibility);
     this.canvas.removeEventListener('webglcontextlost', this.contextLost);
     this.canvas.removeEventListener('webglcontextrestored', this.contextRestored);
-    this.textures.forEach(item => item.dispose()); this.textures = [];
+    this.textures.forEach(item => { item.dispose(); activeProbe?.release(item); }); this.textures = [];
     this.scene.dispose(); this.canvas.remove();
     this.context.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }

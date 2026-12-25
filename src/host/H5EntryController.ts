@@ -1,3 +1,4 @@
+import { writeDx } from '../core/CrashProbe.js';
 import type { GuestSitdownFlow } from '../logic/GuestSitdownFlow.js';
 import { tableDiagnostic } from '../core/TableDiagnostics.js';
 import { i18nMgr } from '../i18n/i18nMgr.js';
@@ -28,7 +29,7 @@ export class H5EntryController {
     if (this.resumeValue === undefined) this.resumeValue = sessionStorage.getItem(this.resumeKey);
     if (this.resumeValue === value) return;
     if (value === null) sessionStorage.removeItem(this.resumeKey);
-    else sessionStorage.setItem(this.resumeKey, value);
+    else writeDx(sessionStorage, this.resumeKey, value, 9);
     this.resumeValue = value;
   }
   stateChanged(state: ClientState): void {

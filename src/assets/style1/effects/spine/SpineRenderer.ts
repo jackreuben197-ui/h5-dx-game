@@ -1,3 +1,4 @@
+import { activeProbe } from '../../../../core/CrashProbe.js';
 import spine from '../../../../effects/spine/vendor/spine38.js';
 import { trackSpine } from './SpineMetrics.js';
 import type { SeatEffectAssets, SpineAsset } from './SpineAssets.js';
@@ -43,6 +44,7 @@ export class SpineRenderer {
     try {
       for (const [kind, asset] of assets) {
         const texture = new spine.webgl.GLTexture(this.context, asset.image);
+        activeProbe?.retain(texture, asset.image);
         this.textures.push(texture);
         const atlas = new spine.TextureAtlas(asset.atlas, () => texture);
         const loader = new spine.AtlasAttachmentLoader(atlas);
@@ -51,7 +53,7 @@ export class SpineRenderer {
           : new spine.SkeletonBinary(loader).readSkeletonData(asset.data);
         this.data.set(kind, data);
       }
-    } catch (error) { this.textures.forEach(texture => texture.dispose()); this.batch.dispose(); this.shader.dispose(); throw error; }
+    } catch (error) { this.textures.forEach(texture => { texture.dispose(); activeProbe?.release(texture); }); this.batch.dispose(); this.shader.dispose(); throw error; }
     this.canvas.addEventListener('webglcontextlost', this.contextLost);
     this.canvas.addEventListener('webglcontextrestored', this.contextRestored);
     layer.append(this.canvas);
@@ -142,7 +144,7 @@ export class SpineRenderer {
     document.removeEventListener('visibilitychange', this.visibility);
     this.canvas.removeEventListener('webglcontextlost', this.contextLost);
     this.canvas.removeEventListener('webglcontextrestored', this.contextRestored);
-    this.textures.forEach(texture => texture.dispose());
+    this.textures.forEach(texture => { texture.dispose(); activeProbe?.release(texture); });
     this.batch.dispose(); this.shader.dispose();
     this.canvas.remove();
     this.context.gl.getExtension('WEBGL_lose_context')?.loseContext();

@@ -82,6 +82,7 @@ export class TableDiagnostics {
   private inFlight?: Promise<string>;
   private abortUpload?: () => void;
   private health = new TableHealth();
+  get latestHealth() { return this.health.samples.at(-1); }
   private previousSession?: TableRecovery;
   private recoveryScope?: string;
   private pageHidden = false;

@@ -7,6 +7,7 @@ export class TexasGameRoomDataReplay extends EventSource {
   @observable(TexasGameRoomDataReplay.CHANGE) current: ReplayHandData | null = null;
   pendingHandNum = -1;
   private readonly cache = new Map<number, ReplayHandData>();
+  get diagnosticHands(): number { return this.cache.size; }
 
   // Map iteration runs from least to most recently accessed. Eviction is memory-only.
   private remember(hand: number, data: ReplayHandData): void {

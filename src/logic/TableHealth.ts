@@ -1,3 +1,4 @@
+import { writeDx } from '../core/CrashProbe.js';
 import { resourceFootprint } from './ResourceFootprint.js';
 /** Bounded evidence of memory/resource pressure. These estimates are not process RAM. */
 export interface TableMemorySample {
@@ -101,8 +102,8 @@ export class TableHealth {
   checkpoint(at: number, now: number, visible: boolean, roomID: number, mySeat: number, maxFrameGapMs: number, force = false): void {
     if(!this.storageKey || !this.samples.length || (!force && now-this.lastCheckpoint<15000))return;
     this.lastCheckpoint=now;
-    try { sessionStorage.setItem(this.storageKey,JSON.stringify({version:1,sessionID:this.sessionID,at,visible,
-      roomID,mySeat,memory:this.samples[this.samples.length-1],maxFrameGapMs})); } catch { /* Best effort only. */ }
+    try { writeDx(sessionStorage,this.storageKey,JSON.stringify({version:1,sessionID:this.sessionID,at,visible,
+      roomID,mySeat,memory:this.samples[this.samples.length-1],maxFrameGapMs}),9); } catch { /* Best effort only. */ }
   }
 
   clean(): void {

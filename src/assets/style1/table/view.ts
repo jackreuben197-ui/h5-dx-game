@@ -1,3 +1,5 @@
+import { connectProbe, kb, sendProbe, type CrashProbe } from '../../../core/CrashProbe.js';
+import { TableHealth } from '../../../logic/TableHealth.js';
 import { tableDiagnostic, tableRendered } from '../../../core/TableDiagnostics.js';
 import { atlasCache, spineStats } from '../effects/spine/SpineMetrics.js';
 import { GameplayTableSettingView } from './components/GameplayTableSettingView/GameplayTableSettingView.js';
@@ -13,7 +15,7 @@ import { GameRulesView } from './components/GameRulesView/GameRulesView.js';
 import { TableEffectAnchors } from '../effects/TableEffectAnchors.js';
 import { bindTableAppearance, renderedTableAppearance } from './appearance/TableAppearanceContext.js';
 import { classicFelt, cardBacks } from './appearance/TableSkin.js';
-import { imageReady, imageStats } from './resources.js';
+import { imageReady, imageStats, imageBreakdown } from './resources.js';
 import { getBrand } from './appearance/BrandManifest.js';
 import { TableMediaView } from './components/TableMediaView/TableMediaView.js';
 import './media.css';
@@ -101,6 +103,37 @@ import './layouts/desktop.css';
 export { prepare } from './resources.js';
 export class TableView {
   private detachDiagnostics?: () => void;
+  private probe?: CrashProbe;
+  private fallbackHealth?: TableHealth;
+  private readProbe(p: CrashProbe, flush: boolean) {
+    let h = this.options.diagnostics?.latestHealth;
+    if (!h) {
+      if (!this.fallbackHealth) {
+        this.fallbackHealth = new TableHealth();
+        this.fallbackHealth.start(this.root, '');
+      }
+      h = this.fallbackHealth.sample(Date.now(), performance.now());
+    }
+    const s = flush ? spineStats(this.root) : undefined;
+    if (flush) {
+      const records = this.options.records, data = records?.data;
+      const breakdown = imageBreakdown(this.root);
+      sendProbe('cr.assets', kb(breakdown.desk), kb(breakdown.cards), kb(breakdown.other), kb(breakdown.avatar),
+        this.roundMotion?.activeCount ?? 0, this.root.getElementsByTagName('*').length);
+      const rounds = data?.report;
+      sendProbe('cr.images', h.images ?? 0, kb(h.decodedImageBytesEstimate ?? 0), h.cachedImages ?? 0,
+        kb(h.cachedImageBytesEstimate ?? 0), kb(h.cachedSpineImageBytesEstimate ?? 0), h.canvases ?? 0,
+        p.loads, p.hits, p.drops, Number(h.resourceScanTruncated));
+      sendProbe('cr.cache', data?.chat?.messages.length ?? 0, data?.replay?.diagnosticHands ?? 0,
+        records?.diagnosticProfiles ?? 0, rounds?.squidRoundMode === 'squid' ? rounds.squidRounds.size : 0,
+        rounds?.squidRoundMode === 'mush' ? rounds.squidRounds.size : 0, this.sound.cachedCount,
+        kb(this.sound.decodedBytes), this.sound.activeCount, this.roundMotion?.scheduledCount ?? 0, Number(!!records));
+      const audio = records?.media?.diagnosticAudio?.();
+      if (audio) sendProbe('cr.audio', ...audio);
+    }
+    p.sample(kb(h.decodedImageBytesEstimate ?? 0), kb(h.canvasBackingBytesEstimate ?? 0), flush,
+      s?.contexts ?? 0, s?.textures ?? 0, kb(s?.bytes ?? 0), s?.active ?? 0);
+  }
   readonly root = element('section', 'mx-table');
   private readonly reducedRendering = usesReducedTableRendering(this.root.ownerDocument);
   private frame = element('div', 'mx-table-frame');
@@ -302,6 +335,7 @@ export class TableView {
       }
       const avatar = (event.target as HTMLElement).closest<HTMLElement>('.mx-avatar-hit');
       if (avatar) {
+        if (this.probe) sendProbe('cr.avatar', 1);
         const seatID = Number(avatar.closest<HTMLElement>('.mx-seat')?.dataset.seat);
         const player = this.data.info.snapshot?.players.find(item => item.seat === seatID);
         if (player) void this.playerInfo.open(player);
@@ -536,6 +570,7 @@ export class TableView {
     window.addEventListener('pageshow', this.onVisible);
     window.addEventListener('h5:viewport-stable', this.onVisible);
     window.addEventListener('h5:table-sample', this.sampleTable);
+    this.probe = connectProbe((p, flush) => this.readProbe(p, flush));
     // Observe visibility only on known dialog roots. Never scan table content or read text.
     const panels = [this.report?.root, this.history?.root, this.playerInfo.root, this.report?.profileRoot,
       this.chat?.dialog.root, this.personalSettings.root, this.buyInView.root, this.squid?.result.root,
@@ -912,6 +947,9 @@ export class TableView {
     this.data.destroy();
     this.root.remove();
     this.sampleResources(4);
+    this.probe?.flush();
+    this.probe?.stop();
+    this.fallbackHealth?.stop();
     tableDiagnostic('dx.release', 1);
   }
 }
