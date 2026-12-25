@@ -74,7 +74,9 @@ import { TablePresenter } from '../../../logic/TablePresenter.js';
 import { BindingScope } from '../../../binding/BindingScope.js';
 import { bindEvent } from '../../../binding/bindEvent.js';
 import type { SeatPositionMode } from '../../../ui/Components.js';
-import type { TableLayout } from '../../../ui/TableLayout.js';
+import type { LayoutControls, TableLayout } from '../../../ui/TableLayout.js';
+import { BettingLayout } from './layouts/BettingLayout.js';
+import { TableGeometry, sameControlLayout } from './layouts/TableGeometry.js';
 import { effectiveDeskId, selectedSolidFelt, type TableUiConfig } from '../../../ui/TableUiConfig.js';
 import { defaultTableUi } from './layouts/DefaultTableUi.js';
 import { SeatView, type SeatComponent } from './components/SeatView/SeatView.js';
@@ -170,6 +172,9 @@ export class TableView {
   private layout: TableLayout;
   private layoutStyles = new Set<string>();
   private controlStyles = new Set<string>();
+  private readonly geometry = new TableGeometry();
+  private controlLayout?: LayoutControls;
+  private controlRoot?: HTMLElement;
   private deskBackground = new DeskBackgroundView(() => this.layout.unit);
   private bringOut: BringOutView;
   requestSeat(seat:number):void {void this.buyIn.open(seat);}
@@ -694,21 +699,35 @@ export class TableView {
     for(const [id,seat] of this.seatViews)seat.setHandCovered?.(covered&&id===mine);
   }
   private placePlayersAndControls(state: TableSnapshot, positionMode: SeatPositionMode): void {
-    this.layout.bettingLayout=this.tableAppearance.bettingLayout;
-    this.root.dataset.bettingLayout=this.layout.landscape?'original':this.tableAppearance.bettingLayout;
-    for (const [id, position] of this.layout.positions(state,this.tableAppearance.publicCardSize/100)){
-      const seat=this.seatViews.get(id);
-      seat?.setActionLayer?.(this.layout.elevatedActionBubbles?this.actionBubbles:null,this.layout.unit);
-      seat?.setBetLayer?.(this.layout.elevatedBets?this.bets:null);
-      seat?.place(position, positionMode);
+    const appearance = this.tableAppearance;
+    this.layout.bettingLayout = appearance.bettingLayout;
+    const mode = this.layout.landscape ? 'original' : appearance.bettingLayout;
+    if (this.root.dataset.bettingLayout !== mode) this.root.dataset.bettingLayout = mode;
+    // Custom layouts may depend on additional snapshot fields. Full sync and
+    // seat rotations must still reconcile in-flight animations.
+    const changed = !(this.layout instanceof BettingLayout) ||
+      this.geometry.update(this.layout, state, appearance.publicCardSize, appearance.betButtonSize);
+    const placeSeats = changed || positionMode !== 'update';
+    if (placeSeats) {
+      for (const [id, position] of this.layout.positions(state, appearance.publicCardSize / 100)) {
+        const seat = this.seatViews.get(id);
+        seat?.setActionLayer?.(this.layout.elevatedActionBubbles ? this.actionBubbles : null, this.layout.unit);
+        seat?.setBetLayer?.(this.layout.elevatedBets ? this.bets : null);
+        seat?.place(position, positionMode);
+      }
     }
     this.refreshRoomInfo();
-    const controls=this.layout.controls(state,this.tableAppearance.betButtonSize/100);
+    const root = this.controls.root;
+    if (!placeSeats && root === this.controlRoot) return;
+    const controls = this.layout.controls(state, appearance.betButtonSize / 100);
+    if (root === this.controlRoot && sameControlLayout(this.controlLayout, controls)) return;
     // Remove old orientation overrides before the component restores base sizes.
-    this.applyLayoutStyles(this.controls.root,{},this.controlStyles);
+    this.applyLayoutStyles(root, {}, this.controlStyles);
     if(controls.scale!==undefined)this.controls.setScale?.(controls.scale);
     // Layout coordinates override the component's scaled default positions.
-    this.applyLayoutStyles(this.controls.root,controls.styles,this.controlStyles);
+    this.applyLayoutStyles(root, controls.styles, this.controlStyles);
+    this.controlLayout = controls;
+    this.controlRoot = root;
   }
   private fitVisibleFrame(box: DOMRect): void {
     const host = window as Window & { __H5_KEYBOARD_OPEN__?: boolean; __H5_KEYBOARD_CLOSING__?: boolean };
@@ -759,6 +778,7 @@ export class TableView {
     const contentBottom=!navigationBox.height?height:Math.min(landscape?height:frameHeight,navigationTop);
     const navigationInset=navigationBox.height ? frameHeight-navigationTop : 0;
     this.root.style.setProperty('--mx-navigation-inset',`${navigationInset}px`);
+    this.geometry.invalidate();
     this.layout.resize(width, landscape ? height : frameHeight, landscape, contentBottom);
     this.root.style.setProperty('--mx-mic-reference-scale',String(Math.min(width/440,frameHeight/782)/this.layout.unit));
     const l = this.layout;
