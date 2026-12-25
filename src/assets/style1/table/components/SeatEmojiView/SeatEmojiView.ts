@@ -2,7 +2,7 @@ import { componentBox } from '../../ComponentBox.js';
 import viewConfig from './config.json';
 import type { TableEffectArt } from '../../../../../ui/TableEffectArt.js';
 import type { RoomEmojis } from '../../../../../core/RoomEmojis.js';
-import type { EmojiSpineRenderer } from '../../../effects/spine/EmojiSpineRenderer.js';
+import type { EmojiAnchor, EmojiSpineRenderer } from '../../../effects/spine/EmojiSpineRenderer.js';
 import type { DiamondGiftEffect } from '../../../effects/DiamondGiftEffect.js';
 import { ThrowPropSpinePlayer } from '../../../effects/spine/ThrowPropSpinePlayer.js';
 import { TexasGameRoomDataEmoji, type EmojiBroadcastData, type ThrowPropBroadcastData, type DiamondGiftBroadcastData } from '../../../../../data/TexasGameRoomDataEmoji.js';
@@ -22,6 +22,16 @@ export class SeatEmojiView {
     private dead = false;
     private emojiPlayer: RemoteEmojiPlayer;
     private propPlayer?: ThrowPropSpinePlayer;
+    private propGeneration = 0;
+    private propFrame?: DOMRectReadOnly;
+    private propAnchors = new Map<number, EmojiAnchor | null>();
+    private hideProps = () => {
+        this.propGeneration++;
+        this.propPlayer?.clear();
+        this.propFrame = undefined;
+        this.propAnchors.clear();
+    };
+    private propVisibility = () => { if (document.hidden) this.hideProps(); };
     private diamond?: DiamondGiftEffect;
     private diamondPending?: Promise<DiamondGiftEffect>;
     private active = new Map<number, object>();
@@ -29,6 +39,8 @@ export class SeatEmojiView {
     constructor(private service: RoomEmojis, private avatar: (userRID:number)=>HTMLElement|null, private sound: TableSound, private art?: TableEffectArt) {
         this.emojiPlayer = new RemoteEmojiPlayer(this.root, sound, viewConfig.layout);
         this.bindings.bind({emoji: service.data});
+        document.addEventListener('visibilitychange', this.propVisibility);
+        window.addEventListener('pagehide', this.hideProps);
         i18nMgr.register(this);
     }
     @bindEvent(TexasGameRoomDataEmoji.EMOJI, {dataSource: 'emoji', initIgnore: true})
@@ -52,17 +64,31 @@ export class SeatEmojiView {
             return this.renderer = new EmojiSpineRenderer(this.root, error => console.warn('[MX effect]', error));
         }).catch(error => {this.pending = undefined;throw error;});
     }
+    private propAnchor(userRID?: number): EmojiAnchor | null {
+        // The renderer exposes its DOMRect only during draw. Never reuse it between frames.
+        const frame = this.renderer?.frameRect;
+        if (frame !== this.propFrame) {
+            this.propAnchors.clear();
+            this.propFrame = frame;
+        }
+        const key = userRID ?? 0;
+        if (frame && this.propAnchors.has(key)) return this.propAnchors.get(key)!;
+        const layer = frame ?? this.root.getBoundingClientRect();
+        const r = userRID === undefined ? layer : this.avatar(userRID)?.getBoundingClientRect();
+        const scale = layer.width / layer.height > viewConfig.layout.wideRatio
+            ? layer.height / viewConfig.layout.screenHeight : layer.width / viewConfig.layout.screenWidth;
+        const anchor = r ? {x:r.left+r.width/2, y:r.top+r.height/2, scale} : null;
+        if (frame) this.propAnchors.set(key, anchor);
+        return anchor;
+    }
     private async playProp(data: ThrowPropBroadcastData): Promise<void> {
-        if (!this.service.seatForUser(data.userID) || !this.service.seatForUser(data.targetUserID)) return;
+        if (this.dead || document.hidden || !this.service.seatForUser(data.userID) || !this.service.seatForUser(data.targetUserID)) return;
+        const generation = this.propGeneration;
         try {
-            const renderer = await this.getRenderer(); if (this.dead) return;
-            this.propPlayer ??= new ThrowPropSpinePlayer(renderer,this.sound,userRID => {
-                const avatar = this.avatar(userRID);
-                if (!avatar) return null;
-                const r = avatar.getBoundingClientRect(), frame = this.root.getBoundingClientRect();
-                const scale = frame.width / frame.height > viewConfig.layout.wideRatio ? frame.height / viewConfig.layout.screenHeight : frame.width / viewConfig.layout.screenWidth;
-                return {x:r.left+r.width/2,y:r.top+r.height/2,scale};
-            },() => {const r = this.root.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,scale:r.width/r.height > viewConfig.layout.wideRatio ? r.height/viewConfig.layout.screenHeight : r.width/viewConfig.layout.screenWidth};},this.service.userRID,error => console.warn('[MX prop]',error),this.art?.throwProps);
+            const renderer = await this.getRenderer();
+            if (this.dead || document.hidden || generation !== this.propGeneration) return;
+            this.propPlayer ??= new ThrowPropSpinePlayer(renderer, this.sound, id => this.propAnchor(id),
+                () => this.propAnchor(), this.service.userRID, error => console.warn('[MX prop]',error), this.art?.throwProps);
             this.propPlayer.play(data);
         } catch (error) {if (!this.dead) console.warn('[MX prop] load failed',error);}
     }
@@ -111,5 +137,8 @@ export class SeatEmojiView {
             return this.avatar(data.userID)?.getBoundingClientRect() ?? null;
         }, resolve);
     }
-    destroy(): void { this.dead = true; this.bindings.destroy(); this.active.clear(); this.sounds.forEach(stop => stop()); this.sounds.clear(); this.emojiPlayer.destroy(); this.propPlayer?.destroy(); this.diamond?.destroy(); this.renderer?.destroy(); this.root.remove(); }
+    destroy(): void {
+        document.removeEventListener('visibilitychange', this.propVisibility);
+        window.removeEventListener('pagehide', this.hideProps);
+        this.dead = true; this.bindings.destroy(); this.active.clear(); this.sounds.forEach(stop => stop()); this.sounds.clear(); this.emojiPlayer.destroy(); this.propPlayer?.destroy(); this.diamond?.destroy(); this.renderer?.destroy(); this.root.remove(); }
 }

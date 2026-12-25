@@ -1,10 +1,10 @@
 import type { EmojiSpineRenderer, EmojiAnchor } from './EmojiSpineRenderer.js';
-import { EmojiSpineAssets } from './EmojiSpineAssets.js';
+import { PropSequence } from './PropSequence.js';
 import type { TableSound } from '../../audio/TableSound.js';
 import type { ThrowPropBroadcastData } from '../../../../data/TexasGameRoomDataEmoji.js';
 import type { SpineClipConfig } from './EmojiSpineAssets.js';
 
-import { type Clip, THROW_PROP_EFFECTS } from './ThrowPropConfig.js';
+import { THROW_PROP_EFFECTS } from './ThrowPropConfig.js';
 import { SkinPropPlayer } from './SkinPropPlayer.js';
 import type { TableEffectArt } from '../../../../ui/TableEffectArt.js';
 type Place = 'sender' | 'receiver' | 'screen';
@@ -67,25 +67,119 @@ function plan(type: number, role: Role): Step[][] {
 
 /** Plays CC's exported skeletons on the table's existing transparent WebGL layer. */
 export class ThrowPropSpinePlayer {
+  private static readonly MAX_ACTIVE = 5;
+  private static readonly MAX_WAITING = 6;
+  // Allow a second burst to wait for a full fish/cheers animation.
+  private static readonly MAX_WAIT_MS = 6000;
+  // The longest authored sequence (boxing) is just under ten seconds.
+  private static readonly TIMEOUT_MS = 25000;
   private skinPlayer?: SkinPropPlayer;
   private serial = 0;
-  private keys = new Set<string>();
-  private delays = new Map<ReturnType<typeof setTimeout>, () => void>();
-  private releases = new Set<() => void>();
+  private jobs = new Map<PropSequence, ReturnType<typeof setTimeout>>();
+  private queue: {data: ThrowPropBroadcastData; expires: number}[] = [];
+  private nextPersonal: 'sender' | 'receiver' = 'sender';
   private sounds = new Set<() => void>();
   private dead = false;
+
   constructor(private renderer: EmojiSpineRenderer, private sound: TableSound,
     private anchor: (userRID: number) => EmojiAnchor | null, private screen: () => EmojiAnchor | null,
-    private ownRID: number, private fail: (error: unknown) => void, art?: TableEffectArt['throwProps']) {
-    if (art) this.skinPlayer = new SkinPropPlayer(renderer, sound, anchor, art, fail);
+    private ownRID: number, private fail: (error: unknown) => void, private art?: TableEffectArt['throwProps']) {
+    if (art) this.skinPlayer = new SkinPropPlayer(anchor);
   }
 
-  play(data: ThrowPropBroadcastData): void { if (!this.skinPlayer?.play(data)) void this.preloadAndPlay(data); }
-  private async preloadAndPlay(data: ThrowPropBroadcastData): Promise<void> {
+  private role(data: ThrowPropBroadcastData): Role {
+    return data.userID === this.ownRID ? 'sender' : data.targetUserID === this.ownRID ? 'receiver' : 'bystander';
+  }
+
+  private evictionIndex(incoming: Role): number {
+    const bystander = this.queue.findIndex(item => this.role(item.data) === 'bystander');
+    if (bystander >= 0 || incoming === 'bystander') return bystander;
+    // Protect a lone send from a burst of incoming throws, and vice versa.
+    const senders = this.queue.filter(item => this.role(item.data) === 'sender').length;
+    const receivers = this.queue.length - senders;
+    const evict = senders === receivers ? incoming : senders > receivers ? 'sender' : 'receiver';
+    return this.queue.findIndex(item => this.role(item.data) === evict);
+  }
+
+  private nextPlayable(): number {
+    let personal = -1, bystander = -1;
+    for (const [index, {data}] of this.queue.entries()) {
+      if (!this.available(data)) continue;
+      const role = this.role(data);
+      if (role === this.nextPersonal) return index;
+      if (role === 'bystander') {
+        if (bystander < 0) bystander = index;
+      } else if (personal < 0) personal = index;
+    }
+    return personal >= 0 ? personal : bystander;
+  }
+
+  play(data: ThrowPropBroadcastData): void {
+    if (this.dead || document.hidden || (!this.art?.[data.type] && !THROW_PROP_EFFECTS[data.type])) return;
+    const now = performance.now();
+    this.expire(now);
+    // Queue only metadata. Never acquire an atlas or start audio while waiting.
+    if (this.queue.length >= ThrowPropSpinePlayer.MAX_WAITING) {
+      const index = this.evictionIndex(this.role(data));
+      if (index < 0) return;
+      this.queue.splice(index, 1);
+    }
+    this.queue.push({data, expires: now + ThrowPropSpinePlayer.MAX_WAIT_MS});
+    this.drain();
+  }
+
+  private expire(now: number): void {
+    while (this.queue.length && this.queue[0]!.expires <= now) this.queue.shift();
+  }
+
+  private available(data: ThrowPropBroadcastData): boolean {
+    // Custom skin effects previously shared a lane per seat.
+    if (this.art?.[data.type]) {
+      for (const {data: other} of this.jobs.keys()) {
+        if (!this.art[other.type]) continue;
+        if (other.userID === data.userID || other.userID === data.targetUserID ||
+            other.targetUserID === data.userID || other.targetUserID === data.targetUserID) return false;
+      }
+    }
+    return true;
+  }
+
+  private drain(): void {
+    if (this.dead || document.hidden) return;
+    this.expire(performance.now());
+    while (this.jobs.size < ThrowPropSpinePlayer.MAX_ACTIVE && this.queue.length) {
+      const index = this.nextPlayable();
+      if (index < 0) return;
+      const {data} = this.queue.splice(index, 1)[0]!;
+      if (!this.anchor(data.userID) || !this.anchor(data.targetUserID)) continue;
+      const role = this.role(data);
+      if (role !== 'bystander') this.nextPersonal = role === 'sender' ? 'receiver' : 'sender';
+      const job = new PropSequence(data, this.renderer, this.sound, this.sounds);
+      this.jobs.set(job, setTimeout(() => {
+        this.finish(job, true);
+      }, ThrowPropSpinePlayer.TIMEOUT_MS));
+      const art = this.art?.[data.type];
+      const task = art && this.skinPlayer ? this.skinPlayer.present(job, art) : this.preloadAndPlay(data, job);
+      void task.then(() => this.finish(job, false), error => {
+        if (job.closed) return;
+        this.finish(job, true);
+        this.fail(error);
+      });
+    }
+  }
+
+  private finish(job: PropSequence, cancel: boolean): void {
+    if (!this.jobs.has(job)) return;
+    clearTimeout(this.jobs.get(job));
+    this.jobs.delete(job);
+    job.close(cancel);
+    this.drain();
+  }
+
+  private async preloadAndPlay(data: ThrowPropBroadcastData, job: PropSequence): Promise<void> {
     const clips = THROW_PROP_EFFECTS[data.type];
     if (!clips || this.dead) return;
-    const role = data.userID === this.ownRID ? 'sender' : data.targetUserID === this.ownRID ? 'receiver' : 'bystander';
-    const chains = plan(data.type, role);
+    const chains = plan(data.type, this.role(data));
     const configs = new Map<string, SpineClipConfig>();
     const unique = new Map<string, SpineClipConfig>();
     for (const {name} of chains.flat()) {
@@ -98,82 +192,41 @@ export class ThrowPropSpinePlayer {
       configs.set(name, config);
       unique.set(config.spine, config);
     }
-    const held = [...unique.values()].map(config => this.renderer.retainProp(config));
-    const release = () => {
-      if (this.releases.delete(release)) held.forEach(handle => handle.release());
-    };
-    this.releases.add(release);
-    try {
-      await Promise.all(held.map(handle => handle.ready));
-      if (this.dead || !this.anchor(data.userID) || !this.anchor(data.targetUserID)) return;
-      const id = ++this.serial;
-      const place = (where: Place) => where === 'screen' ? this.screen() : this.anchor(where === 'sender' ? data.userID : data.targetUserID);
-      await Promise.all(chains.map(async chain => {
-        try {
-          for (const step of chain) {
-            await this.delay(step.delay ?? 0);
-            if (this.dead || !place(step.where)) return;
-            const key = `prop-${id}-${step.name}-${step.where}`;
-            const config = configs.get(step.name)!;
-            const item = clips[step.name]!;
-            if (!await this.playStep(key, step, config, item, place)) return;
-          }
-        } catch (error) {
-          // Other chains may still need the same atlas.
-          if (!this.dead) this.fail(error);
-        }
-      }));
-    } catch (error) {
-      if (!this.dead) this.fail(error);
-    } finally {
-      release();
-    }
+    await job.preload(unique.values());
+    if (job.closed || !this.anchor(data.userID) || !this.anchor(data.targetUserID)) return;
+    const id = ++this.serial;
+    const place = (where: Place) => where === 'screen' ? this.screen() : this.anchor(where === 'sender' ? data.userID : data.targetUserID);
+    await Promise.all(chains.map(async chain => {
+      for (const step of chain) {
+        await job.delay(step.delay ?? 0);
+        if (job.closed || !place(step.where)) return;
+        const key = `prop-${id}-${step.name}-${step.where}`;
+        const item = clips[step.name]!;
+        const {where, moveTo, moveMs = 0} = step;
+        let started = 0;
+        const completed = await job.clip(key, configs.get(step.name)!, () => {
+          const a = place(where), b = moveTo ? place(moveTo) : null;
+          if (!a || (moveTo && !b)) return null;
+          if (!started) started = performance.now();
+          const progress = b && moveMs > 0 ? Math.min(1, (performance.now() - started) / moveMs) : 0;
+          const eased = progress * progress * (3 - 2 * progress);
+          return {x:a.x+(b ? (b.x-a.x)*eased : 0),y:a.y+(b ? (b.y-a.y)*eased : 0),scale:a.scale,opacity:item.opacity};
+        }, item.sound, !!item.loop, step.duration);
+        if (!completed) return;
+      }
+    }));
   }
 
-  private async playStep(key: string, step: Step, config: SpineClipConfig, item: Clip,
-    place: (where: Place) => EmojiAnchor | null): Promise<boolean> {
-    const {where, duration, moveTo, moveMs = 0} = step;
-    let started = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let finish!: (finished: boolean) => void;
-    const done = new Promise<boolean>(resolve => { finish = resolve; });
-    this.keys.add(key);
-    try {
-      const played = await this.renderer.play(key, config, () => {
-        const a = place(where), b = moveTo ? place(moveTo) : null;
-        if (!a || (moveTo && !b)) return null;
-        if (!started) started = performance.now();
-        const progress = b && moveMs > 0 ? Math.min(1, (performance.now() - started) / moveMs) : 0;
-        const eased = progress * progress * (3 - 2 * progress);
-        return {x:a.x+(b ? (b.x-a.x)*eased : 0),y:a.y+(b ? (b.y-a.y)*eased : 0),scale:a.scale,opacity:item.opacity};
-      }, !!item.loop, false, finish);
-      if (!played || this.dead) return false;
-      if (item.sound) this.sound.playExternalEffect(EmojiSpineAssets.url(`audio/prop/${item.sound}.ogg`), this.sounds, 'prop');
-      if (item.loop || duration) timer = setTimeout(() => this.renderer.stop(key), duration ?? 3000);
-      return await done;
-    } catch (error) {
-      this.renderer.stop(key);
-      throw error;
-    } finally {
-      clearTimeout(timer);
-      this.keys.delete(key);
-    }
-  }
-
-  private delay(ms: number): Promise<void> {
-    return new Promise(resolve => {
-      const timer = setTimeout(() => { this.delays.delete(timer); resolve(); }, ms);
-      this.delays.set(timer, resolve);
-    });
+  clear(): void {
+    this.queue.length = 0;
+    this.nextPersonal = 'sender';
+    for (const job of this.jobs.keys()) this.finish(job, true);
+    this.sounds.forEach(stop => stop());
+    this.sounds.clear();
   }
 
   destroy(): void {
-    this.skinPlayer?.destroy();
     this.dead = true;
-    this.delays.forEach((resolve, timer) => { clearTimeout(timer); resolve(); });
-    this.delays.clear();
-    this.keys.forEach(key => this.renderer.stop(key)); this.keys.clear();
-    this.releases.forEach(release => release());
-    this.sounds.forEach(stop => stop()); this.sounds.clear();
+    this.clear();
   }
 }

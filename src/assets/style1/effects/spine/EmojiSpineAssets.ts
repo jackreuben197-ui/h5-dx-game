@@ -38,8 +38,8 @@ export class EmojiSpineAssets {
     }
     // Throw props hold their pages in the renderer until the last active sequence ends.
     // Do not insert these large atlases into the general emoji LRU.
-    static loadProp(config: SpineClipConfig, acquire: (url: string) => Promise<HTMLImageElement>): Promise<EmojiSpineAsset> {
-        return this.read(config, acquire).catch(error => {
+    static loadProp(config: SpineClipConfig, acquire: (url: string) => Promise<HTMLImageElement>, signal: AbortSignal): Promise<EmojiSpineAsset> {
+        return this.read(config, acquire, signal).catch(error => {
             // A table can close while the atlas or skeleton is still in flight.
             if (error?.name !== 'AbortError') tableDiagnostic('dx.asset', 3, error?.name === 'TimeoutError' ? 1 : 2);
             throw error;
@@ -66,20 +66,30 @@ export class EmojiSpineAssets {
         }
         return pending;
     }
-    static loadImage(url: string): Promise<HTMLImageElement> {
+    static loadImage(url: string, signal?: AbortSignal): Promise<HTMLImageElement> {
         return new Promise<HTMLImageElement>((resolve, reject) => {
+            if (signal?.aborted) return reject(new DOMException('Disposed', 'AbortError'));
             const img = new Image(); img.crossOrigin = 'anonymous';
-            const timer = setTimeout(() => { img.src = ''; reject(new Error('Emoji texture timeout')); }, 15000);
-            img.onload = () => { clearTimeout(timer); img.decode().then(() => resolve(img), reject); };
-            img.onerror = () => { clearTimeout(timer); reject(new Error('Emoji texture failed')); };
+            const release = () => {
+                clearTimeout(timer);
+                signal?.removeEventListener('abort', abort);
+                img.onload = img.onerror = null;
+            };
+            const fail = (error: unknown) => { release(); img.removeAttribute('src'); reject(error); };
+            const abort = () => fail(new DOMException('Disposed', 'AbortError'));
+            const timer = setTimeout(() => fail(new Error('Emoji texture timeout')), 15000);
+            signal?.addEventListener('abort', abort, {once:true});
+            img.onload = () => { img.decode().then(() => { release(); resolve(img); }, fail); };
+            img.onerror = () => fail(new Error('Emoji texture failed'));
             img.src = url;
         });
     }
-    private static async read(config: SpineClipConfig, acquire = this.loadImage): Promise<EmojiSpineAsset> {
+    private static async read(config: SpineClipConfig, acquire: (url: string) => Promise<HTMLImageElement> = this.loadImage, signal?: AbortSignal): Promise<EmojiSpineAsset> {
         const path = config.assetGroup === 'diamond' ? `spine/diamond/${config.spine.split('/').at(-1)}` : `spine/${config.assetGroup || 'prop'}/${config.spine.split('/').slice(-2).join('/')}`;
         const read = async (suffix: string) => {
             const url = config.file ? config.file(config.spine.split('/').at(-1)! + suffix) : this.url(path + suffix);
-            const response = await fetch(url, {signal: AbortSignal.timeout(15000)});
+            const timeout = AbortSignal.timeout(15000);
+            const response = await fetch(url, {signal: signal && AbortSignal.any ? AbortSignal.any([signal, timeout]) : timeout});
             if (!response.ok) throw new Error(`Emoji resource HTTP ${response.status}`);
             return response;
         };
