@@ -211,6 +211,7 @@ export class TableView {
   private appliedDeskImage?: string;
   private sampleResources(reason: number) {
     try {
+      this.sound.sampleDiagnostics();
       const images = imageStats(), spine = spineStats(this.root);
       const tracks = this.options.records?.media?.diagnosticTrackCounts ?? [0, 0, 0];
       tableDiagnostic('dx.resources', reason, images.count, Math.round(images.bytes / 1024),

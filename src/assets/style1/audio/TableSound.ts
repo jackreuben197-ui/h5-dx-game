@@ -21,28 +21,48 @@ export class TableSound {
   private settlementSoundHandled = false;
   private bgm?: HTMLAudioElement;
   private bgmSegment?: MediaElementSegment;
-  private effects = new Set<() => void>();
   private disposed = false;
   private urls?: typeof import('./assets.js');
   private generation = 0;
   get playbackGeneration(): number { return this.generation; }
   get activeCount(): number {
-    return this.clips.activeCount + this.effects.size + Number(!!this.bgm && !this.bgm.paused);
+    return this.clips.activeCount + Number(!!this.bgm && !this.bgm.paused);
   }
+  sampleDiagnostics() { this.clips.sampleDiagnostics(); }
   get cachedCount(): number { return this.clips.cachedCount + this.propSounds.cachedCount; }
   get decodedBytes(): number { return this.clips.decodedBytes + this.propSounds.decodedBytes; }
   private turnTimer?:ReturnType<typeof setInterval>;
   private timerKey='';
   private lastRemaining=Infinity;
   private lastSliderTick = -Infinity;
-  private visibility = () => { if (document.hidden) this.stop(); else if (this.enabled) void this.music(); };
+  private needsPreload = false;
+  private visibility = () => {
+    if (document.hidden) {
+      this.generation++; // invalidate delayed cues from the previous foreground
+      this.stop();
+    } else if (this.enabled) {
+      if (this.needsPreload) { void this.setEnabled(true); return; }
+      this.clips.unlock();
+      void this.music();
+    }
+  };
+  private retry = () => {
+    if (this.enabled && !document.hidden && !this.clips.runningContext) this.clips.unlock(true);
+  };
   constructor(private readonly tableSounds?: TableUiConfig['tableSounds'], private readonly synchronized = false,
     private readonly useClassicChipSounds?: () => boolean) {
     this.root.hidden = true;
     document.addEventListener('visibilitychange', this.visibility);
+    document.addEventListener('pointerdown', this.retry, true);
+    document.addEventListener('touchend', this.retry, true);
+    document.addEventListener('keydown', this.retry, true);
   }
   async setEnabled(value: boolean): Promise<void> {
+    if (this.disposed) return;
     this.enabled = value; this.generation++;
+    this.clips.setMuted(!value);
+    this.needsPreload = value && document.hidden;
+    if (this.needsPreload) return;
     if (!value) { this.stop(); return; }
     this.clips.unlock();
     if (this.useClassicChipSounds) {
@@ -76,20 +96,21 @@ export class TableSound {
       this.clips.playReadyFile(url);
       return;
     }
+    const priority = ['turn','alert','three','myWin','otherWin','allin'].includes(key) ? 2 : 1;
     const classic = this.useClassicChipSounds?.() && classicChipSounds[key];
     if (classic) {
-      this.clips.play(config.paths[classic], config.media[classic]);
+      this.clips.play(config.paths[classic], config.media[classic], priority);
       return;
     }
     const sounds: Readonly<Partial<Record<typeof key, string>>> = this.tableSounds ?? {};
     const url = sounds[key];
-    if (url) { this.clips.playFile(url); return; }
+    if (url) { this.clips.playFile(url, priority); return; }
     switch (key) {
       case 'boardDeal': key = 'deal'; break;
       case 'call': case 'raise': key = 'chips'; break;
       case 'smallBlind': case 'bigBlind': case 'myWin': case 'otherWin': case 'collectPot': return;
     }
-    this.clips.play(config.paths[key],config.media[key]);
+    this.clips.play(config.paths[key],config.media[key], priority);
   }
   cue(key: keyof NonNullable<TableUiConfig['tableSounds']>): void {
     this.effect(key);
@@ -108,26 +129,27 @@ export class TableSound {
       source.disconnect();
       source = undefined;
     };
-    const stop = () => {
-      if (!this.effects.delete(stop)) return;
+    const task = this.clips.reserve(() => {
       owner?.delete(stop);
-      source?.stop();
+      try { source?.stop(); } catch { /* May not have started. */ }
       disconnect();
       if (audio) {
-        audio.onended = audio.onerror = null;
+        audio.onplaying = audio.onended = audio.onerror = null;
         audio.pause(); audio.removeAttribute('src'); audio.remove();
         audio = undefined;
       }
-    };
-    const active = () => this.effects.has(stop) && !this.disposed && this.enabled && !document.hidden;
+    }, 0);
+    if (!task) return () => {};
+    const { stop } = task;
+    const active = () => task.active() && !this.disposed && this.enabled && !document.hidden;
     const native = () => {
       if (!active()) return stop();
       audio = new Audio(url);
+      audio.onplaying = () => task.arm(audio?.duration);
       audio.onended = audio.onerror = stop;
       this.root.append(audio);
       void audio.play().catch(stop);
     };
-    this.effects.add(stop);
     owner?.add(stop);
     const context = kind === 'prop' && this.clips.runningContext;
     if (!context) native();
@@ -138,6 +160,7 @@ export class TableSound {
       source.buffer = buffer;
       source.connect(context.destination);
       source.onended = () => { disconnect(); stop(); };
+      task.arm(buffer.duration);
       source.start();
     }).catch(() => {
       // Keep the media element path for browsers that cannot decode this Ogg file.
@@ -201,7 +224,6 @@ export class TableSound {
   private stop(): void {
     this.clips.stop();
     this.bgm?.pause();
-    this.effects.forEach(stop => stop());
   }
   destroy(): void {
     if(this.turnTimer)clearInterval(this.turnTimer);
@@ -211,5 +233,8 @@ export class TableSound {
     this.bgmSegment?.destroy();
     this.bgm?.removeAttribute('src'); this.root.remove(); this.previous = undefined;
     document.removeEventListener('visibilitychange', this.visibility);
+    document.removeEventListener('pointerdown', this.retry, true);
+    document.removeEventListener('touchend', this.retry, true);
+    document.removeEventListener('keydown', this.retry, true);
   }
 }

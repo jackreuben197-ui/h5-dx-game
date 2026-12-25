@@ -41,3 +41,93 @@ test('an audio decode that completes after disposal cannot restore resource gaug
  const env=environment(t),p=new AudioSpritePlayer();p.play('audio/a.wav');await tick();p.destroy();env.finish();await tick();
  assert.equal(env.sources.length,0);assert.deepEqual(resourceFootprint().audioBuffers,{count:0,bytes:0});
 });
+
+test('interrupted or suspended audio never queues old sounds behind a pending resume', async t => {
+  const env = environment(t), p = new AudioSpritePlayer();
+  t.after(() => p.destroy());
+  p.unlock();
+  const ctx = p.runningContext;
+  const gate = Promise.withResolvers();
+  let calls = 0;
+  ctx.resume = () => { calls++; return gate.promise; };
+  env.finish();
+  p.play('audio/a.wav'); await tick();
+  ctx.state = 'interrupted';
+  ctx.onstatechange();
+  assert.ok(env.sources[0].stopped);
+  for (let i = 0; i < 200; i++) {
+    p.play('audio/a.wav'); p.playFile('/pack.wav'); p.accent();
+  }
+  assert.equal(calls, 1);
+  assert.equal(p.activeCount, 0);
+  ctx.state = 'running'; ctx.onstatechange(); gate.resolve(); await tick();
+  assert.equal(env.sources.length, 1);
+  p.play('audio/b.wav'); await tick();
+  assert.equal(env.sources.length, 2);
+  ctx.state = 'suspended'; ctx.onstatechange();
+  assert.equal(calls, 2);
+  assert.equal(p.activeCount, 0);
+  p.destroy();
+  assert.equal(ctx.onstatechange, null);
+});
+
+test('audio interrupted while decoding cannot start after the context stopped', async t => {
+  const env = environment(t), p = new AudioSpritePlayer();
+  t.after(() => p.destroy());
+  p.play('audio/a.wav'); await tick();
+  p.runningContext.state = 'interrupted';
+  env.finish(); await tick();
+  assert.equal(p.activeCount, 0);
+  assert.equal(env.sources.length, 0);
+});
+
+test('lost ended callbacks expire by clip length, leaving loops and newer sounds alone', async t => {
+  const env = environment(t), p = new AudioSpritePlayer();
+  t.after(() => p.destroy());
+  t.mock.timers.enable({apis:['setTimeout']});
+  env.finish();
+  const cancel = p.play('audio/b.wav');
+  p.play('audio/a.wav');
+  p.play('audio/b.wav', {loop:true});
+  await tick();
+  const late = env.sources[0].onended;
+  t.mock.timers.tick(2999);
+  assert.equal(p.activeCount, 3);
+  t.mock.timers.tick(1);
+  assert.equal(p.activeCount, 2);
+  assert.ok(env.sources[0].stopped);
+  assert.equal(env.sources[0].onended, null);
+  cancel(); late();
+  assert.equal(p.activeCount, 2);
+  t.mock.timers.tick(30000);
+  assert.equal(p.activeCount, 1);
+  assert.ok(!env.sources[2].stopped);
+});
+
+test('limit includes pending decodes and protects higher priority cues', async t => {
+  const env = environment(t), p = new AudioSpritePlayer();
+  t.after(() => p.destroy());
+  for (let i = 0; i < 60; i++) p.play('audio/a.wav');
+  assert.equal(p.activeCount, 32);
+  env.finish(); await tick();
+  assert.equal(env.sources.length, 32);
+  p.playFile('/pack.wav', 0); await tick();
+  assert.equal(env.sources.length, 32);
+  p.play('audio/b.wav', {}, 2); await tick();
+  assert.equal(p.activeCount, 32);
+  assert.ok(env.sources[0].stopped);
+  assert.deepEqual(env.sources.at(-1).started,[0,3.1,1]);
+  p.stop();
+  assert.equal(p.activeCount, 0);
+});
+
+test('a stalled decode times out and cannot submit a stale cue', async t => {
+  const env = environment(t), p = new AudioSpritePlayer();
+  t.after(() => p.destroy());
+  t.mock.timers.enable({apis:['setTimeout']});
+  p.play('audio/a.wav'); await tick();
+  t.mock.timers.tick(20000);
+  assert.equal(p.activeCount, 0);
+  env.finish(); await tick();
+  assert.equal(env.sources.length, 0);
+});

@@ -134,6 +134,52 @@ test('native fallback handles failed decode and unavailable context, while remot
   assert.ok(native.every(e=>e.paused));
 });
 
+test('foreground and user gestures recover interrupted audio without replaying hidden tasks', async t => {
+  const {table, play, context, owner, sources} = await fixture(t);
+  const generation = table.playbackGeneration;
+  let attempts = 0;
+  context.resume = async () => {
+    if (++attempts === 1) throw new Error('Gesture required');
+    context.state = 'running';
+    context.onstatechange();
+  };
+  play(); await flush();
+  document.hidden = true;
+  document.dispatchEvent(new Event('visibilitychange'));
+  context.state = 'interrupted';
+  context.onstatechange();
+  assert.equal(attempts, 0);
+  assert.equal(owner.size + table.activeCount, 0);
+  assert.notEqual(table.playbackGeneration, generation);
+  document.hidden = false;
+  document.dispatchEvent(new Event('visibilitychange'));
+  await flush();
+  document.dispatchEvent(new Event('touchend'));
+  await flush();
+  assert.equal(attempts, 2);
+  assert.equal(sources.length, 1);
+  play(); await flush();
+  assert.equal(sources.length, 2);
+  await table.setEnabled(false);
+  context.state = 'suspended'; context.onstatechange();
+  document.dispatchEvent(new Event('pointerdown'));
+  assert.equal(attempts, 2);
+  assert.equal(table.activeCount, 0);
+});
+
+test('lost prop and emoji callbacks clear both the table and external owner', async t => {
+  const {table, play, owner, sources, native} = await fixture(t);
+  t.mock.timers.enable({apis:['setTimeout']});
+  play(); table.playExternalEffect('remote.mp3',owner); await flush();
+  assert.equal(table.activeCount, 2);
+  t.mock.timers.tick(3000);
+  assert.equal(owner.size, 1);
+  assert.ok(sources[0].stopped && sources[0].disconnected);
+  t.mock.timers.tick(17000);
+  assert.equal(owner.size + table.activeCount, 0);
+  assert.ok(native[0].paused);
+});
+
 test('LRU bounds PCM bytes, avoids retaining oversize audio and drops idle entries', async t => {
   const {context,requests} = await fixture(t);
   t.mock.timers.enable({apis:['setTimeout']});
