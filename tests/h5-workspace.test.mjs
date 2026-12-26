@@ -3,7 +3,20 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { resolveH5Workspace } from '../scripts/h5-workspace.mjs';
+import { resolveH5Workspace, tableWarmup } from '../scripts/h5-workspace.mjs';
+
+test('table warmup gates private links on route paint or the earlier H5 first paint', async () => {
+  const calls = [];
+  const router = { async isReady() { calls.push('ready'); } };
+  const paint = { async waitForH5FirstPaint() { calls.push('first'); } };
+  assert.equal(await tableWarmup(router, () => false, paint), true);
+  assert.deepEqual(calls, ['ready']);
+  await tableWarmup(router, () => true, paint);
+  assert.deepEqual(calls, ['ready', 'ready', 'first']);
+  paint.waitForH5RoutePaint = async r => { assert.equal(r, router); calls.push('route'); };
+  await tableWarmup(router, () => true, paint);
+  assert.deepEqual(calls.slice(3), ['ready', 'route']);
+});
 
 function fixture(t) {
   const workspace = mkdtempSync(join(tmpdir(), 'mx-h5-workspace-'));

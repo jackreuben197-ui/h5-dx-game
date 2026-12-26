@@ -56,7 +56,10 @@ export class GameClient {
       module = loaded;
       return loaded;
     });
-    this.controller = new GameController(preload, options.host, options.minimumLoadingMs ?? PreviewConfig.minimumLoadingMs);
+    this.controller = new GameController(
+      preload, options.host, options.minimumLoadingMs ?? PreviewConfig.minimumLoadingMs,
+      options.preloadTableResources,
+    );
     this.unsubscribe = this.controller.subscribe((state) => {
       demoButtons?.forEach(button => { button.disabled = state.phase !== 'table'; });
       root.hidden = state.phase === 'hidden' || state.phase === 'destroyed';

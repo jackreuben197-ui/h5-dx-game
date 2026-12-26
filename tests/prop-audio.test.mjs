@@ -63,7 +63,7 @@ async function fixture(t) {
     assert.deepEqual(resourceFootprint().audioBuffers,{count:0,bytes:0});
   });
   await table.setEnabled(true);
-  return { table, owner, requests, sources, native, context:contexts[0],
+  return { table, owner, requests, sources, native, contexts, context:contexts[0],
     play: (url='fish.ogg') => table.playExternalEffect(url, owner, 'prop') };
 }
 
@@ -135,7 +135,7 @@ test('native fallback handles failed decode and unavailable context, while remot
 });
 
 test('foreground and user gestures recover interrupted audio without replaying hidden tasks', async t => {
-  const {table, play, context, owner, sources} = await fixture(t);
+  const {table, play, context, contexts, owner, sources} = await fixture(t);
   const generation = table.playbackGeneration;
   let attempts = 0;
   context.resume = async () => {
@@ -156,14 +156,18 @@ test('foreground and user gestures recover interrupted audio without replaying h
   await flush();
   document.dispatchEvent(new Event('touchend'));
   await flush();
-  assert.equal(attempts, 2);
+  assert.equal(attempts, 1);
+  assert.equal(contexts.length, 2);
+  assert.equal(context.state, 'closed');
+  assert.equal(context.onstatechange, null);
   assert.equal(sources.length, 1);
   play(); await flush();
   assert.equal(sources.length, 2);
   await table.setEnabled(false);
-  context.state = 'suspended'; context.onstatechange();
+  contexts[1].state = 'suspended'; contexts[1].onstatechange();
   document.dispatchEvent(new Event('pointerdown'));
-  assert.equal(attempts, 2);
+  assert.equal(attempts, 1);
+  assert.equal(contexts.length, 2);
   assert.equal(table.activeCount, 0);
 });
 
@@ -201,4 +205,16 @@ test('LRU bounds PCM bytes, avoids retaining oversize audio and drops idle entri
   assert.equal(cache.cachedCount,2);
   t.mock.timers.tick(1);
   assert.equal(cache.decodedBytes+cache.cachedCount,0);
+});
+
+test('external effects evict the oldest at eight and release ownership on pause', async t => {
+  const {table, owner, native} = await fixture(t);
+  for (let i=0; i<12; i++) table.playExternalEffect('emoji.ogg', owner);
+  assert.equal(owner.size, 8);
+  assert.equal(table.activeCount, 8);
+  assert.ok(native.slice(0, 4).every(audio => audio.paused && !audio.onpause));
+  native.at(-1).onpause();
+  assert.equal(owner.size, 7);
+  await table.setEnabled(false);
+  assert.equal(owner.size, 0);
 });

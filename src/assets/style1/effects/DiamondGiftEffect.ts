@@ -11,8 +11,11 @@ export class DiamondGiftEffect {
   private nodes=new Set<HTMLElement>();
   private animations=new Set<Animation>();
   private serial=0;
+  private visibility=()=>{if(document.hidden)this.clear();};
   constructor(private layer:HTMLElement,private avatar:(userRID:number)=>HTMLElement|null,
-    private renderer:()=>Promise<EmojiSpineRenderer>) {}
+    private renderer:()=>Promise<EmojiSpineRenderer>) {
+    document.addEventListener('visibilitychange',this.visibility);
+  }
   static preload(): Promise<unknown> { return EmojiSpineAssets.load(this.spine); }
   private center(userRID:number):{x:number;y:number}|null{
     const avatar=this.avatar(userRID);if(!avatar)return null;
@@ -39,9 +42,9 @@ export class DiamondGiftEffect {
     void this.animate(node,[{transform:'translate(-50%,-50%)',opacity:1},{transform:`translate(-50%,calc(-50% - ${60*unit}px))`,opacity:1,offset:.6},{transform:`translate(-50%,calc(-50% - ${60*unit}px))`,opacity:0}],{duration:1000,easing:'linear'}).then(()=>this.remove(node));
   }
   async play(data:DiamondGiftBroadcastData):Promise<void>{
-    if(this.dead||!data.amount)return;
+    if(this.dead||document.hidden||!data.amount)return;
     try{await DiamondGiftEffect.preload();}catch(error){console.warn('[MX diamond] asset load failed',error);return;}
-    if(this.dead)return;
+    if(this.dead||document.hidden)return;
     const from=this.center(data.senderID),to=this.center(data.receiverID);
     if(!from||!to)return;
     const rect=this.layer.getBoundingClientRect(),unit=Math.min(rect.width/1242,rect.height/2688);
@@ -62,5 +65,6 @@ export class DiamondGiftEffect {
       return point?{x:point.x+frame.left,y:point.y+frame.top,scale:Math.min(frame.width/1242,frame.height/2688)*.75}:null;
     });
   }
-  destroy():void{this.dead=true;this.animations.forEach(animation=>animation.cancel());this.animations.clear();this.nodes.forEach(node=>node.remove());this.nodes.clear();}
+  private clear():void{this.animations.forEach(animation=>animation.cancel());this.animations.clear();this.nodes.forEach(node=>node.remove());this.nodes.clear();}
+  destroy():void{this.dead=true;this.clear();document.removeEventListener('visibilitychange',this.visibility);}
 }

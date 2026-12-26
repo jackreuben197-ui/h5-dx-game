@@ -36,7 +36,7 @@ export class MotionScope {
     options: KeyframeAnimationOptions,
   ): Promise<boolean> {
     const version = this.generation;
-    if (this.reduced()) return true;
+    if (this.reduced() || (typeof document !== 'undefined' && document.hidden)) return true;
     const animation = node.animate(frames, { fill: 'backwards', ...options });
     this.animations.add(animation);
     try {

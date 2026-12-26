@@ -10,6 +10,8 @@ export interface MountOptions {
   preferences?: import('./data/TexasGamePersonalSettings.js').TexasGamePersonalSettings;
   /** Minimum foreground loading display; defaults to 0 in all modes. */
   minimumLoadingMs?: number;
+  /** Background table warmup may wait for the host's initial route paint. */
+  preloadTableResources?: boolean | Promise<boolean>;
   /** Defaults to auto; portrait keeps the host’s portrait-only embedding contract. */
   layout?: 'portrait' | 'auto';
   components?: TableComponents;

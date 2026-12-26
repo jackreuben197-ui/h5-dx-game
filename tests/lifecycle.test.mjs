@@ -61,6 +61,76 @@ test('hidden preload starts at construction; entry does not request until ready;
   assert.equal(loads, 1);
   c.destroy();
 });
+test('a host can disable background loading and reuse resources on re-entry', async () => {
+  const policy = deferred();
+  let loads = 0;
+  const c = new GameController(new Preloader(async () => { loads++; }), {
+    enter: async () => snapshot(),
+    command: async () => {},
+  }, 0, policy.promise);
+  await tick();
+  assert.equal(loads, 0);
+  policy.resolve(false);
+  await tick();
+  assert.equal(loads, 0);
+  await c.enter(target);
+  assert.equal(c.current.phase, 'table');
+  c.leave();
+  await c.enter(target);
+  assert.equal(loads, 1);
+  c.destroy();
+});
+
+test('a host can start loading after its first frame and entry shares that work', async () => {
+  const firstScreen = deferred();
+  const resources = deferred();
+  let loads = 0;
+  let requests = 0;
+  const c = new GameController(new Preloader(async () => {
+    loads++;
+    await resources.promise;
+  }), {
+    enter: async () => {
+      requests++;
+      return snapshot();
+    },
+    command: async () => {},
+  }, 0, firstScreen.promise);
+  await tick();
+  assert.equal(loads, 0);
+  firstScreen.resolve(true);
+  await tick();
+  assert.equal(loads, 1);
+  assert.equal(c.current.phase, 'hidden');
+  const entering = c.enter(target);
+  await tick();
+  assert.equal(loads, 1);
+  assert.equal(requests, 0);
+  resources.resolve();
+  await entering;
+  assert.equal(requests, 1);
+  assert.equal(c.current.phase, 'table');
+  c.destroy();
+});
+
+test('entry does not wait for a pending preload policy and a destroyed client skips warmup', async () => {
+  const policy = deferred();
+  let loads = 0;
+  const create = () => new GameController(new Preloader(async () => { loads++; }), {
+    enter: async () => snapshot(),
+    command: async () => {},
+  }, 0, policy.promise);
+  const c = create();
+  const destroyed = create();
+  destroyed.destroy();
+  await c.enter(target);
+  assert.equal(c.current.phase, 'table');
+  policy.resolve(true);
+  await tick();
+  assert.equal(loads, 1);
+  c.destroy();
+});
+
 test('leave during preload prevents room request', async () => {
   const gate = deferred();
   let requests = 0;

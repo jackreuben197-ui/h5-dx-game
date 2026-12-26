@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createServer as createMxServer } from 'vite';
 import { runtimeHttpSetup } from './h5-http-options.mjs';
-import { resolveH5Workspace, sceneStartupImport } from './h5-workspace.mjs';
+import { resolveH5Workspace, sceneStartupImport, tableWarmup } from './h5-workspace.mjs';
 
 const mxRoot = fileURLToPath(new URL('..', import.meta.url));
 const h5Root = resolveH5Workspace(mxRoot);
@@ -82,6 +82,8 @@ try {
           import router from '/src/router/index.ts';
           import { pinia } from '/src/stores/pinia.ts';
           import { useLoginModalStore } from '/src/stores/loginModal.ts';
+          import { isChannelPackageHost } from '/src/utils/channelPackage.ts';
+          import * as firstPaint from '/src/utils/firstPaint.ts';
 
           ${sceneStartupImport(h5Root)}
           sceneStartup.begin('', 0);
@@ -90,7 +92,8 @@ try {
             sceneStartup.step(2);
             const { mountMxGame } = await import(/* @vite-ignore */ ${JSON.stringify(mxEntry)});
             sceneStartup.step(3);
-            const options = { layout: 'auto' };
+            const preloadTableResources = (${tableWarmup})(router, isChannelPackageHost, firstPaint);
+            const options = { layout: 'auto', preloadTableResources };
             ${runtimeHttpSetup(h5Root)}
             sceneStartup.step(4);
             game = mountMxGame(document.getElementById('mx-table-host'), options);

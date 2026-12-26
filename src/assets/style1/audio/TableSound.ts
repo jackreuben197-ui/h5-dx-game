@@ -11,11 +11,13 @@ const classicChipSounds: Partial<Record<SoundCue, 'chips' | 'allin'>> = {
   chips: 'chips', call: 'chips', raise: 'chips', smallBlind: 'chips', bigBlind: 'chips',
   collectPot: 'chips', allin: 'allin',
 };
+const MAX_EXTERNAL_EFFECTS = 8;
 /** Native audio only. Sound stays outside protocol/data and never blocks entry. */
 export class TableSound {
   readonly root = document.createElement('div');
   enabled = false;
   private clips=new AudioSpritePlayer();
+  private readonly effects = new Set<() => void>();
   private readonly propSounds = new PropSoundCache();
   private previous?: TableSnapshot;
   private settlementSoundHandled = false;
@@ -39,7 +41,8 @@ export class TableSound {
   private visibility = () => {
     if (document.hidden) {
       this.generation++; // invalidate delayed cues from the previous foreground
-      this.stop();
+      this.clips.suspend();
+      this.bgm?.pause();
     } else if (this.enabled) {
       if (this.needsPreload) { void this.setEnabled(true); return; }
       this.clips.unlock();
@@ -47,7 +50,12 @@ export class TableSound {
     }
   };
   private retry = () => {
-    if (this.enabled && !document.hidden && !this.clips.runningContext) this.clips.unlock(true);
+    if (!this.enabled || this.disposed || document.hidden) return;
+    if (this.clips.unlock(true)) {
+      this.generation++;
+      this.preloadEffects();
+    }
+    if (!this.bgm || this.bgm.paused) void this.music();
   };
   constructor(private readonly tableSounds?: TableUiConfig['tableSounds'], private readonly synchronized = false,
     private readonly useClassicChipSounds?: () => boolean) {
@@ -56,6 +64,7 @@ export class TableSound {
     document.addEventListener('pointerdown', this.retry, true);
     document.addEventListener('touchend', this.retry, true);
     document.addEventListener('keydown', this.retry, true);
+    document.addEventListener('click', this.retry, true);
   }
   async setEnabled(value: boolean): Promise<void> {
     if (this.disposed) return;
@@ -65,13 +74,16 @@ export class TableSound {
     if (this.needsPreload) return;
     if (!value) { this.stop(); return; }
     this.clips.unlock();
+    this.preloadEffects();
+    await this.music();
+  }
+  private preloadEffects(): void {
     if (this.useClassicChipSounds) {
       this.clips.preload(config.paths.chips);
       this.clips.preload(config.paths.allin);
     }
     if (this.synchronized) for (const url of new Set(Object.values(this.tableSounds ?? {}))) this.clips.preloadFile(url);
     for(const [key,rule] of Object.entries(config.media))if(key!=='bgm'&&rule.preload==='auto')this.clips.preload(config.paths[key as keyof typeof config.paths]);
-    await this.music();
   }
   private async music(): Promise<void> {
     if (!config.media.bgm.enabled) return;
@@ -121,6 +133,7 @@ export class TableSound {
   /** Room effects use the same mute/visibility lifecycle as table sound. */
   playExternalEffect(url: string, owner?: Set<() => void>, kind: 'emoji' | 'prop' = 'emoji'): () => void {
     if (this.disposed || !this.enabled || document.hidden) return () => {};
+    if (this.effects.size >= MAX_EXTERNAL_EFFECTS) this.effects.values().next().value?.();
     let audio: HTMLAudioElement | undefined;
     let source: AudioBufferSourceNode | undefined;
     const disconnect = () => {
@@ -130,12 +143,13 @@ export class TableSound {
       source = undefined;
     };
     const task = this.clips.reserve(() => {
+      this.effects.delete(stop);
       owner?.delete(stop);
       try { source?.stop(); } catch { /* May not have started. */ }
       disconnect();
       if (audio) {
-        audio.onplaying = audio.onended = audio.onerror = null;
-        audio.pause(); audio.removeAttribute('src'); audio.remove();
+        audio.onplaying = audio.onpause = audio.onended = audio.onerror = null;
+        audio.pause(); audio.removeAttribute('src'); audio.load?.(); audio.remove();
         audio = undefined;
       }
     }, 0);
@@ -146,10 +160,11 @@ export class TableSound {
       if (!active()) return stop();
       audio = new Audio(url);
       audio.onplaying = () => task.arm(audio?.duration);
-      audio.onended = audio.onerror = stop;
+      audio.onpause = audio.onended = audio.onerror = stop;
       this.root.append(audio);
       void audio.play().catch(stop);
     };
+    this.effects.add(stop);
     owner?.add(stop);
     const context = kind === 'prop' && this.clips.runningContext;
     if (!context) native();
@@ -236,5 +251,6 @@ export class TableSound {
     document.removeEventListener('pointerdown', this.retry, true);
     document.removeEventListener('touchend', this.retry, true);
     document.removeEventListener('keydown', this.retry, true);
+    document.removeEventListener('click', this.retry, true);
   }
 }

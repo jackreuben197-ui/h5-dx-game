@@ -1,6 +1,20 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+// Serialized into both virtual entries. Keep this function self-contained.
+export async function tableWarmup(router, isChannelPackageHost, firstPaint) {
+  await router.isReady();
+  if (isChannelPackageHost()) {
+    if (typeof firstPaint.waitForH5RoutePaint === 'function') {
+      await firstPaint.waitForH5RoutePaint(router);
+    } else {
+      // Older DX hosts expose the mount's double-RAF signal with a hidden-tab timeout.
+      await firstPaint.waitForH5FirstPaint();
+    }
+  }
+  return true;
+}
+
 // Diagnostic hooks must be available before the first DX resource is requested.
 // Older independent H5 branches can still build and run without these hooks.
 export function sceneStartupImport(shell) {

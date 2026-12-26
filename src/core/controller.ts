@@ -20,13 +20,16 @@ export class GameController<T> {
     private preload: Preloader<T>,
     private host: RoomHost,
     private minimumLoadingMs = 0,
+    preloadInBackground: boolean | Promise<boolean> = true,
   ) {
     this.unsubscribe = preload.subscribe((progress) => {
       this.resourceProgress = progress;
       this.set({ progress });
     });
-    // Background failure is consumed here; foreground entry exposes it and can retry.
-    void preload.ensure().catch(() => undefined);
+    // Entry always shares the same loader, even if it arrives before the host's decision.
+    void Promise.resolve(preloadInBackground).then((enabled) => {
+      if (enabled && this.state.phase === 'hidden') return preload.ensure();
+    }).catch(() => undefined);
   }
   get current(): ClientState {
     return this.state;

@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { releaseSource } from './release-source.mjs';
 import { runtimeHttpSetup } from './h5-http-options.mjs';
 import { prepareReleaseI18n } from './release-i18n.mjs';
-import { resolveH5Workspace, sceneStartupImport } from './h5-workspace.mjs';
+import { resolveH5Workspace, sceneStartupImport, tableWarmup } from './h5-workspace.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const run = (file, args, cwd = root) => execFileSync(file, args, { cwd, stdio: 'inherit', env: process.env });
@@ -89,6 +89,8 @@ try {
           import router from '/src/router/index.ts';
           import { pinia } from '/src/stores/pinia.ts';
           import { useLoginModalStore } from '/src/stores/loginModal.ts';
+          import { isChannelPackageHost } from '/src/utils/channelPackage.ts';
+          import * as firstPaint from '/src/utils/firstPaint.ts';
           ${sceneStartupImport(stage)}
           let entryUrl = '';
           (async () => {
@@ -106,7 +108,8 @@ try {
             const { mountMxGame } = await import(/* @vite-ignore */ entryUrl);
             entryUrl = '';
             sceneStartup.step(3);
-            const options = { layout: 'auto' };
+            const preloadTableResources = (${tableWarmup})(router, isChannelPackageHost, firstPaint);
+            const options = { layout: 'auto', preloadTableResources };
             ${httpSetup}
             sceneStartup.step(4);
             const game = mountMxGame(document.getElementById('mx-table-host'), options);

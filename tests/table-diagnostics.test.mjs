@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {TableDiagnostics,tableDiagnostics} from '../.test-build/logic/TableDiagnostics.js';
 import {HttpClient} from '../.test-build/net/http/HttpClient.js';
-import {retainResourceFootprint,resourceFootprint} from '../.test-build/logic/ResourceFootprint.js';
+import {audioFootprint,retainAudioVoice,retainResourceFootprint,resourceFootprint,setAudioContextState} from '../.test-build/logic/ResourceFootprint.js';
 
 function fixture(t,send=async()=>{},options={}){
  const keys=['window','document','navigator','screen','devicePixelRatio','innerWidth','innerHeight','requestAnimationFrame','cancelAnimationFrame','localStorage','sessionStorage','PerformanceObserver'];
@@ -277,4 +277,24 @@ test('retained CSS/Spine caches detect resource pressure even without a JS heap 
  releaseA();releaseA();releaseB();
  assert.deepEqual(resourceFootprint().imageCache,{count:0,bytes:0});
  f.advance(15000);await f.diagnostics.upload();assert.equal(snapshot(sent.at(-1)).memory.cachedSpineImageBytesEstimate,0);
+});
+
+test('active audio voices and AudioContext state are sampled, checkpointed, and trigger pressure when leaked',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const releases=Array.from({length:32},()=>retainAudioVoice());
+ setAudioContextState('interrupted');
+ t.after(()=>{releases.forEach(r=>r());setAudioContextState(null);});
+ const sent=[],storage=new Map();
+ const f=fixture(t,async b=>sent.push(b),{scope:'audit-account',storage});
+ t.mock.timers.tick(250);await drain();
+ assert.equal(sent.length,1);
+ const data=snapshot(sent[0]);
+ assert.equal(data.reason,'render-resource-pressure');
+ assert.equal(data.memory.activeAudioVoices,32);
+ assert.equal(data.memory.audioContextState,'interrupted');
+ const checkpoint=JSON.parse(storage.get('mx_table_health:audit-account'));
+ assert.equal(checkpoint.memory.activeAudioVoices,32);
+ assert.equal(checkpoint.memory.audioContextState,'interrupted');
+ releases.forEach(r=>r());setAudioContextState(null);
+ assert.deepEqual(audioFootprint(),{activeVoices:0,contextState:null});
 });

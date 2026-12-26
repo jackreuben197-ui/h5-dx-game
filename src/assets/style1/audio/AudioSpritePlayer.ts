@@ -2,7 +2,8 @@ import { MediaElementSegment } from '../media/MediaElementSegment.js';
 import { tableDiagnostic } from '../../../core/TableDiagnostics.js';
 import { media } from 'virtual:mx-media';
 import { mediaRange, type MediaRule } from './MediaRule.js';
-import { retainResourceFootprint } from '../../../logic/ResourceFootprint.js';
+import { retainAudioVoice, retainResourceFootprint, setAudioContextState } from '../../../logic/ResourceFootprint.js';
+const MAX_VOICES = 16;
 /** One decoded buffer per pack, multiple independently stoppable voices. No game-engine dependency. */
 export class AudioSpritePlayer {
   private context?:AudioContext;
@@ -16,8 +17,6 @@ export class AudioSpritePlayer {
   private requests=new Set<AbortController>();
   private voices = new Map<() => void, number>();
   private resuming?: Promise<void>;
-  private lastAttempt = -Infinity;
-  private lastGesture = -Infinity;
   private counts = new Uint16Array(9);
   private muted = false;
   get activeCount(): number { return this.voices.size; }
@@ -33,11 +32,33 @@ export class AudioSpritePlayer {
     }
     this.counts.fill(0);
   }
+  private recoveryTimer?:ReturnType<typeof setTimeout>;
+  private needsReset=false;
+  private checkAfterResume=false;
+  private kickstart(context:AudioContext):void {
+    try{
+      if(typeof context.createBuffer!=='function')return;
+      const silent=context.createBuffer(1,1,22050);
+      const source=context.createBufferSource();
+      source.buffer=silent;source.connect(context.destination);source.start(0);
+    }catch{/* Best-effort iOS audio session wake. */}
+  }
+  private probeClock(target:AudioContext):void {
+    clearTimeout(this.recoveryTimer);
+    const before=typeof target.currentTime==='number'?target.currentTime:null;
+    this.recoveryTimer=setTimeout(()=>{
+      this.recoveryTimer=undefined;
+      if(this.disposed||this.context!==target)return;
+      const state=target.state as string;
+      const frozen=before!==null && typeof target.currentTime==='number' && target.currentTime<=before;
+      if(state!=='running'||frozen)this.needsReset=true;
+    },250);
+  }
   private stateChanged = () => {
     const state: string | undefined = this.context?.state;
+    setAudioContextState(state ?? null);
     if (state === 'running') {
       this.resuming = undefined;
-      this.lastAttempt = -Infinity;
       return;
     }
     this.stop();
@@ -46,33 +67,70 @@ export class AudioSpritePlayer {
       this.unlock();
     }
   };
+  private releaseContext(): void {
+    clearTimeout(this.recoveryTimer);
+    this.recoveryTimer = undefined;
+    this.needsReset = this.checkAfterResume = false;
+    this.resuming = undefined;
+    this.stop();
+    for (const request of this.requests) request.abort();
+    this.requests.clear();
+    this.buffers.clear();
+    this.readyFiles.clear();
+    this.bytes = 0;
+    for (const release of this.footprints) release();
+    this.footprints.clear();
+    const old = this.context;
+    this.context = undefined;
+    if (old) {
+      old.removeEventListener?.('statechange', this.stateChanged);
+      old.onstatechange = null;
+      if (old.state !== 'closed') void old.close().catch(() => {});
+    }
+    setAudioContextState(null);
+  }
+  suspend(): void {
+    clearTimeout(this.recoveryTimer);
+    this.recoveryTimer = undefined;
+    this.stop();
+    if (!this.context) return;
+    this.checkAfterResume = true;
+    if (this.context.state === 'running') void this.context.suspend?.().catch(() => {});
+  }
   setMuted(muted: boolean) {
     this.muted = muted;
     if (muted) this.stop();
   }
-  unlock(gesture = false): void {
-    if (this.disposed || this.muted || globalThis.document?.hidden) return;
-    if (!this.context || this.context.state === 'closed') {
-      if (this.context) this.context.onstatechange = null;
+  unlock(gesture = false): boolean {
+    if (this.disposed || this.muted || globalThis.document?.hidden) return false;
+    const state: string | undefined = this.context?.state;
+    const reset = state === 'closed' || (gesture && (this.needsReset || state === 'interrupted'));
+    // iOS must see the replacement context inside the original gesture.
+    if (reset) this.releaseContext();
+    if (!this.context) {
       this.context = new AudioContext();
-      this.context.onstatechange = this.stateChanged;
-      this.resuming = undefined;
-      this.lastAttempt = -Infinity;
+      if (this.context.addEventListener) this.context.addEventListener('statechange', this.stateChanged);
+      else this.context.onstatechange = this.stateChanged;
     }
     const ctx = this.context;
-    const state: string = ctx.state; // iOS also reports "interrupted".
-    if (state !== 'interrupted' && state !== 'suspended') return;
-    const now = performance.now();
-    // An autoplay-blocked resume may remain pending until a user gesture.
-    if (!gesture && (this.resuming || now - this.lastAttempt < 500)) return;
-    if (gesture && this.resuming && now - this.lastGesture < 500) return;
-    if (gesture) this.lastGesture = now;
-    this.lastAttempt = now;
-    const attempt = ctx.resume();
-    this.resuming = attempt;
-    void attempt.catch(() => this.count(8)).finally(() => {
-      if (this.resuming === attempt) this.resuming = undefined;
-    });
+    setAudioContextState(ctx.state);
+    if (ctx.state !== 'running' && ctx.state !== 'closed') {
+      if (!this.resuming || gesture) {
+        const attempt = ctx.resume();
+        this.resuming = attempt;
+        void attempt.catch(() => this.count(8)).finally(() => {
+          if (this.resuming === attempt) this.resuming = undefined;
+        });
+        this.probeClock(ctx);
+      }
+      if (gesture) this.kickstart(ctx);
+    } else if (reset && gesture) {
+      this.kickstart(ctx);
+    } else if (this.checkAfterResume) {
+      this.checkAfterResume = false;
+      this.probeClock(ctx);
+    }
+    return reset;
   }
   private playable(): AudioContext | undefined {
     this.unlock();
@@ -82,23 +140,24 @@ export class AudioSpritePlayer {
     }
     return this.runningContext;
   }
-  // One budget for decoded sounds, oscillators, streams and external effects.
-  // At saturation, only a more important cue may displace an existing one.
+  // Keep the latest equal-priority cue when full. Never displace a higher priority.
   reserve(cleanup: () => void, priority = 1) {
     if (this.disposed || this.muted || globalThis.document?.hidden) return;
-    if (this.voices.size >= 32) {
+    if (this.voices.size >= MAX_VOICES) {
       this.count(7);
-      let victim: (() => void) | undefined, lowest = priority;
+      let victim: (() => void) | undefined, lowest = priority + 1;
       for (const [stop, rank] of this.voices) {
         if (rank < lowest) { lowest = rank; victim = stop; }
       }
       if (!victim) return;
       victim();
     }
+    const releaseVoice = retainAudioVoice();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = () => {
       if (!this.voices.delete(stop)) return;
       clearTimeout(timer);
+      releaseVoice();
       cleanup();
     };
     const active = () => this.voices.has(stop);
@@ -114,19 +173,21 @@ export class AudioSpritePlayer {
   }
   private buffer(url:string):Promise<AudioBuffer>{
     let task=this.buffers.get(url);if(task)return task;
+    const context = this.context;
+    if (!context) return Promise.reject(new Error('Missing audio context'));
     const controller=new AbortController();this.requests.add(controller);
     const timeout=setTimeout(()=>controller.abort(),15000);
     task=fetch(url,{signal:controller.signal}).then(response=>{if(!response.ok)throw new Error(`Audio HTTP ${response.status}`);return response.arrayBuffer();})
-      .then(data=>{if(this.disposed)throw new Error('Audio player disposed');return this.context!.decodeAudioData(data);})
+      .then(data=>{if(this.context!==context)throw new Error('Stale audio context');return context.decodeAudioData(data);})
       .then(buffer => {
-        if (!this.disposed) {
-          const bytes = buffer.length * buffer.numberOfChannels * 4;
-          this.bytes += bytes;
-          this.footprints.add(retainResourceFootprint('audioBuffers', bytes));
-        }
+        if (this.context !== context) throw new Error('Stale audio decode');
+        const bytes = buffer.length * buffer.numberOfChannels * 4;
+        this.bytes += bytes;
+        this.footprints.add(retainResourceFootprint('audioBuffers', bytes));
         return buffer;
       })
       .catch(error=>{
+        if (this.context !== context || this.buffers.get(url) !== task) throw error;
         if (!this.disposed) tableDiagnostic('dx.asset', 2, controller.signal.aborted ? 1 : error?.name === 'EncodingError' ? 3 : 2);
         this.buffers.delete(url);throw error;
       })
@@ -223,14 +284,7 @@ export class AudioSpritePlayer {
   }
   stop():void {for(const stop of [...this.voices.keys()])stop();}
   destroy():void {
-    this.readyFiles.clear();
-    this.disposed=true;this.stop();for(const request of this.requests)request.abort();this.requests.clear();this.buffers.clear();this.bytes=0;
-    for(const release of this.footprints)release();this.footprints.clear();
-    if(this.context) {
-      this.context.onstatechange = null;
-      if (this.context.state !== 'closed') void this.context.close().catch(()=>{});
-    }
-    this.resuming = undefined;
-    this.context=undefined;
+    this.disposed = true;
+    this.releaseContext();
   }
 }

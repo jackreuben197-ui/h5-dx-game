@@ -234,7 +234,8 @@ export class TableDiagnostics {
     if(risk){
       if(changed)this.event(risk,{usedJSHeapSize:sample.usedJSHeapSize,jsHeapSizeLimit:sample.jsHeapSizeLimit,
         canvasBackingBytesEstimate:sample.canvasBackingBytesEstimate,cachedImageBytesEstimate:sample.cachedImageBytesEstimate,
-        cachedSpineImageBytesEstimate:sample.cachedSpineImageBytesEstimate,decodedAudioBytes:sample.decodedAudioBytes});
+        cachedSpineImageBytesEstimate:sample.cachedSpineImageBytesEstimate,decodedAudioBytes:sample.decodedAudioBytes,
+        activeAudioVoices:sample.activeAudioVoices,audioContextState:sample.audioContextState});
       this.trigger(risk);
     }
     this.checkpoint(changed&&!!risk);

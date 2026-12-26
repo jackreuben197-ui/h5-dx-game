@@ -1,5 +1,5 @@
 import { writeDx } from '../core/CrashProbe.js';
-import { resourceFootprint } from './ResourceFootprint.js';
+import { audioFootprint, resourceFootprint } from './ResourceFootprint.js';
 /** Bounded evidence of memory/resource pressure. These estimates are not process RAM. */
 export interface TableMemorySample {
   at: number; usedJSHeapSize: number | null; jsHeapSizeLimit: number | null;
@@ -8,15 +8,17 @@ export interface TableMemorySample {
   videos: number | null; audios: number | null; resourceScanTruncated: boolean;
   cachedImageBytesEstimate: number | null; cachedSpineImageBytesEstimate: number | null; decodedAudioBytes: number | null;
   cachedImages: number | null; cachedSpineImages: number | null; decodedAudioBuffers: number | null;
+  activeAudioVoices: number | null; audioContextState: string | null;
 }
 export interface TableRecovery {
   sessionID: string; at: number; visible: boolean; roomID: number; mySeat: number;
   memory: TableMemorySample; maxFrameGapMs: number;
 }
 const MiB = 1024 * 1024;
+const audioStates = new Set(['running','suspended','interrupted','closed']);
 const numericKeys = ['at','usedJSHeapSize','jsHeapSizeLimit','domNodes','images','decodedImageBytesEstimate',
   'canvases','canvasBackingBytesEstimate','videos','audios','cachedImageBytesEstimate','cachedSpineImageBytesEstimate','decodedAudioBytes',
-  'cachedImages','cachedSpineImages','decodedAudioBuffers'] as const;
+  'cachedImages','cachedSpineImages','decodedAudioBuffers','activeAudioVoices'] as const;
 const number = (n: unknown): number | null => typeof n === 'number' && Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
 
 export class TableHealth {
@@ -42,8 +44,9 @@ export class TableHealth {
           number(saved.at) === null || !saved.memory || typeof saved.memory !== 'object') return;
       const memoryAt = number(saved.memory.at);
       if (memoryAt === null) return;
+      const audioContextState = typeof saved.memory.audioContextState === 'string' && audioStates.has(saved.memory.audioContextState) ? saved.memory.audioContextState : null;
       const memory = {...Object.fromEntries(numericKeys.map(key=>[key,number(saved.memory[key])])),
-        at:memoryAt,resourceScanTruncated:saved.memory.resourceScanTruncated===true} as TableMemorySample;
+        at:memoryAt,resourceScanTruncated:saved.memory.resourceScanTruncated===true,audioContextState} as TableMemorySample;
       return {sessionID:saved.sessionID,at:saved.at,visible:saved.visible,
         roomID:number(saved.roomID)??0,mySeat:number(saved.mySeat)??0,
         maxFrameGapMs:number(saved.maxFrameGapMs)??0,memory};
@@ -78,10 +81,11 @@ export class TableHealth {
       } catch { /* A resource census must not interrupt gameplay. */ }
     }
     const mem=(performance as Performance & {memory?:{usedJSHeapSize?:number;jsHeapSizeLimit?:number}}).memory;
-    const cache=resourceFootprint();
+    const cache=resourceFootprint(),audio=audioFootprint();
     const sample={at,usedJSHeapSize:number(mem?.usedJSHeapSize),jsHeapSizeLimit:number(mem?.jsHeapSizeLimit),...this.resources,
       cachedImageBytesEstimate:cache.imageCache.bytes,cachedSpineImageBytesEstimate:cache.spineImages.bytes,decodedAudioBytes:cache.audioBuffers.bytes,
-      cachedImages:cache.imageCache.count,cachedSpineImages:cache.spineImages.count,decodedAudioBuffers:cache.audioBuffers.count};
+      cachedImages:cache.imageCache.count,cachedSpineImages:cache.spineImages.count,decodedAudioBuffers:cache.audioBuffers.count,
+      activeAudioVoices:audio.activeVoices,audioContextState:audio.contextState};
     this.samples.push(sample);
     while(this.samples.length>13 || (this.samples[0] && at-this.samples[0].at>60000))this.samples.shift();
     return sample;
@@ -96,7 +100,7 @@ export class TableHealth {
     // Cache images may also appear in the DOM: never sum both estimates as process memory.
     if((sample.canvasBackingBytesEstimate??0)>=64*MiB ||
         Math.max(sample.decodedImageBytesEstimate??0,(sample.cachedImageBytesEstimate??0)+(sample.cachedSpineImageBytesEstimate??0))>=128*MiB ||
-        (sample.decodedAudioBytes??0)>=64*MiB)return 'render-resource-pressure';
+        (sample.decodedAudioBytes??0)>=64*MiB || (sample.activeAudioVoices??0)>=32)return 'render-resource-pressure';
   }
 
   checkpoint(at: number, now: number, visible: boolean, roomID: number, mySeat: number, maxFrameGapMs: number, force = false): void {

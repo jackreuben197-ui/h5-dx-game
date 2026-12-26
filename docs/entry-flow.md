@@ -17,7 +17,7 @@
 
 ## 完整调用链
 
-1. Vue 的容器 DOM 挂载后调用 `mountMxGame(div)`，立即隐藏预加载 UI 资源和协议运行时；不要等点击房间才创建。
+1. Vue 的容器 DOM 挂载后调用 `mountMxGame(div)`。H5 联调和发布入口根据路由确定链接类型，官网后台预加载牌桌 UI，私域在 H5 首个路由实际绘制后启动后台预加载。提前进桌与后台预载共用加载任务。独立嵌入默认在后台预加载。
 2. MX 安装兼容 `CocosBridge`，发 `ccReady`；H5 发 `h5Ready`，MX 回 `ccAck`。H5 发 `syncUser`、`syncToken`，或在 enterTable 附带 token。凭据只留内存，不写进模型快照或日志。
 3. H5 按现有流程确保 WS 已 OPEN 并发送 REGISTER，再发送 enterTable；MX 不另建连接。
 4. 显示加载页，等共享 UI 预加载 Promise 完成。
