@@ -14,6 +14,7 @@ import { HistoryPricing } from './HistoryPricing.js';
 import { canWatchPlayerCards, canWatchPublicCards } from './ViewPlayerCardsConfig.js';
 import { parseHistoryHand, hasHiddenCards, hasHiddenPublicCards, getViewPubRound } from './HistoryReplayModel.js';
 import type { RoomRecords } from '../core/RoomRecords.js';
+import { roomLeavePrompt } from './RoomLeave.js';
 import type { PlayerProfile } from '../core/PlayerProfile.js';
 import { playerProfileStats, type PlayerProfileStatsResponse } from './PlayerProfileStats.js';
 import { MttReportConfig } from '../config/MttReportConfig.js';
@@ -132,11 +133,15 @@ export class RoomRecordsService implements RoomRecords {
         await this.client.request(this.pb.Code.MSG_D_AUTO_OP_ACTIVE,this.target.roomID,this.target.matchID,body,this.pb.ServerMessageAutoOpActive,this.signal);
     }
     openJackpot():void {this.jackpotFeature.open();}
-    leaveTable():void {
-        if(this.data.mtt&&!this.data.mtt.eliminatedObserver)return;
+    leavePrompt() {
+        return roomLeavePrompt(this.data, this.pb.Def);
+    }
+    leaveTable():boolean {
+        if(this.data.mtt&&!this.data.mtt.eliminatedObserver)return false;
         const room=new this.pb.Room();room.setRoomId(this.target.roomID);room.setMatchId(this.target.matchID);
         const body=new this.pb.ClientMessageLeave();body.setRoom(room);
         this.client.send(this.pb.Code.MSG_D_LEAVE,this.target.roomID,this.target.matchID,body,this.signal);
+        return true;
     }
     refreshReport(): Promise<void> {
         if (this.roomersTask)

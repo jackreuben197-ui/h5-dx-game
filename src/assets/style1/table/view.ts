@@ -1,6 +1,8 @@
 import { connectProbe, kb, sendProbe, type CrashProbe } from '../../../core/CrashProbe.js';
 import { TableHealth } from '../../../logic/TableHealth.js';
 import { tableDiagnostic, tableRendered } from '../../../core/TableDiagnostics.js';
+import { LeavePrompt } from '../../../core/RoomRecords.js';
+import { requestRoomLeave, roomLeavePrompt } from '../../../logic/RoomLeave.js';
 import { atlasCache, spineStats } from '../effects/spine/SpineMetrics.js';
 import { GameplayTableSettingView } from './components/GameplayTableSettingView/GameplayTableSettingView.js';
 import type { TableDiagnostics } from '../../../logic/TableDiagnostics.js';
@@ -401,11 +403,29 @@ export class TableView {
       this.root.style.setProperty('--mx-felt-image', `url("${initialFelt}")`);
     }
     this.root.style.backgroundImage = initialFelt ? 'none' : `url("${skinDesk ?? resources.desk}")`;
-    const exit=()=>{try{options.records?.leaveTable?.();tableDiagnostic('dx.leave',1,0);leave();}catch(error){this.toast.show(error);}};
-    const requestLeave=()=>{
-      const d=(options.specialOperations??options.records)?.data,r=d?.record;
-      if(r?.calltime===1&&d?.callTime.state.stay)this.confirmDialog.open({owner:'calltime-leave',message:()=>StringHelper.Format(i18nMgr.Get('UICallTimeQuitRoom'),[r.calltimeWinLine,r.calltimeLimit,r.calltimeWinLine]),cancel:()=>CPErrorCode.LanguageDescription(10013),commit:()=>i18nMgr.Get('UITexas_LeaveTheTable'),onCancel:()=>{},onCommit:exit});
-      else exit();
+    const requestLeave = () => {
+      const data = (options.records ?? options.specialOperations)?.data;
+      const prompt = options.records?.leavePrompt?.() ?? roomLeavePrompt(data);
+      requestRoomLeave(options.records, prompt, (onCommit, onCancel) => {
+        const room = data?.record;
+        const callTime = prompt === LeavePrompt.CallTime;
+        const standard = prompt === LeavePrompt.Hand || prompt === LeavePrompt.BloodyEmpty || callTime;
+        this.confirmDialog.open({
+          owner: callTime ? 'calltime-leave' : 'room-leave',
+          message: () => {
+            if (callTime && room) return StringHelper.Format(i18nMgr.Get('UICallTimeQuitRoom'),
+              [room.calltimeWinLine, room.calltimeLimit, room.calltimeWinLine]);
+            if (prompt === LeavePrompt.Hand) return CPErrorCode.LanguageDescription(20003);
+            if (prompt === LeavePrompt.ClassicEmpty) return i18nMgr.Get('UISquid_Tips4');
+            if (prompt === LeavePrompt.BloodyEmpty) return i18nMgr.Get('UISquid_Tips3');
+            return i18nMgr.Get('UIDelayLeaveTips');
+          },
+          cancel: () => standard ? CPErrorCode.LanguageDescription(10013) : i18nMgr.Get('UIPause_sdXLZk7S'),
+          commit: () => callTime ? i18nMgr.Get('UITexas_LeaveTheTable')
+            : standard ? CPErrorCode.LanguageDescription(10012) : i18nMgr.Get('UILeave'),
+          onCommit, onCancel, onDismiss: onCancel,
+        });
+      }, leave, error => this.toast.show(error));
     };
     let disbanding=false;
     this.menu = new TableMenuView(requestLeave, () => {

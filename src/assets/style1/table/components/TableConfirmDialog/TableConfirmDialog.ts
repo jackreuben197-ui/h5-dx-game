@@ -21,6 +21,7 @@ export interface TableConfirmOptions {
   cancel: () => string;
   commit: () => string;
   onCancel: () => void;
+  onDismiss?: () => void;
   onCommit: () => void;
 }
 
@@ -54,9 +55,9 @@ export class TableConfirmDialog {
     this.root.hidden = true;
     this.cancel.onclick = () => this.choose('cancel');
     this.commit.onclick = () => this.choose('commit');
-    this.root.onclick = event => { if (event.target === this.root) this.close(); };
+    this.root.onclick = event => { if (event.target === this.root) this.dismiss(); };
     this.root.onkeydown = event => {
-      if (event.key === 'Escape') { event.stopPropagation(); this.close(); }
+      if (event.key === 'Escape') { event.stopPropagation(); this.dismiss(); }
     };
   }
 
@@ -86,6 +87,12 @@ export class TableConfirmDialog {
     if (owner && this.current?.owner !== owner) return;
     this.current = undefined;
     this.root.hidden = true;
+  }
+
+  private dismiss(): void {
+    const action = this.current?.onDismiss;
+    this.close();
+    action?.();
   }
 
   private choose(kind: 'cancel' | 'commit'): void {

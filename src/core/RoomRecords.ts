@@ -7,6 +7,11 @@ import type { TexasChatMessage } from '../data/TexasGameRoomDataChat.js';
 import type { ReplayHandData } from '../data/ReplayHandData.js';
 import type { TexasReportRoundMode } from '../data/TexasGameRoomDataReport.js';
 import type { PlayerProfile } from './PlayerProfile.js';
+/** Stable prompt codes for dx.leaveStep. */
+export enum LeavePrompt {
+    Direct = 0, CallTime = 1, Hand = 2,
+    ClassicEmpty = 3, ClassicHeld = 4, BloodyEmpty = 5, BloodyHeld = 6,
+}
 /** Shared room data needed by live special operations, independent of history APIs. */
 export interface SpecialOperations {
     readonly data: ProtocolRoomData;
@@ -51,7 +56,8 @@ export interface RoomRecords {
     mttReport?(section: import('./MttReport.js').MttReportSection, offset?: number): Promise<import('./MttReport.js').MttReportResult>;
     mttAddOn?():Promise<void>;
     mttAutoOp?(enable:boolean):Promise<void>;
-    leaveTable?():void;
+    leavePrompt?(): LeavePrompt;
+    leaveTable?(): boolean | void;
     insurance(): Promise<void>;
     round(mode: TexasReportRoundMode, round: number): Promise<number>;
     replay(hand: number, refresh?: boolean, stillCurrent?: () => boolean): Promise<ReplayHandData | null>;
