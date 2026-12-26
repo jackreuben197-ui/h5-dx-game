@@ -58,7 +58,8 @@ export interface TableUiConfig {
   profileProps?: ReadonlyArray<readonly [number, string]>;
   profilePropIcons?: Readonly<Partial<Record<string, string>>>;
   loadingArt?: { portrait: string; wide: string; track: string; fill: string;
-    motion?: { planet: string; halo: string; wordmarkGlow: string; flare: string } };
+    motion?: { planet: string; halo: string; wordmarkGlow: string; flare: string };
+    partner?: { starfield: string; pilot: string; wordmark: string } };
   guideArt?: {
     squidResult: string;
     squidJoin?: string;

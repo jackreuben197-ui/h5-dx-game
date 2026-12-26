@@ -54,6 +54,9 @@ export class PartnerMode {
   isHidden(key: string): boolean {
     return this.partnerId > 0 && this.features[key]?.action === 'hide';
   }
+  get isActive(): boolean {
+    return this.partnerId > 0;
+  }
   get blocksPurchase(): boolean {
     return (
       this.isHidden('diamond') || (this.partnerId > 0 && this.features.recharge?.action !== 'show')

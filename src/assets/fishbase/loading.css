@@ -62,7 +62,11 @@
   width: calc(900 * var(--loading-unit));
   top: calc(50% + var(--nex-anchor, 0px));
 }
-.mx-game[data-skin-family="fishbase"] .mx-nex-loading[data-wide="true"] .mx-preloading-group { width: calc(1400 * var(--loading-unit)); }
+.mx-game[data-skin-family="fishbase"] .mx-nex-loading[data-wide="true"] .mx-preloading-group {
+  --loading-unit: inherit;
+  width: calc(1400 * var(--loading-unit));
+  top: calc(50% + var(--nex-anchor, 0px));
+}
 .mx-game .mx-nex-loading .mx-preloading-bar { top: calc(484 * var(--loading-unit)); height: calc(12 * var(--loading-unit)); container-type: inline-size; }
 .mx-nex-loading .mx-preloading-fill { position: relative; overflow: hidden; }
 .mx-nex-flare { position: absolute; width: 24cqw; height: 267%; top: -83%; left: 0; animation: nex-sweep 2.4s linear infinite; }
@@ -79,4 +83,237 @@
 @media (prefers-reduced-motion: reduce) {
   .mx-nex-mark, .mx-nex-planet, .mx-nex-halo, .mx-nex-wordmark { animation: none; }
   .mx-nex-flare { display: none; }
+}
+
+/* Version D (API partner mode) NEX POKER table-entering loading animation. */
+.mx-game[data-skin-family="fishbase"] .mx-preloading.mx-nex-poker-active {
+  background-color: #01040a;
+  background-image: none;
+  color: #f5faff;
+  text-align: left;
+  overflow: hidden;
+}
+.mx-game[data-skin-family="fishbase"] .mx-preloading.mx-nex-poker-active .mx-preloading-error {
+  z-index: 2;
+  text-align: center;
+}
+.mx-np-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  isolation: isolate;
+  overflow: hidden;
+  container-type: size;
+  background: #01040a center 50% / cover no-repeat;
+  color: #f5faff;
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", Arial, sans-serif;
+}
+.mx-np-stage * { box-sizing: border-box; }
+.mx-np-inner {
+  position: relative;
+  width: min(100cqw, 54cqh);
+  height: 100%;
+  margin: auto;
+  container-type: inline-size;
+}
+.mx-np-hero {
+  position: absolute;
+  left: 0;
+  top: 36.6%;
+  height: 0;
+  width: 100%;
+  pointer-events: none;
+}
+.mx-np-ambience {
+  width: 92%;
+  height: 86cqw;
+  position: absolute;
+  left: 4%;
+  top: -43cqw;
+  background:
+    radial-gradient(ellipse 41% 43% at 58% 49%, #91fc371c, transparent 95%),
+    radial-gradient(ellipse 43% 45% at 41% 55%, #10daff34, transparent 94%);
+  opacity: .74;
+}
+.mx-np-flyer {
+  position: absolute;
+  width: 100%;
+  height: 0;
+  will-change: transform;
+}
+.mx-np-head {
+  position: absolute;
+  left: 28%;
+  width: 44%;
+  height: auto;
+  top: -19.62cqw;
+  display: block;
+  filter: drop-shadow(0 1.2cqw 2.7cqw #0bdeed24);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.mx-np-glint {
+  position: absolute;
+  left: 35.5%;
+  width: 29%;
+  height: 6.8cqw;
+  top: 1.06cqw;
+  clip-path: polygon(
+    0 9%, 20% 1%, 40% 6%, 48% 13%, 52% 13%, 59% 6%, 78% 1%, 100% 9%,
+    99% 28%, 92% 75%, 88% 92%, 81% 99%, 68% 96%, 62% 86%, 54% 35%, 50% 30%,
+    46% 35%, 37% 86%, 29% 98%, 15% 98%, 9% 85%, 2% 36%
+  );
+  overflow: hidden;
+  opacity: 0;
+}
+.mx-np-glint b {
+  position: absolute;
+  display: block;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 40%, #dcffff36 45%, #ffffffd6 49%, #eaffff80 51%, transparent 56%);
+  mix-blend-mode: screen;
+}
+.mx-np-arc {
+  position: absolute;
+  display: block;
+  left: 0;
+  top: -30cqw;
+  width: 100%;
+  height: 60cqw;
+  overflow: visible;
+  pointer-events: none;
+}
+.mx-np-brand {
+  position: absolute;
+  left: 13%;
+  width: 74%;
+  top: 52.15%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.mx-np-brand img {
+  display: block;
+  width: 100%;
+  height: auto;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.mx-np-brand .mx-np-mask {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 61.2% 0 24.3%);
+  opacity: 0;
+  filter: brightness(1.3) saturate(.78);
+}
+.mx-np-spark {
+  position: absolute;
+  top: 50%;
+  left: 30.3%;
+  width: 20%;
+  height: 280%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse, #99ff0050, transparent 68%);
+  z-index: -1;
+}
+.mx-np-loading {
+  position: absolute;
+  left: 13%;
+  right: 13%;
+  top: 76.8%;
+  transform: translateY(-7.6cqw);
+}
+.mx-np-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 3.23cqw;
+  line-height: 4.6cqw;
+  letter-spacing: .06em;
+  font-weight: 500;
+  margin: 0 0 3cqw;
+  text-shadow: 0 1px 6px #000;
+}
+.mx-np-pct {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #c4ff9d;
+  letter-spacing: .025em;
+}
+.mx-np-bar {
+  position: relative;
+  overflow: visible;
+  height: 1.26cqw;
+  border-radius: 999px;
+  background: #81bacc27;
+  box-shadow: inset 0 0 0 1px #b4dbf20e;
+}
+.mx-np-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: inherit;
+  position: relative;
+  background: linear-gradient(90deg, #4ddaff, #3df6e1 48%, #adff39);
+  box-shadow: 0 0 3cqw #29edc839;
+  transition: width .21s ease-out;
+}
+.mx-np-end {
+  position: absolute;
+  right: -.1cqw;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 100%;
+  width: 1.26cqw;
+  background: #f6ffdf;
+  border-radius: 50%;
+  box-shadow: 0 0 1.6cqw .5cqw #bfff5690;
+  opacity: 0;
+}
+.mx-np-flarebox {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.mx-np-flare {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 28%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, #fff9, transparent);
+}
+.mx-np-hint {
+  text-align: center;
+  font-size: 2.85cqw;
+  line-height: 1.45;
+  letter-spacing: .025em;
+  color: #b1c0cd;
+  margin: 3.5cqw -10cqw 0;
+  min-height: 1.45em;
+}
+.mx-np-stage[data-np-tall="true"] {
+  background-size: 100% 100%;
+}
+.mx-np-stage[data-np-tall="true"] .mx-np-loading {
+  top: 77.6%;
+}
+.mx-np-stage[data-np-landscape="true"] {
+  background-size: 100% 125%;
+  background-position: center 47%;
+}
+.mx-np-stage[data-np-landscape="true"] .mx-np-inner {
+  width: 65cqh;
+}
+.mx-np-stage[data-np-landscape="true"] .mx-np-hero {
+  top: 34%;
+}
+.mx-np-stage[data-np-landscape="true"] .mx-np-brand {
+  top: 57%;
+}
+.mx-np-stage[data-np-landscape="true"] .mx-np-loading {
+  top: 81%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mx-np-fill { transition: none; }
+  .mx-np-glint, .mx-np-mask, .mx-np-flare, .mx-np-comet, .mx-np-tail { display: none; }
 }

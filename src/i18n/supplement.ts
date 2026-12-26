@@ -268,6 +268,24 @@ export const supplement: Record<string, Record<string, string>> = {
     "en": "Resource loading progress",
     "pt": "Progresso do carregamento"
   },
+  "MX_EnteringTable": {
+    "cn": "正在进入牌桌",
+    "zh": "正在進入牌桌",
+    "en": "Entering table",
+    "pt": "Entrando na mesa"
+  },
+  "MX_TableReady": {
+    "cn": "牌桌已就绪",
+    "zh": "牌桌已就緒",
+    "en": "Table ready",
+    "pt": "Mesa pronta"
+  },
+  "MX_FirstLoadingHint": {
+    "cn": "首次加载可能需要一点时间，请稍候",
+    "zh": "首次載入可能需要一點時間，請稍候",
+    "en": "First load may take a moment, please wait",
+    "pt": "O primeiro acesso pode levar um pouco mais de tempo."
+  },
   "MX_UnableToEnterRoom": {
     "cn": "暂时无法进入房间",
     "zh": "暫時無法進入房間",

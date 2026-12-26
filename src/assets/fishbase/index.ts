@@ -92,6 +92,11 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
               wordmarkGlow: new URL('./loading/wordmark_glow.png', import.meta.url).href,
               flare: new URL('./loading/bar_flare.png', import.meta.url).href,
             },
+            partner: {
+              starfield: new URL('./loading/partner/starfield.webp', import.meta.url).href,
+              pilot: new URL('./loading/partner/pilot.webp', import.meta.url).href,
+              wordmark: new URL('./loading/partner/nex-poker.png', import.meta.url).href,
+            },
           },
           staticDesks: catalog,
           ...options.ui,

@@ -3,9 +3,11 @@ import config from './config.json';
 import { LoadingAssets } from '../../../LoadingAssets.js';
 import { i18nLabel } from '../../../../../i18n/i18nLabel.js';
 import { i18nMgr } from '../../../../../i18n/i18nMgr.js';
+import { partnerMode } from '../../../../../host/PartnerMode.js';
 import type { ClientState } from '../../../../../core/types.js';
 import type { TableUiConfig } from '../../../../../ui/TableUiConfig.js';
 import { element } from '../../dom.js';
+import { PartnerLoadingView } from './PartnerLoadingView.js';
 /** CC UIPreloading.prefab: background, 900×60 bar and labels at y=-72/-160. */
 export class PreloadingView {
   readonly root = componentBox(element('section', 'mx-preloading'),config);
@@ -17,6 +19,12 @@ export class PreloadingView {
   private description = element('p', 'mx-preloading-description');
   private error = element('div', 'mx-preloading-error');
   private message = element('p', '');
+  private nexStage?: HTMLElement;
+  private partnerView?: PartnerLoadingView;
+  private partnerActive = false;
+  private lastState?: ClientState;
+  private lastPercent = 0;
+  private offPartner?: () => void;
   private resize: ResizeObserver;
   private frame = 0;
   private targetProgress = 0;
@@ -25,10 +33,22 @@ export class PreloadingView {
   private loadingTarget?: ClientState['target'];
   private artVisible = true;
   private motionLayers = new Map<HTMLImageElement, string>();
-  private setArtVisible(visible: boolean): void {
-    if (this.artVisible === visible) return;
-    this.artVisible = visible;
-    if (visible) this.preloadImages();
+  private get isPartnerActive(): boolean {
+    return Boolean(this.art?.partner && partnerMode.isActive);
+  }
+  private ensurePartnerView(): PartnerLoadingView | undefined {
+    if (!this.art?.partner) return undefined;
+    if (!this.partnerView) {
+      this.partnerView = new PartnerLoadingView(this.art.partner);
+      this.root.insertBefore(this.partnerView.root, this.error);
+      const { clientWidth, clientHeight } = this.root;
+      if (clientWidth && clientHeight) this.partnerView.updateLayout(clientWidth, clientHeight);
+      this.partnerView.setProgress(this.lastPercent);
+    }
+    return this.partnerView;
+  }
+  private setDefaultArtVisible(visible: boolean): void {
+    if (visible) this.preloadDefaultImages();
     else this.root.style.backgroundImage = 'none';
     this.bar.style.backgroundImage = visible ? `url("${this.art?.track ?? LoadingAssets.track}")` : 'none';
     if (this.art) this.fill.style.backgroundImage = visible ? `url("${this.art.fill}")` : 'none';
@@ -37,10 +57,36 @@ export class PreloadingView {
       else image.removeAttribute('src');
     }
   }
+  private setArtVisible(visible: boolean): void {
+    const partner = this.isPartnerActive;
+    const modeChanged = partner !== this.partnerActive;
+    if (this.artVisible === visible && !modeChanged) return;
+    this.artVisible = visible;
+    this.partnerActive = partner;
+    this.root.classList.toggle('mx-nex-poker-active', partner);
+    if (this.art?.motion) this.root.classList.toggle('mx-nex-loading', !partner);
+    if (this.nexStage) this.nexStage.hidden = partner;
+    if (partner) {
+      this.setDefaultArtVisible(false);
+      this.group.hidden = true;
+      const pv = this.ensurePartnerView();
+      if (pv) {
+        const { clientWidth, clientHeight } = this.root;
+        if (clientWidth && clientHeight) pv.updateLayout(clientWidth, clientHeight);
+        pv.setVisible(visible, this.lastState?.phase === 'error');
+      }
+    } else {
+      this.partnerView?.setVisible(false, false);
+      this.setDefaultArtVisible(visible);
+      if (this.lastState) this.group.hidden = this.lastState.phase === 'error';
+    }
+  }
   private paintPercent(percent: number): void {
+    this.lastPercent = percent;
     this.bar.setAttribute('aria-valuenow', String(percent));
     this.fill.style.width = `${percent}%`;
     this.label.textContent = this.art?.motion ? `${percent}%` : `loading...${percent}%`;
+    this.partnerView?.setProgress(percent);
   }
   private advance = (now: number): void => {
     this.frame = 0;
@@ -54,28 +100,42 @@ export class PreloadingView {
     this.root.style.backgroundImage = `url("${url}")`;
     return url;
   }
-  preloadImages(): string[] {
+  private preloadDefaultImages(): string[] {
     const { clientWidth, clientHeight } = this.root;
     const background = this.applyBackground(clientWidth > clientHeight * config.layout.wideRatio);
     return this.art ? [background, this.art.track, this.art.fill, ...Object.values(this.art.motion ?? {})] : [background, LoadingAssets.track];
   }
+  preloadImages(): string[] {
+    if (this.isPartnerActive && this.art?.partner) {
+      return [this.art.partner.starfield, this.art.partner.pilot, this.art.partner.wordmark];
+    }
+    return this.preloadDefaultImages();
+  }
   constructor(retry: () => void, private readonly art?: TableUiConfig['loadingArt']) {
-    if (!art) this.applyBackground(false);
-    this.bar.style.backgroundImage = `url("${art?.track ?? LoadingAssets.track}")`;
-    if (art) this.fill.style.backgroundImage = `url("${art.fill}")`;
+    this.partnerActive = this.isPartnerActive;
+    if (art?.motion && !this.partnerActive) {
+      this.bar.style.backgroundImage = `url("${art.track}")`;
+      this.fill.style.backgroundImage = `url("${art.fill}")`;
+    } else if (!this.partnerActive) {
+      if (!art) this.applyBackground(false);
+      this.bar.style.backgroundImage = `url("${art?.track ?? LoadingAssets.track}")`;
+      if (art) this.fill.style.backgroundImage = `url("${art.fill}")`;
+    }
     this.bar.setAttribute('role', 'progressbar');
     i18nLabel.bind(this.bar, () => i18nMgr.Get("MX_ResourceLoadingProgress", [], "资源加载进度"), 'aria-label');
     this.bar.setAttribute('aria-valuemin', '0');
     this.bar.setAttribute('aria-valuemax', '100');
     if (art?.motion) {
-      this.root.classList.add('mx-nex-loading');
+      this.root.classList.toggle('mx-nex-loading', !this.partnerActive);
       const stage = element('div', 'mx-nex-stage');
       stage.setAttribute('aria-hidden', 'true');
+      stage.hidden = this.partnerActive;
+      this.nexStage = stage;
       const layer = (name: string, url: string) => {
         const image = element('img', name);
         image.alt = '';
         this.motionLayers.set(image, url);
-        image.src = url;
+        if (!this.partnerActive) image.src = url;
         return image;
       };
       const mark = element('div', 'mx-nex-mark');
@@ -101,9 +161,24 @@ export class PreloadingView {
     retryButton.onclick = retry;
     this.error.append(title, this.message, retryButton);
     this.root.append(this.group, this.error);
+    if (this.partnerActive) {
+      this.root.classList.add('mx-nex-poker-active');
+      this.group.hidden = true;
+      this.ensurePartnerView()?.setVisible(true, false);
+    }
+    if (art?.partner) {
+      this.offPartner = partnerMode.subscribe(() => {
+        if (this.lastState) this.render(this.lastState);
+        else this.setArtVisible(this.artVisible);
+      });
+    }
     this.resize = new ResizeObserver(([entry]) => {
       const { width, height } = entry!.contentRect;
       if (!width || !height || !this.artVisible) return;
+      if (this.partnerActive) {
+        this.partnerView?.updateLayout(width, height);
+        return;
+      }
       if (this.art) {
         const wide = width > height * config.layout.wideRatio;
         this.applyBackground(wide);
@@ -121,13 +196,21 @@ export class PreloadingView {
     this.resize.observe(this.root);
   }
   render(state: ClientState): void {
+    this.lastState = state;
     this.root.hidden = state.phase === 'table';
-    this.setArtVisible(!this.root.hidden && state.phase !== 'hidden' && state.phase !== 'destroyed');
+    const visible = !this.root.hidden && state.phase !== 'hidden' && state.phase !== 'destroyed';
+    this.setArtVisible(visible);
     const failed = state.phase === 'error';
-    this.group.hidden = failed;
+    if (this.partnerActive) {
+      this.group.hidden = true;
+      this.partnerView?.setVisible(visible, failed);
+    } else {
+      this.group.hidden = failed;
+    }
     this.error.hidden = !failed;
     this.message.textContent = state.error ?? '';
-    if (!this.art?.motion) { this.paintPercent(Math.floor(state.progress * 100)); return; }
+    const smoothProgress = Boolean(this.art?.motion || this.partnerActive);
+    if (!smoothProgress) { this.paintPercent(Math.floor(state.progress * 100)); return; }
     if (state.phase !== 'loading' && state.phase !== 'entering') {
       cancelAnimationFrame(this.frame); this.frame = 0; this.loadingTarget = undefined;
       return;
@@ -149,5 +232,11 @@ export class PreloadingView {
       this.frame = requestAnimationFrame(this.advance);
     }
   }
-  destroy(): void { cancelAnimationFrame(this.frame); this.resize.disconnect(); this.root.remove(); }
+  destroy(): void {
+    cancelAnimationFrame(this.frame);
+    this.offPartner?.();
+    this.partnerView?.destroy();
+    this.resize.disconnect();
+    this.root.remove();
+  }
 }
