@@ -48,11 +48,10 @@ export class EmojiSpineRenderer {
     private dead = false;
     private lost = false;
     private visibility = () => {
-        this.last = 0;
-        if (document.hidden) { this.cancelFrame(); this.shrink(); }
-        else if (this.playing.size) this.wake();
+        if (document.hidden) { this.releaseSurface(); this.trimIdleTextures(); }
+        else this.wake();
     };
-    private contextLost = (event: Event) => { event.preventDefault(); this.lost = true; this.cancelFrame(); };
+    private contextLost = (event: Event) => { event.preventDefault(); this.lost = true; this.releaseSurface(); };
     private contextRestored = () => {
         try { this.context.restorables.slice().forEach(r => r.restore()); this.lost = false; this.wake(); }
         catch (error) { this.fail(error); }
@@ -204,15 +203,15 @@ export class EmojiSpineRenderer {
             bytes -= entry.bytes;
         }
     }
-    private shrink(): void {
+    // Keep DX's short texture cache independent of the drawing buffer lifetime.
+    private trimIdleTextures(): void {
         clearTimeout(this.idleTimer);
         this.idleTimer = undefined;
         this.trim(0);
-        if (this.canvas.width !== 1 || this.canvas.height !== 1) this.canvas.width = this.canvas.height = 1;
     }
     private scheduleIdle(): void {
         if (this.dead || this.playing.size || this.idleTimer !== undefined) return;
-        this.idleTimer = setTimeout(() => this.shrink(), 5000);
+        this.idleTimer = setTimeout(() => this.trimIdleTextures(), 5000);
     }
     async play(key: string, config: SpineClipConfig, anchor: EffectAnchor, loop = false, fit = false, complete?: (finished: boolean) => void): Promise<boolean> {
         this.stop(key);
@@ -272,7 +271,7 @@ export class EmojiSpineRenderer {
         const item = this.playing.get(key);
         this.playing.delete(key);
         item?.complete?.(finished);
-        this.wake();
+        if (this.playing.size) this.wake(); else this.releaseSurface();
     }
     clear(): void {
         this.tokens.forEach(token => token.cancelLoad?.());
@@ -280,18 +279,14 @@ export class EmojiSpineRenderer {
         this.playing.forEach(item => item.complete?.(false));
         this.playing.clear();
         this.scheduleIdle();
-        this.wake();
+        this.releaseSurface();
     }
-    private wake(): void { if (!this.frame && !this.dead && !this.lost && !document.hidden) this.frame = requestAnimationFrame(this.draw); }
+    private wake(): void { if (!this.frame && !this.dead && !this.lost && !document.hidden && this.playing.size) this.frame = requestAnimationFrame(this.draw); }
     private draw = (time: number): void => {
         this.frame = 0; if (this.dead || this.lost) return;
+        if (!this.playing.size) { this.releaseSurface(); return; }
         try {
             const rect = this.layer.getBoundingClientRect(); if (!rect.width || !rect.height) { this.last = 0; return; }
-            if (!this.playing.size) {
-                const gl = this.context.gl;
-                gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-                this.last = 0; this.scheduleIdle(); return;
-            }
             const dpr = Math.min(devicePixelRatio || 1, this.reduced ? 1.5 : 2), width = Math.max(1, Math.round(rect.width * dpr)), height = Math.max(1, Math.round(rect.height * dpr));
             if (this.canvas.width !== width || this.canvas.height !== height) { this.canvas.width = width; this.canvas.height = height; }
             const gl = this.context.gl; gl.viewport(0, 0, width, height); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -327,11 +322,17 @@ export class EmojiSpineRenderer {
                 this.batch.begin(this.shader); this.renderer.draw(this.batch, item.skeleton); this.batch.end();
             }
             gl.disable(gl.SCISSOR_TEST);
-            if (this.playing.size) this.wake(); else this.last = 0;
+            if (this.playing.size) this.wake(); else this.releaseSurface();
         } catch (error) { this.clear(); this.fail(error); }
         finally { this.drawingRect = undefined; }
     };
     private cancelFrame(): void { cancelAnimationFrame(this.frame); this.frame = 0; }
+    private releaseSurface(): void {
+        this.cancelFrame();
+        this.last = 0;
+        if (this.canvas.width !== 1) this.canvas.width = 1;
+        if (this.canvas.height !== 1) this.canvas.height = 1;
+    }
     destroy(): void {
         if (this.dead) return; this.dead = true; this.cancelFrame(); this.clear();
         document.removeEventListener('visibilitychange', this.visibility);

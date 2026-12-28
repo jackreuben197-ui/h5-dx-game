@@ -16,8 +16,8 @@ export class DeskSpineRenderer {
   private stopped = true;
   private dead = false;
   private observer: ResizeObserver;
-  private visibility = () => { this.last = 0; if (document.hidden) this.cancelFrame(); else this.wake(); };
-  private contextLost = (event: Event) => { event.preventDefault(); this.lost = true; this.cancelFrame(); };
+  private visibility = () => { if (document.hidden) this.releaseSurface(); else this.wake(); };
+  private contextLost = (event: Event) => { event.preventDefault(); this.lost = true; this.releaseSurface(); };
   private contextRestored = () => {
     try { this.context.restorables.slice().forEach(item => item.restore()); this.lost = false; this.wake(); }
     catch (error) { this.fail(error); }
@@ -61,8 +61,14 @@ export class DeskSpineRenderer {
       this.stopped = false; this.last = 0; this.wake();
     } catch (error) { next.forEach(item => { item.dispose(); activeProbe?.release(item); }); throw error; }
   }
-  stop(): void { this.stopped = true; this.last = 0; this.cancelFrame(); }
+  stop(): void { this.stopped = true; this.releaseSurface(); }
   private cancelFrame(): void { cancelAnimationFrame(this.frame); this.frame = 0; }
+  private releaseSurface(): void {
+    this.cancelFrame();
+    this.last = 0;
+    if (this.canvas.width !== 1) this.canvas.width = 1;
+    if (this.canvas.height !== 1) this.canvas.height = 1;
+  }
   private wake(): void {
     if (!this.frame && !this.dead && !this.stopped && !this.lost && !document.hidden)
       this.frame = requestAnimationFrame(this.draw);

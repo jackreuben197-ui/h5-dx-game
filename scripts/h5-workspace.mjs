@@ -2,8 +2,11 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 // Serialized into both virtual entries. Keep this function self-contained.
-export async function tableWarmup(router, isChannelPackageHost, firstPaint) {
+export async function tableWarmup(router, isChannelPackageHost, firstPaint, device = globalThis.navigator) {
   await router.isReady();
+  // iPadOS can report the desktop Safari platform. Foreground entry still loads on demand.
+  if (/iPad|iPhone|iPod/.test(device?.userAgent ?? '') ||
+      (device?.platform === 'MacIntel' && device.maxTouchPoints > 1)) return false;
   if (isChannelPackageHost()) {
     if (typeof firstPaint.waitForH5RoutePaint === 'function') {
       await firstPaint.waitForH5RoutePaint(router);

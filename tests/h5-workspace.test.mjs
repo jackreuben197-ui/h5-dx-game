@@ -18,6 +18,23 @@ test('table warmup gates private links on route paint or the earlier H5 first pa
   assert.deepEqual(calls.slice(3), ['ready', 'route']);
 });
 
+test('iOS skips table warmup on both public and private links, including desktop-mode iPadOS', async () => {
+  const router = { async isReady() {} };
+  const paint = { async waitForH5RoutePaint() { assert.fail('iOS should not wait for a warmup frame'); } };
+  for (const device of [
+    { userAgent: 'Mozilla/5.0 (iPhone)' },
+    { userAgent: 'Mozilla/5.0 (iPad)' },
+    { userAgent: 'Mozilla/5.0 (iPod)' },
+    { userAgent: 'Mozilla/5.0 (Macintosh)', platform: 'MacIntel', maxTouchPoints: 5 },
+  ]) {
+    for (const channel of [false, true]) {
+      assert.equal(await tableWarmup(router, () => channel, paint, device), false);
+    }
+  }
+  assert.equal(await tableWarmup(router, () => false, paint, { platform: 'MacIntel', maxTouchPoints: 0 }), true);
+  assert.equal(await tableWarmup(router, () => false, paint, { userAgent: 'Android', maxTouchPoints: 5 }), true);
+});
+
 function fixture(t) {
   const workspace = mkdtempSync(join(tmpdir(), 'mx-h5-workspace-'));
   t.after(() => rmSync(workspace, { recursive: true, force: true }));
