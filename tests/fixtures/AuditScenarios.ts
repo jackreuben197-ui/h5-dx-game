@@ -6,6 +6,7 @@ export const auditScenarios:AuditScenario[]=[
  s('friend-invite','朋友桌','七位邀请码与整框复制',['四布局','前导零','Jackpot互斥','复制提示'],'点击框左侧、文字和复制图标；切换布局检查与底池、头像及公共牌的间距。'),
  s('figma','设计','Figma 八人桌／本人庄家',['8人桌','本人庄家','BB','完整玩家区']),
  s('actions','行动','面对下注／五档快捷下注',['弃牌','跟注','加注','加时','快捷下注']),
+ s('delay-see','行动','延迟看牌',['本人翻牌','牌面加载回退'],'点击下一步模拟上家弃牌并轮到本人，检查两张手牌。'),
  s('check','行动','可让牌／弃牌确认',['让牌','可让牌时弃牌确认']),
  s('allin-call','行动','筹码不足跟注／全下',['跟注全下','金额边界']),
  s('straddle','行动','抓／不抓',['straddle','强抓位置']),
@@ -91,6 +92,10 @@ export function makeAuditSnapshot(o:AuditOptions):TableSnapshot {
  if(scene==='bring-out')state.menu!.retainType=2;
  const actor=Math.min(count,Math.max(1,o.actor||hero));
  const update=(fn:(p:Player)=>Player)=>{state.players=state.players.map(fn);};
+ if(scene==='delay-see'){
+  state.community=[];state.actingSeat=hero%count+1;
+  update(p=>({...p,cards:[0,0],action:''}));
+ }
  if(['actions','figma','check','raise','dealer-self','dealer-other','long','six'].includes(scene))Object.assign(state,{actions:['fold','call','raise','allin'],canAddTime:true,addTimeCost:10});
  if(scene==='check'){state.actions=['fold','check','raise','allin'];state.betting!.call=0;}
  if(scene==='allin-call'){state.actions=['fold','allin'];state.betting!.allIn=100;update(p=>p.seat===hero?{...p,chips:100}:p);}

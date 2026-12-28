@@ -10,14 +10,12 @@
 }
 
 /* The Cocos atlases contain four suits in rows, with A to K across each row. */
-.mx-game[data-skin-family="fishbase"] .mx-card[data-sprite^="raw/cards/"] {
-  --fish-faces: url('./cards/deck-0.png');
+/* Until the matching atlas is decoded, keep the preloaded SpriteAtlas face. */
+.mx-game[data-skin-family="fishbase"][data-faces-0] .mx-card[data-sprite^="raw/cards/"]:not([data-card-value="0"]):not([data-sprite$="/88.png"]) {
+  background: var(--fish-faces-0) var(--card-face-position) / 1300% 400% no-repeat !important;
 }
-.mx-game[data-skin-family="fishbase"] .mx-card[data-sprite^="raw/cards1/"] {
-  --fish-faces: url('./cards/deck-1.png');
-}
-.mx-game[data-skin-family="fishbase"] .mx-card:not([data-card-value="0"]):is([data-sprite^="raw/cards/"], [data-sprite^="raw/cards1/"]):not([data-sprite$="/88.png"]) {
-  background: var(--fish-faces) var(--card-face-position) / 1300% 400% no-repeat !important;
+.mx-game[data-skin-family="fishbase"][data-faces-1] .mx-card[data-sprite^="raw/cards1/"]:not([data-card-value="0"]):not([data-sprite$="/88.png"]) {
+  background: var(--fish-faces-1) var(--card-face-position) / 1300% 400% no-repeat !important;
 }
 .mx-game[data-skin-family="fishbase"] .mx-card[data-card-value="0"][data-card-back="original"] {
   background: url('./cards/back.png') center / 100% 100% no-repeat !important;

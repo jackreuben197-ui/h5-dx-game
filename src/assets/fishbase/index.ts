@@ -9,6 +9,7 @@ import { fishbaseChipArt } from './chips.js';
 import { positionTopBet } from './topBet.js';
 import { positionDealer } from './dealer.js';
 import { fishbaseFeltPalette } from './feltPalette.js';
+import { FaceDecks } from './FaceDecks.js';
 import './table.css';
 import './table-icons.css';
 import './betting.css';
@@ -35,11 +36,21 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
       preferences.originalCardBackPreview = new URL('./cards/back.png', import.meta.url).href;
       preferences.setFeaturedCardBacks(NEX_CARD_BACKS);
       preferences.setDefaultDesk(catalog.ids[0]);
+      let faces: FaceDecks | undefined;
       const client = style1.createClient(container, {
         ...options,
+        onState(state) {
+          if (state.phase === 'loading') faces ??= new FaceDecks(client.element, preferences);
+          if (state.phase === 'hidden' || state.phase === 'error' || state.phase === 'destroyed') {
+            faces?.destroy();
+            faces = undefined;
+          }
+          options.onState?.(state);
+        },
         minimumLoadingMs: options.minimumLoadingMs ?? 2000,
         preferences,
         ui: {
+          prepareDeckPreviews: () => { faces?.ensure(0); faces?.ensure(1); },
           createLayout: id => createFishbaseLayout(id, preferences.appearance.chipStyle),
           effects: fishEffects,
           profilePropIcons: {

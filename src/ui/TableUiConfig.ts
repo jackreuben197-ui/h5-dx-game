@@ -45,6 +45,7 @@ export function selectedDeskId(saved: number, catalog?: StaticDeskCatalog): numb
 
 /** Product UI implementations consume the shared MX layout preference. */
 export interface TableUiConfig {
+  prepareDeckPreviews?(): void;
   createLayout(preference: TableLayoutId): TableLayout;
   positionTopBet?(table: HTMLElement, pot: HTMLElement): void;
   /** True while the seat is moving and its board clearance needs another frame. */

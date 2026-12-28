@@ -393,7 +393,11 @@ export class PersonalSettingsView {
     const fixed=this.panel.offsetHeight-this.body.clientHeight;
     this.root.dataset.short=String(fixed+this.body.scrollHeight>this.frameHeight-config.layout.heightGap);
   }
-  open():void{this.focus=document.activeElement instanceof HTMLElement?document.activeElement:undefined;this.root.hidden=false;this.selectTab(0);this.tabs[0]?.focus({preventScroll:true});}
+  open():void{
+    this.ui?.prepareDeckPreviews?.();
+    this.focus=document.activeElement instanceof HTMLElement?document.activeElement:undefined;
+    this.root.hidden=false;this.selectTab(0);this.tabs[0]?.focus({preventScroll:true});
+  }
   close():void{this.generation++;this.pendingChoice=undefined;this.panel.removeAttribute('aria-busy');this.root.hidden=true;this.focus?.focus({preventScroll:true});}
   destroy():void{this.generation++;this.off.forEach(off=>off());this.root.remove();}
 }

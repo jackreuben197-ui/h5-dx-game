@@ -62,6 +62,17 @@ export class AuditHost implements RoomHost {
  async command(_target:RoomTarget,action:Action,signal:AbortSignal,amount?:number){signal.throwIfAborted();const s=this.state,p=s.players.find(p=>p.seat===s.mySeat);if(!p||!s.actions.includes(action))return;const paid=action==='call'?s.betting?.call??0:action==='raise'||action==='allin'?amount??p.chips:action==='straddle'?s.betting?.straddle??0:0;const label={fold:'弃牌',call:'跟注',raise:'加注',allin:'全下',check:'让牌',straddle:'抓'}[action];this.publish({actions:[],pot:s.pot+paid,players:s.players.map(x=>x===p?{...x,folded:action==='fold',chips:Math.max(0,p.chips-paid),roundBet:(p.roundBet??0)+paid,action:label}:x)});this.log(`本地操作成功：${label}`);}
  async showdown(_t:RoomTarget,index:number){const me=this.state.mySeat;this.publish({players:this.state.players.map(p=>p.seat===me?{...p,showCardsSelection:p.cards.map((_,i)=>i===index?(p.showCardsSelection?.[i]?0:1):p.showCardsSelection?.[i]??0)}:p)});}
  next(){
+  if(this.options.scene==='delay-see'){
+   const {mySeat,actingSeat,players}=this.state;
+   if(actingSeat===mySeat){
+    const {players,actingSeat}=makeAuditSnapshot(this.options);
+    this.publish({players,actingSeat,actions:[],handNum:this.state.handNum+1},'sync');return;
+   }
+   this.publish({actingSeat:mySeat,actions:['fold','call','raise'],
+    players:players.map(p=>p.seat===mySeat?{...p,cards:[14,29]}:
+     p.seat===actingSeat?{...p,folded:true,action:'弃牌',cards:[]}:p)});
+   return;
+  }
   if(this.options.scene==='folded'){if(!this.state.handEnded)this.publish({handEnded:true,players:this.state.players.map(p=>p.seat===this.state.mySeat?{...p,cards:p.cards.map((c,i)=>p.showCardsSelection?.[i]?c:0)}:p)});else this.reset();return;}
   this.step=(this.step+1)%8;
   if(this.step===1){const playing=!!this.timer;this.reset();this.step=1;if(playing)this.play();return;}
