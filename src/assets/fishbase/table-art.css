@@ -10,12 +10,45 @@
 }
 
 /* The Cocos atlases contain four suits in rows, with A to K across each row. */
-/* Until the matching atlas is decoded, keep the preloaded SpriteAtlas face. */
-.mx-game[data-skin-family="fishbase"][data-faces-0] .mx-card[data-sprite^="raw/cards/"]:not([data-card-value="0"]):not([data-sprite$="/88.png"]) {
-  background: var(--fish-faces-0) var(--card-face-position) / 1300% 400% no-repeat !important;
+/* Only known, revealed faces participate. The artwork covers real text, so
+   losing either image during a hand needs no polling or extra reveal frame. */
+.mx-game[data-skin-family="fishbase"] .mx-card[data-face-label] {
+  container-type: inline-size;
+  background-image: none !important;
 }
-.mx-game[data-skin-family="fishbase"][data-faces-1] .mx-card[data-sprite^="raw/cards1/"]:not([data-card-value="0"]):not([data-sprite$="/88.png"]) {
-  background: var(--fish-faces-1) var(--card-face-position) / 1300% 400% no-repeat !important;
+.mx-game[data-skin-family="fishbase"] .mx-card[data-face-label]::before {
+  content: attr(data-face-label);
+  position: absolute;
+  inset: 3%;
+  display: grid;
+  place-content: center;
+  white-space: pre;
+  text-align: center;
+  font: bold 16px/1.12 Arial, sans-serif;
+  font-size: 48cqw;
+  letter-spacing: normal;
+  border-radius: 9%;
+  background: white;
+  color: #101010;
+  pointer-events: none;
+}
+.mx-game[data-skin-family="fishbase"] .mx-card:is([data-face-suit="1"],[data-face-suit="3"])::before {
+  color: #c00016;
+}
+.mx-game[data-skin-family="fishbase"] .mx-card[data-face-label]::after {
+  background: var(--card-base-face);
+  opacity: 1;
+  filter: none;
+}
+.mx-game[data-skin-family="fishbase"][data-faces-0] .mx-card[data-face-label][data-sprite^="raw/cards/"]::after {
+  background: var(--fish-faces-0) var(--card-face-position) / 1300% 400% no-repeat, var(--card-base-face);
+}
+.mx-game[data-skin-family="fishbase"][data-faces-1] .mx-card[data-face-label][data-sprite^="raw/cards1/"]::after {
+  background: var(--fish-faces-1) var(--card-face-position) / 1300% 400% no-repeat, var(--card-base-face);
+}
+.mx-game[data-skin-family="fishbase"] .mx-card[data-face-label].mx-card-dimmed::before,
+.mx-game[data-skin-family="fishbase"] .mx-card[data-face-label].mx-card-dimmed::after {
+  filter: brightness(.498);
 }
 .mx-game[data-skin-family="fishbase"] .mx-card[data-card-value="0"][data-card-back="original"] {
   background: url('./cards/back.png') center / 100% 100% no-repeat !important;

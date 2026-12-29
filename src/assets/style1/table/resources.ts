@@ -9,7 +9,7 @@ import settings from '../../../data/TexasGamePersonalSettings.js';
 import { LoadingAssets } from '../LoadingAssets.js';
 import { i18nMgr } from '../../../i18n/i18nMgr.js';
 import { resources } from 'virtual:mx-images';
-import { effectiveDeskId, selectedDeskId, selectedSolidFelt, type StaticDeskCatalog } from '../../../ui/TableUiConfig.js';
+import { effectiveDeskId, selectedDeskId, selectedSolidFelt, type StaticDeskCatalog, type TableUiConfig } from '../../../ui/TableUiConfig.js';
 import { retainResourceFootprint } from '../../../logic/ResourceFootprint.js';
 export { resources };
 // Shared UI stays warm. Loading art and replaceable appearance assets have shorter lifetimes.
@@ -97,13 +97,17 @@ export function selectDesk(url: string) {
   if (lastDesk && lastDesk !== url) releaseImage(lastDesk);
   lastDesk = url;
 }
-export function selectDeck(type: number): string[] {
+export function selectDeck(type: number, retain?: TableUiConfig['retainFaceImages']): string[] {
   const index = type === 2 ? 1 : 0;
   const selected = imageURLs(decks[index]!);
+  if (retain) {
+    retain(selected);
+    return [];
+  }
   for (const url of imageURLs(decks[1-index]!)) if (!selected.includes(url)) releaseImage(url);
   return selected;
 }
-export async function prepare(report: (progress: number) => void, preferences = settings, catalog?: StaticDeskCatalog, effectsArt?: import('../../../ui/TableEffectArt.js').TableEffectArt, loadingImages = [LoadingAssets.background, LoadingAssets.track]): Promise<void> {
+export async function prepare(report: (progress: number) => void, preferences = settings, catalog?: StaticDeskCatalog, effectsArt?: import('../../../ui/TableEffectArt.js').TableEffectArt, loadingImages = [LoadingAssets.background, LoadingAssets.track], retain?: TableUiConfig['retainFaceImages']): Promise<void> {
   const start = performance.now();
   if (typeof __DX_BUILD_TIME__ === 'number') tableDiagnostic('dx.build', __DX_BUILD_TIME__);
   tableDiagnostic('dx.load', 0, 0);
@@ -112,7 +116,7 @@ export async function prepare(report: (progress: number) => void, preferences = 
   const solidFelt = selectedSolidFelt(preferences.tableAppearance, catalog, preferences.deskType);
   const selectedDesk = solidFelt ?? catalog?.image(deskType) ?? resources.desks[String(deskType)] ?? resources.desk;
   selectDesk(selectedDesk);
-  const urls=[...new Set([...loadingImages,...imageURLs(paths),...selectDeck(preferences.tableCardType),selectedDesk])];
+  const urls=[...new Set([...selectDeck(preferences.tableCardType, retain),...loadingImages,...imageURLs(paths),selectedDesk])];
   const tasks = urls.map(imageReady);
   // The loading view owns the visible images until the table replaces it.
   for (const url of loadingImages) releaseImage(url);

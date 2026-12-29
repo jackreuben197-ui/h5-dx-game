@@ -37,10 +37,15 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
       preferences.setFeaturedCardBacks(NEX_CARD_BACKS);
       preferences.setDefaultDesk(catalog.ids[0]);
       let faces: FaceDecks | undefined;
+      // The shared preload can finish before the first room is entered.
+      let baseUrls: readonly string[] = [];
       const client = style1.createClient(container, {
         ...options,
         onState(state) {
-          if (state.phase === 'loading') faces ??= new FaceDecks(client.element, preferences);
+          if (state.phase === 'loading' && !faces) {
+            faces = new FaceDecks(client.element, preferences);
+            faces.retain(baseUrls);
+          }
           if (state.phase === 'hidden' || state.phase === 'error' || state.phase === 'destroyed') {
             faces?.destroy();
             faces = undefined;
@@ -50,6 +55,11 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
         minimumLoadingMs: options.minimumLoadingMs ?? 2000,
         preferences,
         ui: {
+          faceImageStats: () => faces?.stats(),
+          retainFaceImages: urls => {
+            baseUrls = urls;
+            faces?.retain(urls);
+          },
           prepareDeckPreviews: () => { faces?.ensure(0); faces?.ensure(1); },
           createLayout: id => createFishbaseLayout(id, preferences.appearance.chipStyle),
           effects: fishEffects,

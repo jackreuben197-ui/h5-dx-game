@@ -96,7 +96,7 @@ export class PersonalSettingsView {
       const b=element('button','mx-settings-deck');b.type='button';b.setAttribute('aria-label',String(type));
       SpriteAtlas.paint(b,config.paths.settingsCardOption);const selected=element('span','mx-settings-card-selected');SpriteAtlas.paint(selected,config.paths.settingsCardSelected);b.append(selected);
       for(const value of (type===1?[10,56,42,28]:[57,41,22,13])){const card=element('span','mx-card');CardView.paint(card,value,false,type);b.append(card);}
-      b.onclick=()=>{void this.choose(async()=>{await AppearanceResources.cards(type);return()=>this.settings.setPokerCardTypeToStorage(type);});};
+      b.onclick=()=>{void this.choose(async()=>{await AppearanceResources.cards(type, this.ui?.retainFaceImages);return()=>this.settings.setPokerCardTypeToStorage(type);});};
       this.cards.push(b);decks.append(b);
     }
     const sizeHeading=this.heading('MX_DisplaySize');

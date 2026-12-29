@@ -46,6 +46,9 @@ export function selectedDeskId(saved: number, catalog?: StaticDeskCatalog): numb
 /** Product UI implementations consume the shared MX layout preference. */
 export interface TableUiConfig {
   prepareDeckPreviews?(): void;
+  /** Skins with image-independent faces can retain the base deck without blocking entry. */
+  retainFaceImages?(urls: readonly string[]): void;
+  faceImageStats?(): { count: number; bytes: number } | undefined;
   createLayout(preference: TableLayoutId): TableLayout;
   positionTopBet?(table: HTMLElement, pot: HTMLElement): void;
   /** True while the seat is moving and its board clearance needs another frame. */

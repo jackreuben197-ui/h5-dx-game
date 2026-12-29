@@ -7,6 +7,8 @@ import { i18nMgr } from '../../../../../i18n/i18nMgr.js';
 import type { CardEmphasis } from '../../../../../core/Settlement.js';
 import { SpriteAtlas } from '../../SpriteAtlas.js';
 import { element } from '../../dom.js';
+const ranks = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const suits = ['♠','♥','♣','♦'];
 export class CardView {
   readonly root = element('span', 'mx-card');
   constructor(value: number, smallBack = false, tableContext?: HTMLElement) { this.root.style.setProperty('--card-width',`${config.w}px`); this.root.style.setProperty('--card-height',`${config.h}px`); this.root.style.aspectRatio=`${config.w}/${config.h}`; CardView.paint(this.root, value, smallBack, undefined, tableContext); }
@@ -26,6 +28,13 @@ export class CardView {
     type=Number(root.dataset.cardPreview)||preferences.tableCardType;
     root.dataset.smallBack = String(smallBack);
     root.dataset.cardValue = String(value);
+    // A flight node may be reused for a back. Never retain a previous reveal.
+    if (root.hasAttribute('data-face-label')) {
+      delete root.dataset.faceLabel;
+      delete root.dataset.faceSuit;
+      root.style.removeProperty('--card-base-face');
+      root.style.removeProperty('--card-face-position');
+    }
     if (value === 0) {
       const back=renderedTableAppearance(tableContext,preferences).cardBack;
       root.dataset.cardBack = back;
@@ -43,6 +52,13 @@ export class CardView {
       root.style.setProperty('--card-face-position', `${(id % 13) * 100 / 12}% ${Math.floor(id / 13) * 100 / 3}%`);
     }
     SpriteAtlas.paint(root, path);
+    if (id >= 0 && id < 52 && rank >= 2 && Number.isInteger(value)) {
+      const suit = Math.floor(id / 13);
+      root.dataset.faceLabel = `${ranks[id % 13]}\n${suits[suit]}`;
+      root.dataset.faceSuit = String(suit);
+      const style = root.style;
+      style.setProperty('--card-base-face', `${style.backgroundImage} ${style.backgroundPosition} / ${style.backgroundSize} no-repeat`);
+    }
     i18nLabel.bind(root, () => value === 0 ? i18nMgr.Get("MX_CardBack", [], "牌背") : `${[i18nMgr.Get("UIIcon_Text", [], "黑桃"), i18nMgr.Get("MX_Hearts", [], "红桃"), i18nMgr.Get("UIIcon_Text3", [], "梅花"), i18nMgr.Get("MX_Diamonds", [], "方块")][Math.floor(value / 15)]}${rank}`, 'aria-label');
   }
 }

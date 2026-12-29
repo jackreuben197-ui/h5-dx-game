@@ -7,8 +7,8 @@ export class AppearanceResources {
     selectDesk(url);
     await imageReady(url); return url;
   }
-  static async cards(type: number): Promise<void> {
-    const urls = selectDeck(type);
+  static async cards(type: number, retain?: Parameters<typeof selectDeck>[1]): Promise<void> {
+    const urls = selectDeck(type, retain);
     await Promise.all(urls.map(imageReady));
   }
   static async prepareSelected(): Promise<void> {

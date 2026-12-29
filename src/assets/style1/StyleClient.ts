@@ -52,7 +52,7 @@ export class GameClient {
     const preload = new Preloader(async (report) => {
       await Promise.all([i18nMgr.initLanguage(), LoadingAssets.prepareFont()]);
       const loaded = await import('./table/view.js');
-      await loaded.prepare(report, options.preferences, options.ui?.staticDesks, options.ui?.effects, this.loading.preloadImages());
+      await loaded.prepare(report, options.preferences, options.ui?.staticDesks, options.ui?.effects, this.loading.preloadImages(), options.ui?.retainFaceImages);
       module = loaded;
       return loaded;
     });

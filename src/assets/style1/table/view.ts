@@ -122,6 +122,7 @@ export class TableView {
     if (flush) {
       const records = this.options.records, data = records?.data;
       const breakdown = imageBreakdown(this.root);
+      breakdown.cards += this.options.ui?.faceImageStats?.()?.bytes ?? 0;
       sendProbe('cr.assets', kb(breakdown.desk), kb(breakdown.cards), kb(breakdown.other), kb(breakdown.avatar),
         this.roundMotion?.activeCount ?? 0, this.root.getElementsByTagName('*').length);
       const rounds = data?.report;
@@ -220,6 +221,8 @@ export class TableView {
     try {
       this.sound.sampleDiagnostics();
       const images = imageStats(), spine = spineStats(this.root);
+      const faces = this.options.ui?.faceImageStats?.();
+      if (faces) { images.count += faces.count; images.bytes += faces.bytes; }
       const tracks = this.options.records?.media?.diagnosticTrackCounts ?? [0, 0, 0];
       tableDiagnostic('dx.resources', reason, images.count, Math.round(images.bytes / 1024),
         atlasCache.count, Math.round(atlasCache.bytes / 1024), spine.textures, Math.round(spine.bytes / 1024),
@@ -476,7 +479,7 @@ export class TableView {
         const felt = selectedFelt ?? classicFelt;
         const deskId = currentDeskId();
         skinDesk = solid ? undefined : catalog?.image(deskId);
-        const [url]=await Promise.all([AppearanceResources.desk(deskId, solid ? felt : skinDesk),AppearanceResources.cards(this.settings.tableCardType),appearance.cardBack==='original'?Promise.resolve():imageReady(cardBacks[appearance.cardBack]!)]);
+        const [url]=await Promise.all([AppearanceResources.desk(deskId, solid ? felt : skinDesk),AppearanceResources.cards(this.settings.tableCardType, options.ui?.retainFaceImages),appearance.cardBack==='original'?Promise.resolve():imageReady(cardBacks[appearance.cardBack]!)]);
         if(generation!==this.appearanceGeneration)return;
         if (skinDesk) this.root.dataset.skinDesk = String(deskId);
         else delete this.root.dataset.skinDesk;
