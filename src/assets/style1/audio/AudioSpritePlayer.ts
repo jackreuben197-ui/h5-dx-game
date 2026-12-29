@@ -4,6 +4,9 @@ import { media } from 'virtual:mx-media';
 import { mediaRange, type MediaRule } from './MediaRule.js';
 import { retainAudioVoice, retainResourceFootprint, setAudioContextState } from '../../../logic/ResourceFootprint.js';
 const MAX_VOICES = 16;
+const RESET_COOLDOWN_MS = 2000;
+const CLOCK_PROBE_MS = 250;
+const WAKE_TIMEOUT_MS = 500;
 /** One decoded buffer per pack, multiple independently stoppable voices. No game-engine dependency. */
 export class AudioSpritePlayer {
   private context?:AudioContext;
@@ -23,42 +26,105 @@ export class AudioSpritePlayer {
   get cachedCount(): number { return this.buffers.size; }
   private disposed=false;
   private footprints=new Set<()=>void>();
-  // The H5 receiver accepts dx.sound codes 1..8. Aggregate exceptional cases
-  // at the existing resource sample, without writing per dropped cue.
+  // H5 accepts two integers, 0..8 and 0..65535. Keep existing codes intact.
+  // Code 0: resume calls, silent starts, context resets and failed clock probes.
+  private recoveryCounts = new Uint16Array(4);
+  private recordRecovery(index: 0 | 1 | 2 | 3): void {
+    this.recoveryCounts[index] = Math.min(9999, this.recoveryCounts[index]! + 1);
+  }
   private count(code: number) { this.counts[code] = Math.min(65535, this.counts[code]! + 1); }
   sampleDiagnostics(): void {
+    this.recoveryCounts.forEach((count, index) => {
+      if (count) tableDiagnostic('dx.sound', 0, index * 10000 + count);
+    });
+    this.recoveryCounts.fill(0);
     for (let code = 3; code <= 8; code++) {
       if (this.counts[code]) tableDiagnostic('dx.sound', code, this.counts[code]!);
     }
     this.counts.fill(0);
   }
   private recoveryTimer?:ReturnType<typeof setTimeout>;
+  private nextReset = 0;
+  private stopWake?: () => void;
+  private resumeRequested = false;
+  private gestureTried = false;
   private needsReset=false;
   private checkAfterResume=false;
   private kickstart(context:AudioContext):void {
+    if (this.stopWake || typeof context.createBuffer !== 'function') return;
     try{
-      if(typeof context.createBuffer!=='function')return;
       const silent=context.createBuffer(1,1,22050);
       const source=context.createBufferSource();
+      const stop = () => {
+        if (this.stopWake !== stop) return;
+        this.stopWake = undefined;
+        clearTimeout(timer);
+        source.onended = null;
+        try { source.stop(); } catch { /* Already ended or not yet started. */ }
+        source.disconnect();
+      };
+      // A suspended audio clock may never deliver ended. Use a wall-clock limit.
+      const timer = setTimeout(stop, WAKE_TIMEOUT_MS);
+      this.stopWake = stop;
+      source.onended = stop;
       source.buffer=silent;source.connect(context.destination);source.start(0);
-    }catch{/* Best-effort iOS audio session wake. */}
+      this.recordRecovery(1);
+    }catch{ this.stopWake?.(); }
+  }
+  private cancelProbe(): void {
+    clearTimeout(this.recoveryTimer);
+    this.recoveryTimer = undefined;
+    this.resumeRequested = false;
+    this.gestureTried = false;
+    this.stopWake?.();
   }
   private probeClock(target:AudioContext):void {
-    clearTimeout(this.recoveryTimer);
+    // Input events must not postpone an existing check indefinitely.
+    if (this.recoveryTimer !== undefined) return;
     const before=typeof target.currentTime==='number'?target.currentTime:null;
     this.recoveryTimer=setTimeout(()=>{
       this.recoveryTimer=undefined;
-      if(this.disposed||this.context!==target)return;
+      this.gestureTried = false;
+      if(this.disposed||this.context!==target||this.muted||globalThis.document?.hidden)return;
       const state=target.state as string;
       const frozen=before!==null && typeof target.currentTime==='number' && target.currentTime<=before;
-      if(state!=='running'||frozen)this.needsReset=true;
-    },250);
+      this.needsReset = state !== 'running' || frozen;
+      if (this.needsReset) this.recordRecovery(3);
+    },CLOCK_PROBE_MS);
+  }
+  private resume(ctx: AudioContext, gesture: boolean): void {
+    if (this.needsReset) return;
+    this.probeClock(ctx);
+    const firstGesture = gesture && !this.gestureTried;
+    this.gestureTried ||= gesture;
+    // A rejected automatic attempt may retry once inside the first gesture.
+    // Never attach another resume to an unresolved request on the same context.
+    if (!this.resuming && (!this.resumeRequested || firstGesture)) {
+      this.resumeRequested = true;
+      this.recordRecovery(0);
+      try {
+        const attempt = ctx.resume();
+        this.resuming = attempt;
+        void attempt.catch(() => {
+          if (this.context === ctx && this.resuming === attempt) this.count(8);
+        }).finally(() => {
+          if (this.resuming === attempt) this.resuming = undefined;
+        });
+      } catch { this.count(8); }
+    }
+    if (firstGesture) this.kickstart(ctx);
   }
   private stateChanged = () => {
     const state: string | undefined = this.context?.state;
     setAudioContextState(state ?? null);
     if (state === 'running') {
       this.resuming = undefined;
+      // Another interruption can arrive within the previous clock probe.
+      this.resumeRequested = this.gestureTried = false;
+      if (this.needsReset && this.context && !this.muted && !globalThis.document?.hidden) {
+        this.needsReset = false;
+        this.probeClock(this.context);
+      }
       return;
     }
     this.stop();
@@ -68,8 +134,7 @@ export class AudioSpritePlayer {
     }
   };
   private releaseContext(): void {
-    clearTimeout(this.recoveryTimer);
-    this.recoveryTimer = undefined;
+    this.cancelProbe();
     this.needsReset = this.checkAfterResume = false;
     this.resuming = undefined;
     this.stop();
@@ -90,8 +155,8 @@ export class AudioSpritePlayer {
     setAudioContextState(null);
   }
   suspend(): void {
-    clearTimeout(this.recoveryTimer);
-    this.recoveryTimer = undefined;
+    this.cancelProbe();
+    this.needsReset = false;
     this.stop();
     if (!this.context) return;
     this.checkAfterResume = true;
@@ -99,14 +164,19 @@ export class AudioSpritePlayer {
   }
   setMuted(muted: boolean) {
     this.muted = muted;
-    if (muted) this.stop();
+    if (muted) { this.cancelProbe(); this.needsReset = false; this.stop(); }
   }
   unlock(gesture = false): boolean {
     if (this.disposed || this.muted || globalThis.document?.hidden) return false;
     const state: string | undefined = this.context?.state;
-    const reset = state === 'closed' || (gesture && (this.needsReset || state === 'interrupted'));
+    const wantsReset = state === 'closed' || (gesture && (this.needsReset || state === 'interrupted'));
+    const reset = wantsReset && performance.now() >= this.nextReset;
     // iOS must see the replacement context inside the original gesture.
-    if (reset) this.releaseContext();
+    if (reset) {
+      this.nextReset = performance.now() + RESET_COOLDOWN_MS;
+      this.recordRecovery(2);
+      this.releaseContext();
+    }
     if (!this.context) {
       this.context = new AudioContext();
       if (this.context.addEventListener) this.context.addEventListener('statechange', this.stateChanged);
@@ -115,17 +185,11 @@ export class AudioSpritePlayer {
     const ctx = this.context;
     setAudioContextState(ctx.state);
     if (ctx.state !== 'running' && ctx.state !== 'closed') {
-      if (!this.resuming || gesture) {
-        const attempt = ctx.resume();
-        this.resuming = attempt;
-        void attempt.catch(() => this.count(8)).finally(() => {
-          if (this.resuming === attempt) this.resuming = undefined;
-        });
-        this.probeClock(ctx);
-      }
-      if (gesture) this.kickstart(ctx);
+      this.checkAfterResume = false;
+      this.resume(ctx, gesture);
     } else if (reset && gesture) {
       this.kickstart(ctx);
+      this.probeClock(ctx);
     } else if (this.checkAfterResume) {
       this.checkAfterResume = false;
       this.probeClock(ctx);

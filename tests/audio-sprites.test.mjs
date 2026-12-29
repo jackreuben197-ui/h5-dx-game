@@ -57,7 +57,7 @@ test('suspended or iOS interrupted AudioContext attempts resume and never accumu
   const env=environment(t,state),p=new AudioSpritePlayer();env.finish();
   for(let i=0;i<25;i++){p.play('audio/a.wav');await tick();}
   await tick();
-  assert.ok(env.resumes()>=25,`expected resume attempts in ${state}`);
+  assert.equal(env.resumes(),1,`one resume per interruption in ${state}`);
   assert.equal(env.sources.length,0,`no source nodes should be created while ${state}`);
   assert.deepEqual(audioFootprint(),{activeVoices:0,contextState:state});
   p.destroy();
@@ -78,6 +78,8 @@ test('transitioning AudioContext to interrupted stops active voices and concurre
 
 test('gesture unlock synchronously recreates a wedged iOS interrupted or frozen-clock AudioContext',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});
+ let now = 0;
+ t.mock.method(performance,'now',()=>now);
  const oldContext=globalThis.AudioContext,oldFetch=globalThis.fetch;
  const contexts=[],sources=[];
  globalThis.fetch=async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(8)});
@@ -109,13 +111,81 @@ test('gesture unlock synchronously recreates a wedged iOS interrupted or frozen-
  await tick();
  assert.equal(sources.length,1);
  assert.equal(audioFootprint().activeVoices,1);
- // Also verify immediate synchronous recreate when already interrupted on gesture
+ // Repeated gestures inside the cooldown must not churn contexts.
  contexts[1].state='interrupted';
- p.unlock(true);
+ now = 1999;
+ for (let i=0;i<60;i++) assert.equal(p.unlock(true),false);
+ assert.equal(contexts.length,2);
+ now = 2000;
+ assert.equal(p.unlock(true),true);
  assert.equal(contexts.length,3);
  assert.equal(contexts[1].closed,true);
  p.destroy();
  assert.deepEqual(audioFootprint(),{activeVoices:0,contextState:null});
+});
+
+test('the first interrupted gesture still resets immediately, without a deferred rebuild', t => {
+  const env=environment(t,'interrupted'), p=new AudioSpritePlayer();
+  t.after(()=>p.destroy());
+  p.unlock();
+  const old=env.context();
+  assert.equal(p.unlock(true),true);
+  assert.equal(old.state,'closed');
+  assert.notEqual(env.context(),old);
+  assert.equal(p.unlock(true),false);
+});
+
+test('failed automatic resume gets one real gesture retry and reports bounded counters',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const env=environment(t), p=new AudioSpritePlayer();
+  const win=globalThis.window;
+  globalThis.window=new EventTarget();
+  t.after(()=>{p.destroy(); if(win===undefined)delete globalThis.window;else globalThis.window=win;});
+  const rows=[];
+  window.addEventListener('dx:table-diagnostic',e=>rows.push(e.detail.values));
+  p.unlock();
+  const ctx=env.context();
+  ctx.state='suspended';
+  ctx.createBuffer=()=>({});
+  let resumes=0;
+  ctx.resume=async()=>{resumes++;throw new Error('blocked');};
+  p.unlock();await tick();
+  for(let i=0;i<60;i++){p.unlock(true);await tick();}
+  assert.equal(resumes,2);
+  assert.equal(env.sources.length,1);
+  assert.equal(p.activeCount,0);
+  t.mock.timers.tick(500);
+  assert.ok(env.sources[0].stopped);
+  assert.equal(env.sources[0].onended,null);
+  p.sampleDiagnostics();p.sampleDiagnostics();
+  assert.deepEqual(rows,[[0,2],[0,10001],[0,30001],[8,2]]);
+});
+
+test('a completed wake does not repeat during a touch or outlive mute and teardown', async t => {
+  const env=environment(t,'suspended'),p=new AudioSpritePlayer();
+  t.after(()=>p.destroy());
+  p.unlock();
+  const ctx=env.context();
+  ctx.createBuffer=()=>({});
+  p.unlock(true);
+  const first=env.sources[0];
+  first.onended();
+  assert.equal(first.onended,null);
+  assert.ok(first.stopped);
+  await tick();
+  p.unlock(true);
+  assert.equal(env.sources.length,1);
+  p.suspend();
+  p.unlock(true);
+  p.setMuted(true);
+  assert.ok(env.sources[1].stopped);
+  p.unlock(true);
+  assert.equal(env.sources.length,2);
+  p.setMuted(false);
+  p.unlock(true);
+  p.destroy();
+  assert.ok(env.sources[2].stopped);
+  assert.equal(env.sources[2].onended,null);
 });
 
 test('interrupted or suspended audio never queues old sounds behind a pending resume', async t => {

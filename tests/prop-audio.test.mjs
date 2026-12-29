@@ -19,7 +19,7 @@ const {TableSound, PropSoundCache, resourceFootprint} = await import('data:text/
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const sample = () => ({ length: 10, numberOfChannels: 2, duration: 1 });
 
-async function fixture(t) {
+async function fixture(t, tableSounds) {
   const requests = [], sources = [], native = [], contexts = [];
   const old = new Map(['document','Audio','AudioContext','fetch'].map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   globalThis.document = Object.assign(new EventTarget(), {
@@ -53,7 +53,7 @@ async function fixture(t) {
     }
     async close() { this.state = 'closed'; }
   };
-  const table = new TableSound(), owner = new Set();
+  const table = new TableSound(tableSounds), owner = new Set();
   t.after(() => {
     table.destroy();
     for (const [k,d] of old) {
@@ -169,6 +169,52 @@ test('foreground and user gestures recover interrupted audio without replaying h
   assert.equal(attempts, 1);
   assert.equal(contexts.length, 2);
   assert.equal(table.activeCount, 0);
+});
+
+test('a stuck resume survives a gesture burst with one pending request and one wake per context', async t => {
+  const {table,context,contexts,sources,requests} = await fixture(t, {deal:'/deal.wav'});
+  t.mock.timers.enable({apis:['setTimeout']});
+  let now = 0, calls = 0;
+  t.mock.method(performance, 'now', () => now);
+  const gate = Promise.withResolvers();
+  const proto = Object.getPrototypeOf(context);
+  proto.createBuffer = () => ({silent:true});
+  proto.resume = () => { calls++; return gate.promise; };
+  document.hidden = true;
+  document.dispatchEvent(new Event('visibilitychange'));
+  context.state = 'suspended';
+  document.hidden = false;
+  document.dispatchEvent(new Event('visibilitychange'));
+  const tap = () => {
+    for (const name of ['pointerdown','touchend','click']) document.dispatchEvent(new Event(name));
+  };
+  for (let i = 0; i < 20; i++) {
+    tap();
+    for (let j = 0; j < 10; j++) table.cue('deal');
+    now += 10;
+    t.mock.timers.tick(10);
+  }
+  assert.equal(calls,1);
+  assert.equal(sources.length,1);
+  assert.equal(requests.length,0);
+  assert.equal(table.activeCount,0);
+  // Gesture traffic must not postpone the original 250 ms watchdog.
+  now += 50;
+  t.mock.timers.tick(50);
+  tap();
+  assert.equal(contexts.length,2);
+  assert.equal(context.state,'closed');
+  assert.ok(sources[0].stopped && sources[0].disconnected);
+  assert.equal(sources.length,2);
+  gate.reject(new Error('late result from the closed context'));
+  await flush();
+  assert.equal(contexts[1].state,'running');
+  document.hidden = true;
+  document.dispatchEvent(new Event('visibilitychange'));
+  assert.ok(sources[1].stopped && sources[1].disconnected);
+  assert.equal(sources[1].onended,null);
+  tap();
+  assert.equal(sources.length,2);
 });
 
 test('lost prop and emoji callbacks clear both the table and external owner', async t => {
