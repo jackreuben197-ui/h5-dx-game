@@ -266,7 +266,7 @@ export class TableView {
   private entryObserver=new ResizeObserver(()=>this.queueEntryButtons());
   private onVisible = () => {
     if (!document.hidden) this.relayout();
-    else { this.roundMotion?.cancel(3); this.clearPotCollection(); }
+    else { this.opening?.cancelObscuredSquid(); this.roundMotion?.cancel(3); this.clearPotCollection(); }
   };
   constructor(
     command: (action: Action, amount?: number) => Promise<void>,
@@ -286,7 +286,9 @@ export class TableView {
     else this.effects = new SpineEffects(this.above, options.ui?.effects?.seats);
     const clips = options.ui?.effects?.opening;
     if (clips && (!this.reducedRendering || clips.squid.lightweight || clips.critical.lightweight)) {
-      this.opening = new OpeningSpineEffect(this.above, clips, this.reducedRendering);
+      this.opening = new OpeningSpineEffect(this.above, clips, this.reducedRendering, () =>
+        this.report?.root.hidden === false || this.history?.root.hidden === false ||
+        this.playerInfo?.root.hidden === false || this.report?.profileRoot.hidden === false);
     }
     if (options.ui?.chipArt) this.root.dataset.chipStyle = this.settings.appearance.chipStyle;
     this.layout=(options.ui??defaultTableUi).createLayout(this.tableAppearance.layout);
@@ -609,6 +611,7 @@ export class TableView {
       if (this.menu.overlay.getAttribute('aria-hidden') === 'false') mask |= 1 << 16;
       if (mask !== previous) {
         previous = mask;
+        this.opening?.cancelObscuredSquid();
         tableDiagnostic('dx.panels', mask);
       }
     };

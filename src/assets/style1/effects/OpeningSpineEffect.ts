@@ -10,12 +10,18 @@ export class OpeningSpineEffect {
   private active = new Map<Opening, SpecialTrace>();
   private images = new Map<Opening, () => void>();
   private dead = false;
-  constructor(private layer: HTMLElement, private clips: TableEffectArt['opening'], private reduced = false) {}
+  constructor(private layer: HTMLElement, private clips: TableEffectArt['opening'], private reduced = false,
+    private squidCovered: () => boolean = () => false) {}
+  // A hidden opening is consumed by SquidView. Never replay it on dismissal or resume.
+  cancelObscuredSquid(): void {
+    if (this.reduced && this.images.has('squid') && (this.layer.ownerDocument.hidden || this.squidCovered())) {
+      this.stop('squid');
+    }
+  }
   forKind(kind: Opening): OpeningSpineEffect | undefined {
     return !this.reduced || this.clips[kind].lightweight ? this : undefined;
   }
-  private anchor() {
-    const r = this.layer.getBoundingClientRect();
+  private anchor(r = this.layer.getBoundingClientRect()) {
     const unit = Math.min(r.width / 1242, r.height / 2208);
     return {x: r.left + r.width / 2, y: r.top + r.height / 2 - 144 * unit, scale: unit, maxSize: 900 * unit};
   }
@@ -29,7 +35,7 @@ export class OpeningSpineEffect {
     image.style.cssText = 'position:absolute;left:50%;height:auto;max-width:none;transform:translate(-50%,-50%);pointer-events:none';
     // Use the same screen-space anchor as Spine, including when the stage is scaled.
     const position = () => {
-      const r = this.layer.getBoundingClientRect(), anchor = this.anchor();
+      const r = this.layer.getBoundingClientRect(), anchor = this.anchor(r);
       if (!r.width || !r.height) return;
       image.style.width = (100 * clip.width * anchor.scale / r.width) + '%';
       image.style.top = (100 * (anchor.y - r.top) / r.height) + '%';
@@ -37,6 +43,7 @@ export class OpeningSpineEffect {
     const resize = new ResizeObserver(position);
     let timer: ReturnType<typeof setTimeout>;
     const dispose = (reason: 'finished' | 'cancelled' | 'failed' = 'cancelled') => {
+      if (this.images.get(kind) !== dispose) return;
       clearTimeout(timer);
       resize.disconnect();
       image.onload = image.onerror = null;
@@ -46,8 +53,21 @@ export class OpeningSpineEffect {
       trace.release(reason);
     };
     this.images.set(kind, dispose);
-    image.onload = () => { trace.playing(); timer = setTimeout(() => dispose('finished'), clip.duration); };
-    image.onerror = () => { dispose('failed'); tableDiagnostic('dx.asset', 4, 2); };
+    image.onload = () => {
+      if (this.images.get(kind) !== dispose || !image.onload) return;
+      image.onload = null;
+      clearTimeout(timer);
+      trace.playing();
+      timer = setTimeout(() => dispose('finished'), clip.duration);
+    };
+    const failed = () => {
+      if (this.images.get(kind) !== dispose) return;
+      dispose('failed');
+      tableDiagnostic('dx.asset', 4, 2);
+    };
+    image.onerror = failed;
+    // Also release the observer if the resource never fires load/error.
+    timer = setTimeout(failed, 10000);
     position();
     resize.observe(this.layer);
     this.layer.append(image);
@@ -55,6 +75,8 @@ export class OpeningSpineEffect {
   }
   play(kind: Opening): void {
     if (this.dead) return;
+    if (this.reduced && kind === 'squid' &&
+        (this.images.has(kind) || this.layer.ownerDocument.hidden || this.squidCovered())) return;
     this.stop(kind);
     if (this.reduced) return this.playImage(kind);
     const request = new SpecialTrace(kind, 'spine');

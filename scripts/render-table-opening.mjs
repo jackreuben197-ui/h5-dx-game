@@ -5,7 +5,7 @@ const { chromium } = await import(process.env.MX_PLAYWRIGHT_MODULE || 'playwrigh
 // node scripts/render-table-opening.mjs squid|critical
 const clips = {
   // Keep the Spine framing and 20 fps playback, reduce decoded pixels on the lightweight path.
-  squid: { path: 'squid/SquidGame', width: 512, height: 176, designWidth: 2048, scale: 0.1, duration: 1100 },
+  squid: { path: 'squid/SquidGame', width: 384, height: 132, designWidth: 2048, scale: 0.1, duration: 1100, supersample: 3 },
   critical: { path: 'critical/quanji', width: 240, height: 480, designWidth: 480, scale: 1, duration: 1300, fit: 900 },
 };
 const clip = clips[process.argv[2]];
@@ -16,7 +16,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH,
 try {
   const page = await browser.newPage();
   await page.addScriptTag({ content: source.replace('export default spine;', 'window.spine = spine;') });
-  const { width, height } = clip, step = 50;
+  const { width, height, supersample = 1 } = clip, step = 50;
   const frames = await page.evaluate(async ({ atlas, skel, png, width, height, step, designWidth, scale, fit }) => {
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -76,9 +76,11 @@ try {
       frames.push(canvas.toDataURL().split(',')[1]);
     }
     return frames;
-  }, { ...clip, step, atlas: await readFile(base + '.atlas', 'utf8'),
+  }, { ...clip, width: width * supersample, height: height * supersample, step, atlas: await readFile(base + '.atlas', 'utf8'),
     skel: await readFile(base + '.skel', 'base64'), png: await readFile(base + '.png', 'base64') });
-  const pixels = await Promise.all(frames.map(frame => sharp(Buffer.from(frame, 'base64')).ensureAlpha().raw().toBuffer()));
+  // Antialias the transparent edges offline, keeping only the final resolution on the device.
+  const pixels = await Promise.all(frames.map(frame => sharp(Buffer.from(frame, 'base64'))
+    .resize(width, height).ensureAlpha().raw().toBuffer()));
   if (pixels.length * step !== clip.duration || !pixels[10].some((v, i) => i % 4 === 3 && v > 200)) throw new Error('Unexpected opening animation');
   const result = await sharp(Buffer.concat(pixels), { raw: { width, height: height * frames.length, channels: 4, pageHeight: height } })
     .webp({ quality: 86, effort: 5, loop: 1, delay: frames.map(() => step), mixed: true })

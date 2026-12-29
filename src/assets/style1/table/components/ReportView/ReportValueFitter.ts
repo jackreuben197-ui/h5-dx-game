@@ -21,13 +21,17 @@ export class ReportValueFitter {
         if (this.frame) return;
         this.frame = requestAnimationFrame(() => {
             this.frame = 0;
+            // Read every width before changing any transform on the open report.
+            const updates: [HTMLElement, string][] = [];
             for (const [viewport, text] of this.values) {
                 const available = viewport.clientWidth;
                 const natural = text.offsetWidth;
                 if (!available || !natural) continue;
                 const scale = Math.min(1, available / natural);
-                text.style.transform = `scale(${scale})`;
+                const transform = `scale(${scale})`;
+                if (text.style.transform !== transform) updates.push([text, transform]);
             }
+            for (const [text, transform] of updates) text.style.transform = transform;
         });
     }
 

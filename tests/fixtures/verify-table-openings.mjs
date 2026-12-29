@@ -2,16 +2,57 @@ import assert from 'node:assert/strict';
 import sharp from 'sharp';
 const { chromium, devices } = await import(process.env.MX_PLAYWRIGHT_MODULE || 'playwright-core');
 const openings = [
-  { button: '播放鱿鱼开场', file: 'squid/SquidGame.webp', duration: 1100, width: 2048, pixels: 512 },
+  { button: '播放鱿鱼开场', file: 'squid/SquidGame.webp', duration: 1100, width: 2048, pixels: 384 },
   { button: '播放暴击开场', file: 'critical/quanji.webp', duration: 1300, width: 480, pixels: 240 },
 ];
 for (const clip of openings) {
   const meta = await sharp('src/assets/fishbase/effects/' + clip.file, { animated: true }).metadata();
   assert.ok(meta.hasAlpha && meta.pages > 1);
+  if (clip.file.startsWith('squid')) {
+    assert.deepEqual([meta.width, meta.pageHeight, meta.pages], [384, 132, 22]);
+    assert.ok(meta.delay.every(ms => ms === 50));
+  }
   assert.equal(meta.loop, 1);
   assert.equal(meta.delay.reduce((sum, ms) => sum + ms, 0), clip.duration);
 }
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--mute-audio', '--enable-unsafe-swiftshader'] });
+async function verifyCoveredSquid(page, play, image) {
+  const starts = () => page.evaluate(() => window.specialEvents.filter(([k,,s]) => k === 1 && s === 1).length);
+  const click = selector => page.locator(selector).first().evaluate(el => el.click());
+  for (const [trigger, overlay] of [
+    ['.mx-nav-button[data-action="report"]', '.mx-report-overlay'],
+    ['.mx-nav-button[data-action="replay"]', '.mx-history-overlay'],
+    ['.mx-seat:not(.mx-seat-mine) .mx-avatar-hit', '.mx-player-profile-overlay'],
+  ]) {
+    await play();
+    await image.waitFor({ state: 'visible', timeout: 2500 });
+    await click(trigger);
+    const panel = page.locator(overlay + ':not([hidden])').first();
+    await panel.waitFor({ state: 'visible', timeout: 2500 });
+    await image.waitFor({ state: 'detached', timeout: 500 });
+    const before = await starts();
+    await play();
+    await panel.evaluate(el => el.click());
+    await panel.waitFor({ state: 'hidden', timeout: 1500 });
+    assert.equal(await starts(), before, overlay + ' must consume the opening without decoding or replaying it');
+    assert.equal(await image.count(), 0);
+  }
+  await play();
+  await image.waitFor({ state: 'visible', timeout: 2500 });
+  const before = await starts();
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await image.waitFor({ state: 'detached', timeout: 500 });
+  await play();
+  await page.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  assert.equal(await starts(), before);
+  assert.equal(await image.count(), 0);
+}
 try {
   for (const standalone of [true, false]) {
     const page = await browser.newPage({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
@@ -73,6 +114,10 @@ try {
         const stages = events.filter(row => row[0] === kind && row[1] === 1).map(row => row[2]);
         assert.deepEqual(stages.slice(-5), [1, 2, 3, 4, 7]);
         if (layout === 'balanced') {
+          if (kind === 1) {
+            assert.deepEqual(stages, [1, 2, 3, 4, 7], 'overlapping triggers must reuse the running WebP');
+            await verifyCoveredSquid(page, play, image);
+          }
           await play();
           await image.waitFor({ state: 'visible' });
           const playing = await image.elementHandle();
