@@ -6,6 +6,7 @@ export const auditScenarios:AuditScenario[]=[
  s('friend-invite','朋友桌','七位邀请码与整框复制',['四布局','前导零','Jackpot互斥','复制提示'],'点击框左侧、文字和复制图标；切换布局检查与底池、头像及公共牌的间距。'),
  s('figma','设计','Figma 八人桌／本人庄家',['8人桌','本人庄家','BB','完整玩家区']),
  s('actions','行动','面对下注／五档快捷下注',['弃牌','跟注','加注','加时','快捷下注']),
+ s('single-pot','行动','总底池和已归集主池',['总底池 18','主池 12','本轮下注 6']),
  s('delay-see','行动','延迟看牌',['本人翻牌','牌面加载回退'],'点击下一步模拟上家弃牌并轮到本人，检查两张手牌。'),
  s('check','行动','可让牌／弃牌确认',['让牌','可让牌时弃牌确认']),
  s('allin-call','行动','筹码不足跟注／全下',['跟注全下','金额边界']),
@@ -82,6 +83,12 @@ export function makeAuditSnapshot(o:AuditOptions):TableSnapshot {
  const names=['本人昵称','左下玩家','长昵称ABCDEFGHIJKLMN','左上玩家','顶部甲','顶部乙','右上玩家','右侧玩家','右下玩家'];
  const players:Player[]=Array.from({length:count},(_,i)=>({seat:i+1,userRid:100+i,name:o.long||scene==='long'?'Long nickname 玩家ABCDEFGHIJK':names[i]!,chips:o.long||scene==='long'?123456789:20000+i*137,avatar:scene==='zero'?'':new URL('../../src/assets/style1/resources/raw/ui/avatar.png',import.meta.url).href,cards:i+1===hero?[14,29,44,59,13,28].slice(0,n):Array(n).fill(0),roundBet:i===0?200:100+i*17,action:['跟注','下注','跟注','让牌','全下','小盲','大盲','补盲','抓'][i]!,canPlayStatus:1}));
  let state:TableSnapshot={roomID:909090,matchID:0,handNum:12,revision:1,presentation:'sync',name:'离线验收',mySeat:hero,seatCount:count,dealerSeat:o.dealer||hero,pot:2040,pots:[2040,1020],smallBlind:10,roundBet:200,community:[18,35,52,37,22],actions:[],betting:{id:'audit-1',call:200,min:400,max:19999,step:1,allIn:20000},players,menu:{insurance:true,retainType:1,retainMinRate:1,storeChips:1000,keepingSeat:false,keepSeatDuration:180},uniqueID:'AUDIT-LOCAL'};
+ if(scene==='single-pot'){
+  const bettor=hero%count+1;
+  state={...state,pot:1800,pots:[1200],roundBet:600,actions:['fold','call','raise','allin'],
+   betting:{...state.betting!,call:600,min:1200},
+   players:players.map(p=>({...p,roundBet:p.seat===bettor?600:0,action:p.seat===bettor?'下注':''}))};
+ }
  if(scene==='flow-ante'){
   const antePot=count*10;
   state={...state,pot:antePot,pots:[antePot],roundBet:0,community:[],players:players.map(p=>({...p,chips:p.chips-10,roundBet:0,action:''}))};

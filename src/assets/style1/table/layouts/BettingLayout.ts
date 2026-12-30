@@ -12,7 +12,7 @@ export class BettingLayout implements TableLayout {
   private bottom=0;
   private seated=false;
   private contentOrigin?: {x:number;y:number};
-  constructor(private readonly base:TableLayout){}
+  constructor(private readonly base:TableLayout, private readonly minDesignHeight=600){}
   get id(){return this.base.id;}
   get compactRoomInfo(){return this.base.compactRoomInfo;}
   get elevatedActionBubbles(){return this.base.elevatedActionBubbles;}
@@ -86,7 +86,7 @@ export class BettingLayout implements TableLayout {
   }
   private active(state:TableSnapshot){return !this.landscape&&!!state.mySeat&&this.bettingLayout!=='original';}
   private area(){
-    const u=Math.min(this.width*this.unit/metrics.referenceWidth,this.bottom/600);
+    const u=Math.min(this.width*this.unit/metrics.referenceWidth,this.bottom/this.minDesignHeight);
     return {u,top:this.bottom+((this.id==='original'?0:3)-metrics.height)*u,center:this.width*this.unit/2};
   }
   positions(state:TableSnapshot,publicCardScale=1){

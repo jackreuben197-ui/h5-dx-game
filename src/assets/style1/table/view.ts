@@ -843,6 +843,9 @@ export class TableView {
       const chipWidth = 20 * scale / l.unit;
       this.stage.style.setProperty('--mx-chip-width', `${chipWidth}px`);
       this.pot.pool.style.setProperty('--mx-pool-chip-width', `${chipWidth / (content.pool.scale ?? 1)}px`);
+      // The single main pot follows the ribbon, even when the split-pot grid is above it on PC.
+      this.pot.pool.style.setProperty('--dx-pool-offset-x', `${content.total.x - content.pool.x}px`);
+      this.pot.pool.style.setProperty('--dx-pool-offset-y', `${content.total.y - content.pool.y}px`);
     }
     for(const [node,point] of [[this.board.root,content.board],[this.secondBoard.root,content.secondBoard],
       [this.pot.total,content.total],[this.pot.pool,content.pool],[this.info,content.info]] as const){

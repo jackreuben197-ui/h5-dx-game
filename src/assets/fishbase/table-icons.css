@@ -181,6 +181,30 @@
 }
 .mx-game[data-skin-family="fishbase"] .mx-pool-value { flex: 0 1 auto; }
 
+/* Single collected pot below the live total. Use the ribbon font as the unit. */
+.mx-game[data-skin-family="fishbase"] .mx-pools.mx-pools-single:not([hidden]) {
+  display: flex;
+  width: max-content;
+  min-width: calc(4.6 * var(--mx-chip-width));
+  font-size: calc(var(--mx-PotView-mx-pot-font-size) * var(--mx-table-text-scale));
+  margin-left: var(--dx-pool-offset-x);
+  margin-top: calc(var(--dx-pool-offset-y) + var(--mx-betting-pot-height, 1.47em) / 2 + .12em - var(--dx-pot-lift, 0px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.mx-game[data-skin-family="fishbase"] .mx-table .mx-pools-single .mx-pool-main {
+  width: 100%;
+  font-size: .75em;
+  height: 1.28em;
+  padding-inline: .65em;
+  border-radius: 999px;
+}
+/* Use the free space above the PC ribbon, leaving the room info below untouched. */
+.mx-game[data-skin-family="fishbase"] .mx-table[data-orientation="landscape"] {
+  --dx-pot-lift: 1.08em; /* .12em gap + .75 × 1.28em capsule */
+  & .mx-pot-with-main { margin-top: calc(-1 * var(--dx-pot-lift)); }
+}
+
 /* The seated layouts reserve a narrow strip between the total and the next row.
    DX places main and side pots in the same grid. Keep four side pots per row. */
 .mx-game[data-skin-family="fishbase"] .mx-table:is([data-betting-layout="mixed"],[data-betting-layout="round"])[data-orientation="portrait"] .mx-pools:is([data-pool-rows="2"],[data-pool-rows="3"]) {

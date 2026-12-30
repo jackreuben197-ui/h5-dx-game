@@ -94,7 +94,9 @@ class FishbaseClassicLayout extends LayoutClassic {
 }
 
 export function createFishbaseLayout(id: TableLayoutId, chipStyle: 'classic' | 'professional' = 'professional') {
-  if (id === 'classic') return new FishbaseBettingLayout(new FishbaseClassicLayout());
+  // Classic stacks the two pots below the board. Reserve 410 design units for the
+  // center and 290 for controls so the main pot stays above quick bets on short screens.
+  if (id === 'classic') return new FishbaseBettingLayout(new FishbaseClassicLayout(), 700);
   if (id === 'original') return new BettingLayout(new FishbaseOriginalLayout());
   const base = tableLayouts[id];
   const profile = {

@@ -4,6 +4,33 @@ const { chromium } = await import(process.env.MX_PLAYWRIGHT_MODULE || 'playwrigh
 const base = process.env.MX_AUDIT_BASE || 'http://127.0.0.1:5183';
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
 try {
+  const single = await browser.newPage({ viewport: { width: 1440, height: 1080 } });
+  for (const layout of ['original', 'classic', 'balanced', 'oval']) {
+    for (const [betting, width, height, scale = 100] of [
+      ['original', 320, 568], ['mixed', 390, 844], ['round', 375, 667], ['original', 1366, 660],
+      ...(layout === 'classic' ? [['mixed', 375, 600, 110], ['round', 375, 500, 110]] : []),
+    ]) {
+      const name = `${layout} ${betting} ${width}x${height}`;
+      const params = new URLSearchParams({ skin: 'fishbase', scene: 'single-pot', layout, betting,
+        orientation: 'auto', width, height, seats: 8, scale });
+      await single.goto(base + '/tests/fixtures/layout-audit.html?' + params, { waitUntil: 'domcontentloaded' });
+      await single.locator('#audit-stage[data-ready=true]').waitFor();
+      const main = single.locator('.mx-pool-main');
+      assert.equal(await single.locator('.mx-pot-value').textContent(), '18', name);
+      assert.equal(await main.textContent(), '12', name);
+      assert.equal(await main.locator('.mx-pot-chip').count(), 0, name);
+      const top = await single.locator('.mx-pot').boundingBox(), sub = await main.boundingBox();
+      assert.ok(top && sub && sub.y > top.y + top.height, name + ' main below total');
+      assert.ok(Math.abs(top.x + top.width / 2 - sub.x - sub.width / 2) < 1, name + ' centered');
+      for (const box of await single.locator('.mx-board:visible,.mx-room-info:visible,.mx-quick-bet:visible')
+        .evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))) {
+        assert.ok(sub.y >= box.bottom || sub.y + sub.height <= box.top ||
+          sub.x >= box.right || sub.x + sub.width <= box.left, name + ' main pot clearance');
+      }
+    }
+  }
+  await single.close();
+  console.log('OK single main pot, including short screens and landscape');
   for (const [layout, width, height] of [
     ['oval', 398, 698], ['balanced', 320, 568], ['oval', 390, 844], ['balanced', 440, 782],
     ['original', 390, 844], ['classic', 375, 812],

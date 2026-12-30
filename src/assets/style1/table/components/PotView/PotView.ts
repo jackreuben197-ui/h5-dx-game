@@ -36,13 +36,18 @@ export class PotView {
   }
   @bindEvent(PotData.POOLS, 'pot')
   private onPools(pools: readonly number[]): void {
-    this.pool.hidden = this.chipArt ? pools.length < 2 : !pools.length;
+    const single = !!this.chipArt && pools.length === 1;
+    this.pool.hidden = !pools.length || (single && (pools[0] ?? 0) <= 0);
+    this.pool.classList.toggle('mx-pools-single', single);
+    this.total.classList.toggle('mx-pot-with-main', single && !this.pool.hidden);
     const items = pools.slice(0, 9).map((amount, index) => {
       const item = element('span', index === 0 ? 'mx-pool-item mx-pool-main' : 'mx-pool-item mx-pool-side');
       const value = element('span', 'mx-pool-value');
       chipLabel(value, this.poolAmount(amount));
       if (!this.chipArt) SpriteAtlas.paint(item, config.paths.pool);
-      item.append(this.createChip(amount), value);
+      // A single pot keeps the ribbon as the collection target. Split pots keep their own chips.
+      if (!single) item.append(this.createChip(amount));
+      item.append(value);
       return item;
     });
     if (this.chipArt) {
