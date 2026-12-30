@@ -548,6 +548,11 @@ export class MxRoomHost implements RoomHost {
       candidate.record = this.roomData.record;
       candidate.mtt = this.roomData.mtt;
       candidate.snapshot = snapshot;
+      const previous = this.roomData.snapshot;
+      if (previous?.handInfo && previous.handInfo.handNum === snapshot.handInfo?.handNum &&
+          previous.gameStatus === this.pb!.Def.GameStatus.HAND_PREFLOP &&
+          snapshot.gameStatus === this.pb!.Def.GameStatus.HAND_PREFLOP)
+        candidate.snapshot.preflopAnte = previous.preflopAnte ?? undefined;
       if(this.roomData.watch.handNum===snapshot.handInfo?.handNum&&snapshot.gameStatus===this.pb!.Def.GameStatus.HAND_END)
         Object.assign(candidate.watch,this.roomData.watch);
       else this.roomData.watch.clear();

@@ -41,7 +41,11 @@ export class ProtocolRoomData {
     const admin = this.record?.roomAdmin;
     return !!admin?.isAdmin && admin[action] === 1;
   }
-  snapshot?: (ServerMessageEnterRoom.AsObject | ServerMessageSyncEnter.AsObject) & { settlement?: Settlement };
+  snapshot?: (ServerMessageEnterRoom.AsObject | ServerMessageSyncEnter.AsObject) & {
+    settlement?: Settlement;
+    /** null means wait for a fresh full snapshot before attempting recovery again. */
+    preflopAnte?: number | null;
+  };
   /** Restore only authoritative special operators after EnterRoom/SyncEnter. */
   restoreSpecialOperations(flopRound: number, turnRound: number): void {
     this.secondPcs.finish();

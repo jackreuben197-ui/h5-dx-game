@@ -72,6 +72,8 @@ export interface TableSnapshot {
   betting?: BettingTurn;
   pot: number;
   pots?: readonly number[];
+  /** Already included in pot. Display only until server pots are available. */
+  preflopAnte?: number;
   smallBlind?: number;
   showBB?: boolean;
   menu?: { canDisband?:boolean; mttCanTrust?:boolean; insurance: boolean; retainType: number; retainMinRate: number; storeChips: number; keepingSeat: boolean; keepSeatDuration: number };

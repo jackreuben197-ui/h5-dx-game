@@ -10,6 +10,8 @@ export function StartInfo(body: ServerMessageStartInfo.AsObject, context: Messag
   context.data.watch.clear();
   context.state.gameStatus = context.pb.Def.GameStatus.HAND_PREFLOP;
   context.state.handInfo = body.handInfo;
+  // Actual contributions include short stacks. Blinds and straddles stay in roundBet.
+  context.state.preflopAnte = body.playersList.reduce((sum, player) => sum + player.ante, 0);
   context.data.mushroom.update(body.handInfo,context.data.record?.mushroomBase??0,true);
   context.data.criticalHit.update(body.handInfo,true);
   for (const item of body.playersList) {

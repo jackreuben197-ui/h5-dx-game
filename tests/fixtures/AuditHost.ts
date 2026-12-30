@@ -62,6 +62,17 @@ export class AuditHost implements RoomHost {
  async command(_target:RoomTarget,action:Action,signal:AbortSignal,amount?:number){signal.throwIfAborted();const s=this.state,p=s.players.find(p=>p.seat===s.mySeat);if(!p||!s.actions.includes(action))return;const paid=action==='call'?s.betting?.call??0:action==='raise'||action==='allin'?amount??p.chips:action==='straddle'?s.betting?.straddle??0:0;const label={fold:'弃牌',call:'跟注',raise:'加注',allin:'全下',check:'让牌',straddle:'抓'}[action];this.publish({actions:[],pot:s.pot+paid,players:s.players.map(x=>x===p?{...x,folded:action==='fold',chips:Math.max(0,p.chips-paid),roundBet:(p.roundBet??0)+paid,action:label}:x)});this.log(`本地操作成功：${label}`);}
  async showdown(_t:RoomTarget,index:number){const me=this.state.mySeat;this.publish({players:this.state.players.map(p=>p.seat===me?{...p,showCardsSelection:p.cards.map((_,i)=>i===index?(p.showCardsSelection?.[i]?0:1):p.showCardsSelection?.[i]??0)}:p)});}
  next(){
+  if(this.options.scene==='preflop-ante'){
+   const {players,community,pot,roundBet}=this.state;
+   if(community.length){this.reset(false);return;}
+   if(players[3]?.roundBet===0 && roundBet){
+    this.publish({pot:pot+roundBet,players:players.map((p,i)=>i===3?{...p,roundBet,action:'跟注'}:p)});
+   }else{
+    this.publish({community:[18,35,52],preflopAnte:undefined,pots:[pot],roundBet:0,
+     players:players.map(p=>({...p,roundBet:0,action:''}))});
+   }
+   return;
+  }
   if(this.options.scene==='delay-see'){
    const {mySeat,actingSeat,players}=this.state;
    if(actingSeat===mySeat){

@@ -41,6 +41,7 @@ export class MessageContext {
   }
   clearHand(): void {
     this.state.settlement = undefined;
+    this.state.preflopAnte = undefined;
     for (const p of this.state.playersList) {
       p.cardsList = [];
       (p as Player.AsObject & { showCardsSelection?: number[] }).showCardsSelection = [];

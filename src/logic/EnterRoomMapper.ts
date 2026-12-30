@@ -2,6 +2,20 @@ import { BettingMapper } from './BettingMapper.js';
 import type { RoomTarget, TableSnapshot } from '../core/types.js';
 import { ProtocolRoomData } from '../data/ProtocolRoomData.js';
 import type { HoldemRuntime } from '../net/ProtocolRuntime.js';
+
+// EnterRoom/SyncEnter omit individual antes. A missing seat can leave its blind
+// in allBet, so only use the difference when the hand contributions reconcile.
+function recoverPreflopAnte(players: readonly { handBet: number; roundBet: number }[], total: number): number | undefined {
+  let committed = 0, current = 0;
+  for (const { handBet, roundBet } of players) {
+    if (!Number.isSafeInteger(handBet) || !Number.isSafeInteger(roundBet) ||
+        roundBet < 0 || handBet < roundBet) return undefined;
+    committed += handBet;
+    current += roundBet;
+  }
+  return committed === total && current > 0 ? total - current : undefined;
+}
+
 /** EnterRoom/SyncEnter share the CC full-snapshot rules; no inferred deal animation. */
 export class EnterRoomMapper {
   constructor(private pb: HoldemRuntime) {}
@@ -92,6 +106,12 @@ export class EnterRoomMapper {
     });
     const pot = hand?.allBet ?? 0;
     if (!Number.isSafeInteger(pot) || pot < 0) throw new Error('底池超出安全整数范围');
+    const preflop = hand && s.gameStatus === this.pb.Def.GameStatus.HAND_PREFLOP &&
+      !hand.publicCardsList.length && !hand.potsList.length;
+    if (preflop && s.preflopAnte === undefined && s.roomInfo?.ante) {
+      // ActionAll changes roundBet but not handBet. Only try once per full snapshot.
+      s.preflopAnte = recoverPreflopAnte(s.playersList, pot) ?? null;
+    }
     const countdowns = s.operatorList.map(op => {
       // Resolve the legacy remaining-seconds fallback ONCE; unrelated packets must not reset it.
       if (!op.opDeadline && op.leftOpTime > 0) op.opDeadline = Date.now() / 1000 + op.leftOpTime;
@@ -135,6 +155,7 @@ export class EnterRoomMapper {
       communityEmphasis: s.settlement?.handNum === hand?.handNum ? s.settlement?.community : undefined,
       pot,
       pots: hand?.potsList.map(p => p.amount) ?? [],
+      preflopAnte: preflop ? s.preflopAnte ?? undefined : undefined,
       smallBlind: s.roomInfo?.smallBlind,
       ante: s.roomInfo?.ante,
       uniqueID: s.roomInfo?.uniqueId,

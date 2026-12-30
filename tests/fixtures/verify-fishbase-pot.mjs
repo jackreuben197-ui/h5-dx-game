@@ -27,10 +27,25 @@ try {
         assert.ok(sub.y >= box.bottom || sub.y + sub.height <= box.top ||
           sub.x >= box.right || sub.x + sub.width <= box.left, name + ' main pot clearance');
       }
+      params.set('scene', 'preflop-ante');
+      await single.goto(base + '/tests/fixtures/layout-audit.html?' + params, { waitUntil: 'domcontentloaded' });
+      await single.locator('#audit-stage[data-ready=true]').waitFor();
+      const total = single.locator('.mx-pot-value');
+      const next = single.getByRole('button', {name:'下一步', exact:true});
+      assert.equal(await total.textContent(), '30', name);
+      assert.equal(await main.textContent(), '16', name);
+      assert.ok(await main.isVisible(), name);
+      await next.click();
+      assert.equal(await total.textContent(), '38', name);
+      assert.equal(await main.textContent(), '16', name);
+      await next.click();
+      await single.locator('.mx-pool-main').getByText('38', {exact:true}).waitFor({timeout:4000});
+      await single.locator('.mx-collecting-chip:visible').first().waitFor({state:'hidden', timeout:4000});
+      assert.equal(await total.textContent(), '38', name);
     }
   }
   await single.close();
-  console.log('OK single main pot, including short screens and landscape');
+  console.log('OK single main pot and preflop ante, including short screens and landscape');
   for (const [layout, width, height] of [
     ['oval', 398, 698], ['balanced', 320, 568], ['oval', 390, 844], ['balanced', 440, 782],
     ['original', 390, 844], ['classic', 375, 812],

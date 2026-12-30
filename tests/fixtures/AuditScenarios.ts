@@ -7,6 +7,7 @@ export const auditScenarios:AuditScenario[]=[
  s('figma','设计','Figma 八人桌／本人庄家',['8人桌','本人庄家','BB','完整玩家区']),
  s('actions','行动','面对下注／五档快捷下注',['弃牌','跟注','加注','加时','快捷下注']),
  s('single-pot','行动','总底池和已归集主池',['总底池 18','主池 12','本轮下注 6']),
+ s('preflop-ante','行动','翻牌前前注池',['前注','大小盲','抓盲','首次收池'],'八人桌开局 30 / 16，点下一步跟注至 38 / 16，再点一次翻牌收池。'),
  s('delay-see','行动','延迟看牌',['本人翻牌','牌面加载回退'],'点击下一步模拟上家弃牌并轮到本人，检查两张手牌。'),
  s('check','行动','可让牌／弃牌确认',['让牌','可让牌时弃牌确认']),
  s('allin-call','行动','筹码不足跟注／全下',['跟注全下','金额边界']),
@@ -88,6 +89,12 @@ export function makeAuditSnapshot(o:AuditOptions):TableSnapshot {
   state={...state,pot:1800,pots:[1200],roundBet:600,actions:['fold','call','raise','allin'],
    betting:{...state.betting!,call:600,min:1200},
    players:players.map(p=>({...p,roundBet:p.seat===bettor?600:0,action:p.seat===bettor?'下注':''}))};
+ }
+ if(scene==='preflop-ante'){
+  const bets=[200,400,800].slice(0,count),preflopAnte=count*200;
+  state={...state,community:[],smallBlind:200,ante:200,preflopAnte,pots:[],
+   pot:bets.reduce((sum,v)=>sum+v,preflopAnte),roundBet:bets[bets.length-1]!,
+   players:players.map((p,i)=>({...p,roundBet:bets[i]??0,action:['小盲','大盲','抓'][i]??''}))};
  }
  if(scene==='flow-ante'){
   const antePot=count*10;

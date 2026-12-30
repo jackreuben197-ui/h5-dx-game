@@ -23,7 +23,10 @@ export class TableData {
     if (this.pot.format.smallBlind !== smallBlind || this.pot.format.showBB !== showBB)
       this.pot.format = { smallBlind, showBB };
     this.pot.amount = snapshot.pot;
-    const pools = snapshot.pots ?? [];
+    const ante = snapshot.preflopAnte ?? 0;
+    const pools = snapshot.pots?.length ? snapshot.pots :
+      !snapshot.handEnded && !snapshot.community.length && Number.isSafeInteger(ante) && ante > 0 && ante <= snapshot.pot
+        ? [ante] : [];
     if (this.pot.pools.length !== pools.length || this.pot.pools.some((value, index) => value !== pools[index]))
       this.pot.pools = pools;
   }
