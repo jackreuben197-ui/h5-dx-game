@@ -1,7 +1,8 @@
 import { TexasGamePersonalSettings } from '../data/TexasGamePersonalSettings.js';
 import { activeUi } from '../config/UiConfig.js';
 const getBrand = activeUi.getBrand;
-const brand=getBrand(new URLSearchParams(location.search).get('brand')??'mx');
+const previewParams = new URLSearchParams(location.search);
+const brand=getBrand(previewParams.get('brand')??'mx');
 const settings=new TexasGamePersonalSettings(brand.id,brand.defaultFelt,brand.layouts,brand.defaultLayout);
 settings.setAccount(1);
 import { mountGame } from '../index.js';
@@ -78,9 +79,11 @@ demo.dataset.preview = previewMode.value;
 previewMode.onchange = () => {
   demo.dataset.preview = previewMode.value;
 };
-if (new URLSearchParams(location.search).has('table')) {
+if (previewParams.has('table')) {
   document.body.classList.add('table-preview');
-  void game.enter(target);
+  void game.enter(target).then(() => {
+    if (previewParams.get('scene') === 'squeeze') host.features.squeeze(2);
+  });
 }
 
 document.querySelector<HTMLButtonElement>('#face-bet')!.onclick = () => host.faceBet();

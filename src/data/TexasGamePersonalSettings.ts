@@ -7,6 +7,7 @@ const StorageKey = {
     TEXAS_DESKTYPE:'TEXAS_DESKTYPE',
     TEXAS_POKERCARDTYPE:'TEXAS_POKERCARDTYPE',
     SOUND_IS_OPEN:'SOUND_IS_OPEN',
+    CARD_SQUEEZE:'CARD_SQUEEZE',
     CHAT_OVERLAY_ENABLED:'CHAT_OVERLAY_ENABLED',
     MUTE_REMOTE_AUDIO:'MUTE_REMOTE_AUDIO',
     HIDE_REMOTE_VIDEO:'HIDE_REMOTE_VIDEO',
@@ -230,6 +231,7 @@ export class TexasGamePersonalSettings extends EventSource {
     public static readonly DESK_TYPE_CHANGE = 'DESK_TYPE_CHANGE';
     public static readonly POKER_CARD_TYPE_CHANGE = 'POKER_CARD_TYPE_CHANGE';
     public static readonly SOUND_ON_CHANGE = 'SOUND_ON_CHANGE';
+    public static readonly CARD_SQUEEZE_CHANGE = 'CARD_SQUEEZE_CHANGE';
     public static readonly CHAT_OVERLAY_CHANGE = 'CHAT_OVERLAY_CHANGE';
     public static readonly ONE_KEY_MUTE_CHANGE = 'ONE_KEY_MUTE_CHANGE';
     public static readonly ONE_KEY_POWER_SAVING_CHANGE = 'ONE_KEY_POWER_SAVING_CHANGE';
@@ -289,6 +291,16 @@ export class TexasGamePersonalSettings extends EventSource {
     public get hasSavedSoundPreference(): boolean {
         return typeof this.read<unknown>(StorageKey.SOUND_IS_OPEN, undefined) === 'boolean';
     }
+
+    public setCardSqueezeToStorage(b: boolean): void {
+        const next = b !== false;
+        if (next === this.cardSqueeze) return;
+        this.write(StorageKey.CARD_SQUEEZE, next);
+        this.cardSqueeze = next;
+    }
+
+    @observable(TexasGamePersonalSettings.CARD_SQUEEZE_CHANGE)
+    public cardSqueeze: boolean = true;
 
     public setOneKeyMuteToStorage(b: boolean): void {
         const next = b === true;
@@ -404,6 +416,7 @@ export class TexasGamePersonalSettings extends EventSource {
         this.pokerCardType = this.read<number>(StorageKey.TEXAS_POKERCARDTYPE, 1) === 2 ? 2 : 1;
         //初始化声音
         this.soundOn = this.read<unknown>(StorageKey.SOUND_IS_OPEN, true) !== false;
+        this.cardSqueeze = this.read<unknown>(StorageKey.CARD_SQUEEZE, true) !== false;
         this.chatOverlayEnabled = this.read<unknown>(StorageKey.CHAT_OVERLAY_ENABLED, true) !== false;
         this.oneKeyMute = this.read<unknown>(StorageKey.ONE_KEY_MUTE, this.read<unknown>(StorageKey.MUTE_REMOTE_AUDIO, false)) === true;
         this.oneKeyPowerSaving = this.read<unknown>(StorageKey.ONE_KEY_POWER_SAVING, this.read<unknown>(StorageKey.HIDE_REMOTE_VIDEO, false)) === true;

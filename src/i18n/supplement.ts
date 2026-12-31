@@ -36,6 +36,12 @@ export const supplement: Record<string, Record<string, string>> = {
   UICommon_Coin:{cn:'币',zh:'幣',en:'Coins',pt:'Moedas'},
   MX_CoverHand:{cn:'盖住手牌',zh:'蓋住手牌',en:'Cover hand',pt:'Ocultar cartas'},
   MX_OpenHand:{cn:'打开手牌',zh:'打開手牌',en:'Open hand',pt:'Abrir cartas'},
+  MX_SqueezeTime:{cn:'时间',zh:'時間',en:'Time',pt:'Tempo'},
+  MX_SqueezeOpen:{cn:'打开',zh:'打開',en:'Open',pt:'Abrir'},
+  MX_SqueezeUpHint:{cn:'向上搓牌',zh:'向上搓牌',en:'Swipe up to peek',pt:'Deslize para ver'},
+  MX_SqueezeReleaseHint:{cn:'松手看牌',zh:'鬆手看牌',en:'Release to reveal',pt:'Solte para ver'},
+  MX_SqueezeWaitTurnHint:{cn:'轮到您操作时才可打开',zh:'輪到您操作時才可打開',en:'Available on your turn',pt:'Disponível na sua vez'},
+  MX_CardSqueeze:{cn:'搓牌',zh:'搓牌',en:'Card squeeze',pt:'Espiar cartas'},
   MX_TotalDuration:{cn:'总时长',zh:'總時長',en:'Total duration',pt:'Duração total'},
   // Compatibility fallbacks until older H5 hosts update their shared UIPlayerInfo_* runtime.
   MX_LongVpipRate:{cn:'长牌入池率',zh:'長牌入池率',en:'Full-deck VPIP',pt:'VPIP do baralho completo'},

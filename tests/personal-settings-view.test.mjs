@@ -11,6 +11,7 @@ const mocks={
     append(...nodes){for(const node of nodes){node.parentElement=this;this.children.push(node)}}
     replaceChildren(...nodes){this.children=[];this.append(...nodes)}
     after(node){const parent=this.parentElement;node.parentElement=parent;parent.children.splice(parent.children.indexOf(this)+1,0,node)}
+    hasAttribute(k){return Object.hasOwn(this.attributes,k)}
     setAttribute(k,v){this.attributes[k]=v} getAttribute(k){return this.attributes[k]??null} removeAttribute(k){delete this.attributes[k]}
     querySelector(selector){for(const child of this.children){if(child.className.split(' ').includes(selector.slice(1)))return child;const found=child.querySelector(selector);if(found)return found}return null}
     closest(){return null} remove(){} focus(){}
@@ -227,8 +228,13 @@ test('system settings expose mute-all and power-saving switches defaulting to of
   settings.setAccount(101);
   const view=new PersonalSettingsView(settings);
   const system=find(view,'mx-settings-system');
-  assert.equal(system.children.length,3);
+  assert.equal(system.children.length,4);
   const bySetting=id=>system.children.find(row=>row.dataset.setting===id)?.querySelector('.mx-settings-switch');
+  const squeeze=bySetting('cardSqueeze');
+  assert.equal(squeeze.getAttribute('aria-checked'),'true');
+  squeeze.onclick();
+  assert.equal(settings.cardSqueeze,false);
+  assert.equal(squeeze.getAttribute('aria-checked'),'false');
   const sound=bySetting('sound'),mute=bySetting('oneKeyMute'),powerSaving=bySetting('oneKeyPowerSaving');
   assert.ok(sound&&mute&&powerSaving);
   assert.equal(mute.getAttribute('aria-checked'),'false');
@@ -252,9 +258,11 @@ test('system settings expose mute-all and power-saving switches defaulting to of
   mute.onclick();
   powerSaving.onclick();
   settings.setAccount(102);
+  assert.equal(squeeze.getAttribute('aria-checked'),'true');
   assert.equal(mute.getAttribute('aria-checked'),'false');
   assert.equal(powerSaving.getAttribute('aria-checked'),'false');
   settings.setAccount(101);
+  assert.equal(squeeze.getAttribute('aria-checked'),'false');
   assert.equal(mute.getAttribute('aria-checked'),'true');
   assert.equal(powerSaving.getAttribute('aria-checked'),'true');
   view.destroy();

@@ -1,0 +1,276 @@
+.mx-card-squeeze-host {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: var(--mx-navigation-inset, 0px);
+  z-index: var(--mx-CardSqueezeView-z-index);
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.mx-card-squeeze-host[data-shield='true'] {
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.mx-card-squeeze {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: calc(var(--mx-CardSqueezeView-ref-width) * var(--mx-squeeze-scale, 1));
+  height: calc(var(--mx-CardSqueezeView-ref-height) * var(--mx-squeeze-scale, 1));
+  transform: translate3d(-50%, 0, 0);
+  pointer-events: auto;
+  touch-action: none;
+  will-change: transform, opacity;
+  transition: transform 200ms cubic-bezier(0.32, 0, 0.67, 0), opacity 180ms ease-in;
+}
+
+.mx-card-squeeze::before {
+  content: '';
+  position: absolute;
+  left: -120px;
+  right: -120px;
+  top: calc(-12px * var(--mx-squeeze-scale, 1));
+  bottom: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(22, 16, 40, 0) 0%,
+    rgba(22, 16, 40, 0.16) 28%,
+    rgba(22, 16, 40, 0.34) 100%
+  );
+  pointer-events: none;
+}
+
+.mx-card-squeeze[data-phase='closing'] {
+  transform: translate3d(-50%, 115%, 0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mx-squeeze-mesh {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transition: opacity 180ms ease-in;
+}
+
+.mx-card-squeeze-host[data-mesh='true'] .mx-card-squeeze::before {
+  display: none;
+}
+
+.mx-card-squeeze-host[data-mesh='true'] .mx-squeeze-canvas {
+  opacity: 0;
+}
+
+.mx-card-squeeze-host[data-mesh='true'] .mx-card-squeeze[data-phase='closing'] {
+  transform: translate3d(-50%, 0, 0);
+  transition: opacity 110ms ease-out;
+}
+
+.mx-card-squeeze-host[data-mesh='true'][data-handoff='false']:has(.mx-card-squeeze[data-phase='closing']) .mx-squeeze-mesh {
+  opacity: 0;
+}
+
+.mx-squeeze-time {
+  position: absolute;
+  left: calc(var(--mx-CardSqueezeView-time-left) * var(--mx-squeeze-scale, 1));
+  top: calc(var(--mx-CardSqueezeView-time-top) * var(--mx-squeeze-scale, 1));
+  width: calc(var(--mx-CardSqueezeView-time-width) * var(--mx-squeeze-scale, 1));
+  height: calc(var(--mx-CardSqueezeView-time-height) * var(--mx-squeeze-scale, 1));
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 calc(6px * var(--mx-squeeze-scale, 1)) 0 calc(9px * var(--mx-squeeze-scale, 1));
+  border-radius: calc(10px * var(--mx-squeeze-scale, 1));
+  border: 1px solid rgba(255, 245, 204, 0.65);
+  background: linear-gradient(180deg, #f6cc58 0%, #d7981b 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    0 3px 10px rgba(0, 0, 0, 0.35);
+  color: #2b1d05;
+  font-size: calc(13px * var(--mx-squeeze-scale, 1));
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.mx-squeeze-time[hidden] {
+  display: none;
+}
+
+.mx-squeeze-time-label {
+  white-space: nowrap;
+}
+
+.mx-squeeze-time-badge {
+  width: calc(22px * var(--mx-squeeze-scale, 1));
+  height: calc(22px * var(--mx-squeeze-scale, 1));
+  border-radius: 50%;
+  background: #1b1e2b;
+  border: 1px solid rgba(246, 204, 88, 0.75);
+  color: #ffe28a;
+  font-size: calc(11px * var(--mx-squeeze-scale, 1));
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.mx-squeeze-hint {
+  position: absolute;
+  left: 50%;
+  top: calc(15px * var(--mx-squeeze-scale, 1));
+  transform: translateX(-50%);
+  font-size: calc(14px * var(--mx-squeeze-scale, 1));
+  font-weight: 600;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.mx-card-squeeze-host[data-mesh='true'] .mx-squeeze-hint {
+  top: calc(2px * var(--mx-squeeze-scale, 1));
+}
+
+.mx-card-squeeze[data-dragging='true']:not([data-ready='true']) .mx-squeeze-hint {
+  opacity: 0.35;
+}
+
+.mx-card-squeeze[data-ready='true'] .mx-squeeze-hint {
+  opacity: 1;
+  color: #ffffff;
+  transform: translateX(-50%) scale(1.04);
+}
+
+.mx-squeeze-open {
+  position: absolute;
+  left: calc(var(--mx-CardSqueezeView-open-left) * var(--mx-squeeze-scale, 1));
+  top: calc(var(--mx-CardSqueezeView-open-top) * var(--mx-squeeze-scale, 1));
+  width: calc(var(--mx-CardSqueezeView-open-width) * var(--mx-squeeze-scale, 1));
+  height: calc(var(--mx-CardSqueezeView-open-height) * var(--mx-squeeze-scale, 1));
+  border-radius: calc(10px * var(--mx-squeeze-scale, 1));
+  border: 1px solid rgba(173, 255, 221, 0.5);
+  background: linear-gradient(180deg, #34cb8c 0%, #169862 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.45),
+    0 3px 10px rgba(0, 0, 0, 0.35);
+  color: #ffffff;
+  font-size: calc(16px * var(--mx-squeeze-scale, 1));
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  z-index: 3;
+  transition: opacity 140ms ease, transform 120ms ease;
+}
+
+.mx-squeeze-open:active {
+  transform: scale(0.96);
+}
+
+.mx-squeeze-open:disabled {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: linear-gradient(180deg, #7a818f 0%, #555b68 100%);
+  color: rgba(255, 255, 255, 0.65);
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.mx-card-squeeze[data-dragging='true'] .mx-squeeze-open {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mx-squeeze-canvas {
+  position: absolute;
+  left: calc(var(--mx-CardSqueezeView-canvas-left) * var(--mx-squeeze-scale, 1));
+  top: calc(var(--mx-CardSqueezeView-canvas-top) * var(--mx-squeeze-scale, 1));
+  width: calc(var(--mx-CardSqueezeView-canvas-width) * var(--mx-squeeze-scale, 1));
+  height: calc(var(--mx-CardSqueezeView-canvas-height) * var(--mx-squeeze-scale, 1));
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  z-index: 1;
+}
+
+.mx-card-squeeze[data-dragging='true'] .mx-squeeze-canvas {
+  cursor: grabbing;
+}
+
+.mx-card-squeeze[data-locked='true'] .mx-squeeze-canvas {
+  cursor: default;
+}
+
+/* While squeezing: hide self seat, hand-visibility toggle, bottom chat entry, and bet controls. */
+.mx-table[data-squeeze='active'] .mx-seat-mine,
+.mx-table[data-squeeze='active'] .mx-hand-visibility,
+.mx-table[data-squeeze='active'] .mx-chat-button {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.mx-table[data-squeeze='active'] .mx-operation {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+/* Closing phase (0..400ms): hole cards appear in place while controls slide smoothly back from bottom. */
+.mx-table[data-squeeze='closing'] .mx-operation {
+  pointer-events: none !important;
+}
+
+.mx-table[data-squeeze-flight='true'] .mx-seat-mine .mx-hole-cards {
+  visibility: hidden !important;
+}
+
+.mx-table[data-squeeze='closing'] .mx-operation .mx-operation-quick,
+.mx-table[data-squeeze='closing'] .mx-operation .mx-operation-row,
+.mx-table[data-squeeze='closing'] .mx-operation .mx-auto-operation,
+.mx-table[data-squeeze='closing'] .mx-operation .mx-add-time {
+  animation: mx-squeeze-controls-in 250ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
+}
+
+.mx-table[data-squeeze-flight='true'] .mx-operation :is(.mx-operation-quick, .mx-operation-row, .mx-auto-operation, .mx-add-time) {
+  animation-duration: 190ms;
+}
+
+@keyframes mx-squeeze-controls-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 48px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mx-card-squeeze {
+    transition: none;
+  }
+  .mx-table[data-squeeze='closing'] .mx-operation .mx-operation-quick,
+  .mx-table[data-squeeze='closing'] .mx-operation .mx-operation-row,
+  .mx-table[data-squeeze='closing'] .mx-operation .mx-auto-operation,
+  .mx-table[data-squeeze='closing'] .mx-operation .mx-add-time {
+    animation: none;
+  }
+}

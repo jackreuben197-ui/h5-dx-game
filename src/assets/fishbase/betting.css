@@ -2,6 +2,28 @@
 .mx-game[data-skin-family="fishbase"] {
   --fish-bet-fold: rgb(253 50 74 / 80%);
   --fish-bet-action: rgb(91 186 242 / 70%);
+  --fish-action-shadow: inset 0 2px 4px #ffffff40, inset 0 -2px 4px #09203724, 0 2px 5px #0002;
+}
+
+/* DX owns squeeze colors across all layouts. CardSqueezeView owns geometry and gestures. */
+.mx-game[data-skin-family="fishbase"] .mx-squeeze-open {
+  background: var(--fish-bet-action);
+  border-color: rgb(255 255 255 / 32%);
+  box-shadow: var(--fish-action-shadow);
+  color: white;
+  text-shadow: 0 1px 2px #0004;
+
+  &:enabled:active {
+    background-color: rgb(56 151 207 / 85%);
+  }
+
+  &:disabled {
+    background: linear-gradient(180deg, #7a818f, #555b68);
+    border-color: rgb(255 255 255 / 22%);
+    color: rgb(255 255 255 / 65%);
+    box-shadow: none;
+    text-shadow: none;
+  }
 }
 
 .mx-game[data-skin-family="fishbase"] .mx-table[data-orientation="portrait"]:is([data-betting-layout="round"], [data-betting-layout="mixed"]) {
@@ -10,7 +32,7 @@
     background-image: none !important;
     background-color: var(--fish-bet-fill, var(--fish-bet-action));
     --mx-betting-stroke: rgb(255 255 255 / 32%);
-    box-shadow: inset 0 2px 4px #ffffff40, inset 0 -2px 4px #09203724, 0 2px 5px #0002;
+    box-shadow: var(--fish-action-shadow);
     color: white;
     text-shadow: 0 1px 2px #0004;
   }

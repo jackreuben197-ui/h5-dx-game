@@ -10,5 +10,5 @@ export function componentStyles(styleRoot){
       declarations.push(`--mx-${entry.name}-${key}:${scalar}`);
     }
   }
-  return {files,css:`.mx-game{${declarations.join(';')}}`};
+  return {files,css:`.mx-game,.mx-game + .mx-test-menu{${declarations.join(';')}}`};
 }

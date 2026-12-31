@@ -13,6 +13,15 @@ export class CardView {
   readonly root = element('span', 'mx-card');
   constructor(value: number, smallBack = false, tableContext?: HTMLElement) { this.root.style.setProperty('--card-width',`${config.w}px`); this.root.style.setProperty('--card-height',`${config.h}px`); this.root.style.aspectRatio=`${config.w}/${config.h}`; CardView.paint(this.root, value, smallBack, undefined, tableContext); }
   static readonly config=config;
+  private static faceId(value: number): number {
+    const rank = value % 15;
+    return Math.floor(value / 15) * 13 + (rank === 14 ? 0 : rank - 1);
+  }
+  static facePath(value: number, type: number): string | undefined {
+    const id = CardView.faceId(value);
+    const faces: Record<string, string> = type === 2 ? config.paths.facesAlt : config.paths.faces;
+    return faces[String(id)];
+  }
   static emphasize(root: HTMLElement, value: number, emphasis: CardEmphasis | undefined, lift: number): void {
     const selected = emphasis?.popup?.includes(value) ?? false;
     root.classList.toggle('mx-card-dimmed', emphasis?.popup !== undefined && !selected);
@@ -44,9 +53,8 @@ export class CardView {
       return;
     }
     const rank = value % 15;
-    const id = Math.floor(value / 15) * 13 + (rank === 14 ? 0 : rank - 1);
-    const faces: Record<string,string> = type === 2 ? config.paths.facesAlt : config.paths.faces;
-    const path = faces[String(id)];
+    const id = CardView.faceId(value);
+    const path = CardView.facePath(value, type);
     if (!path) return;
     if (id >= 0 && id < 52) {
       root.style.setProperty('--card-face-position', `${(id % 13) * 100 / 12}% ${Math.floor(id / 13) * 100 / 3}%`);

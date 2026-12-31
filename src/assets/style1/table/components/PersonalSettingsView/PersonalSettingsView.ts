@@ -267,6 +267,7 @@ export class PersonalSettingsView {
       system.append(row);
     };
     addSwitch('sound','UITexasSetting_LrI45uIK',()=>this.settings.soundOn,v=>this.settings.setSoundOnToStorage(v));
+    addSwitch('cardSqueeze','MX_CardSqueeze',()=>settings.cardSqueeze,v=>settings.setCardSqueezeToStorage(v));
     if (ui?.chatOverlaySetting) addSwitch('chatOverlay','Fishbase_ChatOverlay',()=>this.settings.chatOverlayEnabled,v=>this.settings.setChatOverlayEnabled(v));
     addSwitch('oneKeyMute','UIGameplaySetting_OneKeyMute',()=>settings.oneKeyMute,v=>settings.setOneKeyMuteToStorage(v),'MX_OneKeyMuteDesc');
     addSwitch('oneKeyPowerSaving','UIGameplaySetting_OneKeyPowerSaving',()=>settings.oneKeyPowerSaving,v=>settings.setOneKeyPowerSavingToStorage(v),'MX_OneKeyPowerSavingDesc');
@@ -277,7 +278,7 @@ export class PersonalSettingsView {
       if(e.key==='Escape'){e.stopPropagation();this.close();}
       if(e.key==='Tab'){const items=[...this.panel.querySelectorAll<HTMLElement>('button,input')].filter(n=>n.getClientRects().length&&!(n as HTMLButtonElement).disabled);const first=items[0],last=items.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}
     };
-    for(const event of [Settings.APPEARANCE_CHANGE,Settings.SLIDER_SUBMIT_CHANGE,Settings.DESK_TYPE_CHANGE,Settings.POKER_CARD_TYPE_CHANGE,Settings.SHORTCUTS_CHANGGE,Settings.SOUND_ON_CHANGE,Settings.CHAT_OVERLAY_CHANGE,Settings.ONE_KEY_MUTE_CHANGE,Settings.ONE_KEY_POWER_SAVING_CHANGE,Settings.SHOW_BB])this.off.push(this.settings.on(event,()=>this.refresh()));
+    for(const event of [Settings.APPEARANCE_CHANGE,Settings.SLIDER_SUBMIT_CHANGE,Settings.DESK_TYPE_CHANGE,Settings.POKER_CARD_TYPE_CHANGE,Settings.SHORTCUTS_CHANGGE,Settings.SOUND_ON_CHANGE,Settings.CARD_SQUEEZE_CHANGE,Settings.CHAT_OVERLAY_CHANGE,Settings.ONE_KEY_MUTE_CHANGE,Settings.ONE_KEY_POWER_SAVING_CHANGE,Settings.SHOW_BB])this.off.push(this.settings.on(event,()=>this.refresh()));
     this.off.push(this.settings.on(Settings.ACCOUNT_CHANGE,()=>{this.generation++;this.selectedShortcut=0;this.close();this.refresh();}));
     this.selectTab(0);this.refresh();
   }

@@ -1,0 +1,35 @@
+{
+  "w": "auto",
+  "h": "auto",
+  "anchor": { "x": 0, "y": 0 },
+  "paths": {},
+  "layout": {
+    "css": {
+      "z-index": "6",
+      "ref-width": "390px",
+      "ref-height": "216px",
+      "canvas-left": "47px",
+      "canvas-top": "18px",
+      "canvas-width": "296px",
+      "canvas-height": "192px",
+      "time-left": "26px",
+      "time-top": "6px",
+      "time-width": "68px",
+      "time-height": "44px",
+      "open-left": "296px",
+      "open-top": "6px",
+      "open-width": "68px",
+      "open-height": "44px"
+    },
+    "refWidth": 390,
+    "canvasWidth": 296,
+    "canvasHeight": 192,
+    "durationMs": 5000,
+    "exitMs": 400,
+    "handRevealMs": 60,
+    "meshFinishCurlMs": 85,
+    "meshTravelMs": 250,
+    "turnReserveMs": 900
+  },
+  "sizing": { "mode": "responsive", "root": ".mx-card-squeeze-host" }
+}

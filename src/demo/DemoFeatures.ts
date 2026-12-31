@@ -19,6 +19,10 @@ export class DemoFeatures implements SpecialOperations {
   private pb?: HoldemRuntime;
   private timers = new Set<ReturnType<typeof setTimeout>>();
   readonly scenarios = [
+    {label:'搓牌 · 两张手牌',run:()=>this.squeeze(2)},
+    {label:'搓牌 · 四张手牌（奥马哈）',run:()=>this.squeeze(4)},
+    {label:'搓牌 · 五张手牌（奥马哈）',run:()=>this.squeeze(5)},
+    {label:'搓牌 · 六张手牌（奥马哈）',run:()=>this.squeeze(6)},
     {label:'布局验收 · 六张手牌 / 双公共牌 / 长金额',run:()=>this.appearanceStress()},
     {label:'保险 · 单池',run:()=>this.insurance(1)},
     {label:'保险 · 多池',run:()=>this.insurance(2)},
@@ -67,6 +71,24 @@ export class DemoFeatures implements SpecialOperations {
   }
   private later(run:()=>void,ms:number):void{
     const timer=setTimeout(()=>{this.timers.delete(timer);run();},ms);this.timers.add(timer);
+  }
+  squeeze(count:2|4|5|6):void {
+    const s=this.start();if(!s)return;
+    const deck=[29,40,13,57,11,24];
+    const cards=deck.slice(0,count);
+    const gameType=count===4?1:count===5?2:count===6?3:0;
+    this.update({
+      gameType,
+      handNum:s.handNum+1,
+      presentation:'deal',
+      community:[],
+      secondCommunity:[],
+      actions:['fold','call','raise'],
+      actingSeat:s.mySeat,
+      betting:{id:`demo-squeeze-${Date.now()}`,call:20,min:40,max:1960,step:10,allIn:1960},
+      players:s.players.map(p=>({...p,folded:false,roundActioned:false,cards:p.seat===s.mySeat?cards:Array.from({length:count},()=>0)})),
+    });
+    this.log(`演示：${count} 张手牌搓牌，向上滑动搓开或点击「打开」`);
   }
   appearanceStress():void {
     const s=this.start();if(!s)return;

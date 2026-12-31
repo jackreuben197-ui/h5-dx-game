@@ -35,6 +35,11 @@ export class HandVisibilityView {
     this.refreshLabel();
     return this.covered;
   }
+  setCovered(covered:boolean):void {
+    if(this.covered===covered)return;
+    this.covered=covered;
+    this.refreshLabel();
+  }
   private refreshLabel():void {
     i18nLabel.bind(this.title,()=>this.covered?i18nMgr.Get('MX_OpenHand',[],'打开手牌'):i18nMgr.Get('MX_CoverHand',[],'盖住手牌'));
     this.root.setAttribute('aria-pressed',String(this.covered));

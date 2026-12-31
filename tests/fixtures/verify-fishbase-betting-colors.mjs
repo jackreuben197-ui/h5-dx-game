@@ -53,7 +53,26 @@ try {
       assert.deepEqual(await paint(option.locator('.mx-bp-' + key)), [key === 'fold' ? fold : action, 'none']);
     }
   }
-  console.log('DX betting colors passed for original, round, mixed, automatic actions and settings.');
+  const squeeze = await browser.newPage({viewport: {width: 1440, height: 1080}});
+  for (const [width, height, orientation] of [[390, 844, 'portrait'], [1366, 660, 'landscape']]) {
+    const params = new URLSearchParams({skin: 'fishbase', scene: 'delay-see', layout: 'classic',
+      orientation: 'auto', width, height});
+    await squeeze.goto(base + '/tests/fixtures/layout-audit.html?' + params);
+    const button = squeeze.locator('.mx-squeeze-open');
+    await button.waitFor();
+    assert.equal(await squeeze.locator('.mx-table').getAttribute('data-orientation'), orientation);
+    assert.ok(await button.isDisabled());
+    assert.match((await paint(button))[1], /rgb\(122, 129, 143\).*rgb\(85, 91, 104\)/);
+    await squeeze.getByRole('button', {name: '下一步', exact: true}).click();
+    await squeeze.locator('.mx-squeeze-open:enabled').waitFor();
+    assert.deepEqual(await paint(button), [action, 'none']);
+    await button.hover();
+    await squeeze.mouse.down();
+    assert.deepEqual(await paint(button), ['rgba(56, 151, 207, 0.85)', 'none']);
+    await squeeze.mouse.up();
+    await button.waitFor({state: 'hidden'});
+  }
+  console.log('DX betting colors and portrait/landscape squeeze button states passed.');
 } finally {
   await browser.close();
 }
