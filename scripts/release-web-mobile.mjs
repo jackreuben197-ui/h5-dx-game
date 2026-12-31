@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { releaseSource } from './release-source.mjs';
 import { runtimeHttpSetup } from './h5-http-options.mjs';
 import { prepareReleaseI18n } from './release-i18n.mjs';
+import { duplicateImages, verifyReleaseAssets } from './release-assets.mjs';
 import { resolveH5Workspace, sceneStartupImport, tableWarmup } from './h5-workspace.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -47,6 +48,9 @@ try {
   }
   run(process.execPath, ['scripts/check-protocol.mjs'], stage);
   await prepareReleaseI18n(shell, stage);
+  const duplicates = duplicateImages(stage);
+  console.log('[assets] H5 duplicate image groups:', duplicates.length);
+  for (const paths of duplicates) console.warn('[assets] Duplicate image:', paths.join(' = '));
   const h5Package = JSON.parse(await readFile(join(stage, 'package.json'), 'utf8'));
   if (h5Package.scripts?.check) {
     run('npm', ['run', 'check'], stage);
@@ -94,11 +98,11 @@ try {
           ${sceneStartupImport(stage)}
           let entryUrl = '';
           (async () => {
-            const cssFiles = ${JSON.stringify(cssFiles)};
+            const cssFiles = ${JSON.stringify(cssFiles.map(file => clientDir + '/' + file))};
             sceneStartup.begin(${JSON.stringify(version.buildId)}, cssFiles.length, ${JSON.stringify(scripts)});
             await Promise.all(cssFiles.map((file, index) => new Promise((resolve, reject) => {
               const link = document.createElement('link'); link.rel = 'stylesheet';
-              link.href = new URL(${JSON.stringify(clientDir + '/')} + file, document.baseURI).href;
+              link.href = new URL(file, document.baseURI).href;
               link.onload = resolve;
               link.onerror = error => { sceneStartup.fail(error, link.href, index); reject(error); };
               document.head.appendChild(link);
@@ -122,6 +126,8 @@ try {
     }] });
   await cp(join(root, 'dist/client'), join(stagedOutput, clientDir), { recursive: true });
   await writeFile(join(stagedOutput, 'version.json'), JSON.stringify(version, null, 2) + '\n');
+  const checked = verifyReleaseAssets(stagedOutput, clientDir);
+  console.log('[assets] Verified release', checked);
   // 构建成功才替换输出；失败不破坏上一次可部署目录。
   await mkdir(dirname(output), { recursive: true });
   await rm(output, { recursive: true, force: true });
