@@ -59,20 +59,31 @@ try {
       orientation: 'auto', width, height});
     await squeeze.goto(base + '/tests/fixtures/layout-audit.html?' + params);
     const button = squeeze.locator('.mx-squeeze-open');
+    const timer = squeeze.locator('.mx-squeeze-time');
+    const badge = timer.locator('.mx-squeeze-time-badge');
     await button.waitFor();
     assert.equal(await squeeze.locator('.mx-table').getAttribute('data-orientation'), orientation);
     assert.ok(await button.isDisabled());
+    assert.ok(await timer.isHidden());
     assert.match((await paint(button))[1], /rgb\(122, 129, 143\).*rgb\(85, 91, 104\)/);
     await squeeze.getByRole('button', {name: '下一步', exact: true}).click();
     await squeeze.locator('.mx-squeeze-open:enabled').waitFor();
     assert.deepEqual(await paint(button), [action, 'none']);
+    await timer.waitFor();
+    assert.deepEqual(await paint(timer), ['rgba(36, 89, 120, 0.92)', 'none']);
+    assert.deepEqual(await paint(badge), ['rgb(16, 47, 73)', 'none']);
+    const bounds = await timer.boundingBox();
+    await badge.filter({hasText: /^3s$/}).waitFor({timeout: 8000});
+    assert.deepEqual(await paint(badge), ['rgb(216, 36, 66)', 'none']);
+    assert.equal(await badge.evaluate(el => getComputedStyle(el).color), 'rgb(255, 255, 255)');
+    assert.deepEqual(await timer.boundingBox(), bounds);
     await button.hover();
     await squeeze.mouse.down();
     assert.deepEqual(await paint(button), ['rgba(56, 151, 207, 0.85)', 'none']);
     await squeeze.mouse.up();
     await button.waitFor({state: 'hidden'});
   }
-  console.log('DX betting colors and portrait/landscape squeeze button states passed.');
+  console.log('DX betting colors and portrait/landscape squeeze timer and button states passed.');
 } finally {
   await browser.close();
 }

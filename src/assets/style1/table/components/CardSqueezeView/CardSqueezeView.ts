@@ -479,8 +479,12 @@ export class CardSqueezeView {
       this.updateHintText();
     }
     if (this.machine.hasTimer) {
-      const time = `${this.machine.remainingSeconds}s`;
-      if (this.timeBadge.textContent !== time) this.timeBadge.textContent = time;
+      const seconds = this.machine.remainingSeconds;
+      const time = `${seconds}s`;
+      if (this.timeBadge.textContent !== time) {
+        this.timeBadge.textContent = time;
+        this.timeBadge.toggleAttribute('data-urgent', seconds <= 3);
+      }
     }
   }
 

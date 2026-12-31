@@ -77,9 +77,10 @@ export class AuditHost implements RoomHost {
    const {mySeat,actingSeat,players}=this.state;
    if(actingSeat===mySeat){
     const {players,actingSeat}=makeAuditSnapshot(this.options);
-    this.publish({players,actingSeat,actions:[],handNum:this.state.handNum+1},'sync');return;
+    this.publish({players,actingSeat,actions:[],countdowns:[],handNum:this.state.handNum+1},'sync');return;
    }
    this.publish({actingSeat:mySeat,actions:['fold','call','raise'],
+    countdowns:[{seat:mySeat,deadline:Date.now()/1000+7,totalTime:7}],
     players:players.map(p=>p.seat===mySeat?{...p,cards:[14,29]}:
      p.seat===actingSeat?{...p,folded:true,action:'弃牌',cards:[]}:p)});
    return;

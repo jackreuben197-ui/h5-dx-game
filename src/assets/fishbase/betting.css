@@ -6,6 +6,25 @@
 }
 
 /* DX owns squeeze colors across all layouts. CardSqueezeView owns geometry and gestures. */
+.mx-game[data-skin-family="fishbase"] .mx-squeeze-time {
+  background: rgb(36 89 120 / 92%);
+  border-color: rgb(255 255 255 / 32%);
+  box-shadow: var(--fish-action-shadow);
+  color: white;
+  text-shadow: 0 1px 2px #0004;
+}
+
+.mx-game[data-skin-family="fishbase"] .mx-squeeze-time-badge {
+  background: #102f49;
+  border-color: #85cefa;
+  color: white;
+
+  &[data-urgent] {
+    background: #d82442;
+    border-color: #ffb4bf;
+  }
+}
+
 .mx-game[data-skin-family="fishbase"] .mx-squeeze-open {
   background: var(--fish-bet-action);
   border-color: rgb(255 255 255 / 32%);
