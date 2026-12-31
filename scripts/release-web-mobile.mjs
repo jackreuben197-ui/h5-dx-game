@@ -8,6 +8,7 @@ import { releaseSource } from './release-source.mjs';
 import { runtimeHttpSetup } from './h5-http-options.mjs';
 import { prepareReleaseI18n } from './release-i18n.mjs';
 import { duplicateImages, verifyReleaseAssets } from './release-assets.mjs';
+import { verifyReleasePrivacy } from './release-privacy.mjs';
 import { resolveH5Workspace, sceneStartupImport, tableWarmup } from './h5-workspace.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -125,11 +126,18 @@ try {
       }
     }] });
   await cp(join(root, 'dist/client'), join(stagedOutput, clientDir), { recursive: true });
-  await writeFile(join(stagedOutput, 'version.json'), JSON.stringify(version, null, 2) + '\n');
+  const { version: number, builtAt, buildId } = version;
+  await writeFile(join(stagedOutput, 'version.json'), JSON.stringify({ version: number, builtAt, buildId }, null, 2) + '\n');
   const checked = verifyReleaseAssets(stagedOutput, clientDir);
   console.log('[assets] Verified release', checked);
+  // Vite manifests are needed for validation only. Never publish source paths.
+  for (const dir of [stagedOutput, join(stagedOutput, clientDir)]) {
+    await rm(join(dir, '.vite/manifest.json'));
+  }
+  console.log('[privacy] Verified files:', verifyReleasePrivacy(stagedOutput));
   // 构建成功才替换输出；失败不破坏上一次可部署目录。
   await mkdir(dirname(output), { recursive: true });
+  await writeFile(join(dirname(output), 'release-info.json'), JSON.stringify(version, null, 2) + '\n');
   await rm(output, { recursive: true, force: true });
   await cp(stagedOutput, output, { recursive: true });
   console.log(`\n静态发布目录: ${output}\n版本: ${version.buildId}\nH5 来源: ${shell}\n牌桌 API: ${httpSetup ? '运行时跟随 H5 配置' : process.env.VITE_MX_API_BASE_URL}`);
