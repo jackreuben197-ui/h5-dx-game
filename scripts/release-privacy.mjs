@@ -5,6 +5,7 @@ import { filesBelow } from './release-assets.mjs';
 // Only public license references already reviewed in the third-party bundles.
 const licenses = new Set(['babel/babel', 'electron/electron', 'systemjs/systemjs', 'uuidjs/uuid', 'zloirock/core-js']);
 const rules = [
+  ['development console', /\bdebugConsole(?:-[-\w]+)?\.js\b|\binitDebugConsole\b|__H5_DEBUG_CONSOLE__|h5-debug-console(?:__|-style)|\bh5_debug\b|\b__log\b/],
   ['internal project', /@silenthill|jackreuben197-ui|webskelet|h5-(?:game|dx-game|mx-game|cc-(?:bridge|game|i18n)|little-fish)|agreement-web|dev_(?:merge|refactor)_/i],
   ['dependency or git metadata', /devDependencies|["'](?:dependencies|mxCommit|h5Commit|h5Source|mxDirty|h5Dirty)["']\s*:|git\+(?:ssh|https?):|git@[\w.-]+:|(?:github|gitlab):[\w.-]+\//i],
   ['source information', /sourceMappingURL\s*=|node_modules[\\/]|(?:^|[^\w])(?:[A-Za-z]:[\\/]{1,2}[\w. -]{3,}[\\/]|\/(?:Users|home|builds)\/[\w.-]+\/)/],

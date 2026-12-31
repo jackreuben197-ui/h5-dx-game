@@ -20,14 +20,20 @@ test('permits reviewed licenses, language runtime and diagnostic version fields'
   const { write, check } = fixture(t);
   write('version.json', JSON.stringify(publicInfo));
   write('locales.min.js', 'window.__H5_CC_I18N__={}');
-  write('assets/js/debugConsole.js', '/* https://github.com/zloirock/core-js */');
+  write('assets/js/tableDiagnostics.js', '/* https://github.com/zloirock/core-js */');
   assert.equal(check(), 3);
   write('version.json', JSON.stringify({ ...publicInfo, revision: 'internal' }));
   assert.throws(check, /unexpected version metadata/);
 });
 
 for (const [file, data, category] of [
-  ['assets/js/debugConsole.js', 'pkg={devDependencies:{}}', /dependency/],
+  ['assets/js/app.js', 'pkg={devDependencies:{}}', /dependency/],
+  ['assets/js/debugConsole-abc.js', '', /development console/],
+  ['assets/js/debugConsole-legacy-x_y.js', '', /development console/],
+  ['assets/js/index.js', 'window.__H5_DEBUG_CONSOLE__={}', /development console/],
+  ['assets/js/index-legacy.js', 'window.__log={}', /development console/],
+  ['assets/css/app.css', '.h5-debug-console__toggle{}', /development console/],
+  ['assets/js/embedded.js', 'localStorage.getItem("h5_debug")', /development console/],
   ['assets/js/game-legacy.js', 'https://github.com/example/private-project', /repository link/],
   ['i18n/locale.en.js', '@silenthill/example', /internal project/],
   ['mx-client/build/.vite/manifest.json', '{}', /private build file/],
