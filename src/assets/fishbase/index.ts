@@ -69,6 +69,7 @@ export function createFishbaseSkin(name: string, overrides: FishbaseDeskOverride
           },
           animatePotCollection: true,
           synchronizedRoundMotion: true,
+          sliderAllInLabel: 'ALL IN',
           chipArt: fishbaseChipArt,
           chatOverlaySetting: true,
           avatarWinnerBadge: true,

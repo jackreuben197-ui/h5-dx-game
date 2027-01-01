@@ -128,5 +128,42 @@
     margin-left: .35em;
     white-space: nowrap;
   }
+}
+
+/* The same action drives the warning and the existing submit path. */
+.mx-game[data-skin-family="fishbase"] .mx-table .mx-operation[data-mode="raise"] {
   &[data-slider-submit="release"] .mx-raise-confirm { display: none; }
+
+  & .mx-raise-editor[data-all-in] {
+    & .mx-raise-confirm, & .mx-raise-percent {
+      background: linear-gradient(#ff5368, #fd324a 45%, #cf1633) !important;
+      color: white;
+      text-shadow: 0 1px 2px #76051c80;
+      box-shadow: inset 0 1px 2px #fff6, inset 0 -1px 2px #840d2a66, 0 3px 8px #0005;
+      white-space: nowrap;
+    }
+    & .mx-raise-track::after { background: #fd324a; }
+    & .mx-raise-thumb { outline: 2px solid #fd324a; outline-offset: -2px; }
+  }
+}
+
+.mx-game[data-skin-family="fishbase"] .mx-table[data-orientation="landscape"] .mx-raise-editor[data-all-in] {
+  & .mx-raise-amount {
+    width: max-content;
+    min-width: var(--mx-raise-bubble-width);
+    background: #241218 !important;
+    color: white;
+    border: 1px solid #fd324a;
+    border-radius: 10px;
+    padding: 0 6px;
+  }
+  & .mx-raise-percent { border-radius: 6px; padding: 3px 6px; }
+  & .mx-raise-confirm {
+    width: max-content;
+    min-width: var(--mx-op-raise-size);
+    padding: 0 .5em;
+    border-radius: calc(var(--mx-op-raise-size) / 4);
+    font-weight: 700;
+  }
+  & .mx-raise-confirm-value { display: block; }
 }

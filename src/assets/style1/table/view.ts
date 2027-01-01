@@ -373,7 +373,7 @@ export class TableView {
     this.pot = components.pot?.(this.data.pot) ?? new PotView(this.data.pot, options.ui?.chipArt);
     if (options.ui?.chipArt && this.pot instanceof PotView) this.pot.setClassicChips(this.settings.appearance.chipStyle === 'classic');
     this.controls = components.actions?.(command) ?? new ActionControls(command, SpriteAtlas.paint, this.confirmDialog,
-      options.seating?.addTime, this.settings, () => this.sound.cue('sliderTick'));
+      options.seating?.addTime, this.settings, () => this.sound.cue('sliderTick'), options.ui?.sliderAllInLabel);
     this.settlementWatch=new SettlementWatchView(kind=>options.seating?.watchSettlement?.(kind)??Promise.reject(new Error('当前入口不支持看牌')),
       error=>this.toast.show(error));
     this.cardSqueeze=new CardSqueezeView(this.settings,{

@@ -45,6 +45,8 @@ export function selectedDeskId(saved: number, catalog?: StaticDeskCatalog): numb
 
 /** Product UI implementations consume the shared MX layout preference. */
 export interface TableUiConfig {
+  /** Opt in to a distinct warning for the slider's actual all-in step. */
+  sliderAllInLabel?: string;
   prepareDeckPreviews?(): void;
   /** Skins with image-independent faces can retain the base deck without blocking entry. */
   retainFaceImages?(urls: readonly string[]): void;

@@ -10,12 +10,28 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   const slider = page.locator('.mx-raise-range');
   const confirm = page.locator('.mx-raise-confirm');
+  const warning = page.locator('.mx-raise-editor[data-all-in]');
+  const percentLabel = page.locator('.mx-raise-percent');
   const sent = page.locator('#audit-log li').filter({hasText:'本地操作成功'});
+  const assertAllIn = async submit => {
+    assert.equal(await warning.count(),1);
+    assert.equal(await percentLabel.textContent(),'ALL IN');
+    assert.equal(await page.locator('.mx-raise-value').textContent(),'200');
+    assert.equal(await page.locator('.mx-raise-track').evaluate(el=>getComputedStyle(el,'::after').backgroundColor),'rgb(253, 50, 74)');
+    assert.equal(await confirm.isVisible(),submit==='confirm');
+    if (submit==='confirm') {
+      assert.equal((await confirm.innerText()).replace(/\s/g,''),'ALLIN200');
+      assert.ok(await confirm.evaluate(el=>getComputedStyle(el).backgroundImage.includes('rgb(253, 50, 74)')));
+    }
+    assert.equal(await sent.count(),0);
+  };
   const open = async (layout, betting, submit) => {
     const q = new URLSearchParams({skin:'fishbase', scene:'actions', layout, betting, submit});
     await page.goto(base + '/tests/fixtures/home-screen-audit.html?' + q);
     await page.locator('#audit-stage[data-ready=true][data-phase=table]').waitFor();
-    assert.equal(await page.locator('.mx-table').getAttribute('data-betting-layout'), betting);
+    // Desktop always uses the original controls regardless of the saved portrait preference.
+    const {width,height} = page.viewportSize();
+    assert.equal(await page.locator('.mx-table').getAttribute('data-betting-layout'),width>height?'original':betting);
   };
   let cases = 0;
   for (const [layout,width,height] of [['original',320,400],['classic',390,844],['balanced',440,782],['oval',375,667]]) {
@@ -56,7 +72,10 @@ try {
         assert.ok(percent.x+percent.width<knob.x && Math.abs(percent.y+percent.height/2-knob.y-knob.height/2)<1);
         assert.ok((await amount.boundingBox()).x >= r.x+r.width);
         assert.equal(await sent.count(),0);
-        if (submit === 'release') await page.mouse.move(x,r.y+1,{steps:3});
+        if (submit === 'release') {
+          await page.mouse.move(x,r.y+1,{steps:3});
+          await assertAllIn(submit);
+        }
         await page.mouse.up();
         if (submit === 'confirm') {
           assert.equal(await sent.count(),0);
@@ -73,15 +92,48 @@ try {
     }
     console.log(layout, cases);
   }
-  await page.setViewportSize({width:1280,height:760});
-  await open('balanced','original','confirm');
-  assert.equal(await page.locator('.mx-table').getAttribute('data-orientation'),'landscape');
-  await assertRaisePosition(page);
-  assert.equal(await page.locator('.mx-raise-confirm-value').isVisible(),false);
-  await slider.press('End');
-  assert.ok(await page.locator('.mx-raise-chip').isVisible());
+  for (const [width,height] of [[390,844],[1280,760]]) {
+    await page.setViewportSize({width,height});
+    for (const betting of ['original','round','mixed']) {
+      for (const submit of ['confirm','release']) {
+        await open('balanced',betting,submit);
+        if (submit==='confirm') await assertRaisePosition(page);
+        else await page.locator('.mx-operation-raise').click();
+        if (width>height) {
+          assert.equal(await page.locator('.mx-table').getAttribute('data-orientation'),'landscape');
+          assert.equal(await page.locator('.mx-raise-confirm-value').isVisible(),false);
+        }
+        assert.equal(await confirm.isVisible(),submit==='confirm');
+        await slider.press('End');
+        await assertAllIn(submit);
+        if (width>height) assert.ok(await page.locator('.mx-raise-chip').isVisible());
+        // One step below ALL IN still rounds to 100%, but is a normal raise.
+        await slider.evaluate(el=>{el.stepDown();el.dispatchEvent(new Event('input'));});
+        assert.equal(await percentLabel.textContent(),'100%');
+        assert.equal(await warning.count(),0);
+        assert.ok(!(await confirm.textContent()).includes('ALL IN'));
+        await slider.press('Home');
+        const r = await slider.boundingBox();
+        const x = r.x + r.width/2;
+        await page.mouse.move(x,r.y+r.height*.8);
+        await page.mouse.down();
+        await page.mouse.move(x,r.y+1,{steps:4});
+        await assertAllIn(submit);
+        await page.mouse.up();
+        if (submit==='confirm') {
+          await assertAllIn(submit);
+          await confirm.click();
+        }
+        await sent.first().waitFor({state:'attached'});
+        assert.equal(await sent.count(),1);
+        assert.equal(await sent.first().textContent(),'本地操作成功：全下');
+        assert.equal(await slider.isVisible(),false);
+        cases++;
+      }
+    }
+  }
   assert.deepEqual(errors,[]);
-  console.log(cases,'DX portrait cases and landscape check passed');
+  console.log(cases,'DX portrait and landscape slider cases passed');
 } finally {
   await browser.close();
 }

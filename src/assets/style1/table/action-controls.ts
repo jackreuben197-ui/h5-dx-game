@@ -28,7 +28,8 @@ export class ActionControls {
   private percent = node('span', 'mx-raise-percent');
   private raiseValue = node('span', 'mx-raise-value');
   private range = node('input', 'mx-raise-range');
-  private confirm = node('button', 'mx-raise-confirm', () => i18nMgr.Get('UITexas_confirm', [], '确定'));
+  private confirmLabel = () => i18nMgr.Get('UITexas_confirm', [], '确定');
+  private confirm = node('button', 'mx-raise-confirm', this.confirmLabel);
   private confirmValue = node('span', 'mx-raise-confirm-value');
   private buttons = new Map<Action, HTMLButtonElement>();
   private state?: TableSnapshot;
@@ -50,6 +51,7 @@ export class ActionControls {
     private addTimeCommand?:()=>Promise<void>,
     private settings: TexasGamePersonalSettings = defaultSettings,
     private readonly onSliderTick?: () => void,
+    private readonly sliderAllInLabel?: string,
   ) {
     this.auto=new AutoOperationView((action,amount)=>this.submit(action,amount));
     this.offAccount=this.settings.on(TexasGamePersonalSettings.ACCOUNT_CHANGE,()=>{this.accountGeneration++;this.cancelDrag();this.mode='actions';this.state=undefined;this.busy=false;this.submitted=undefined;this.refresh();});
@@ -202,7 +204,13 @@ export class ActionControls {
     const percent = Math.round(fraction * 100);
     this.range.parentElement?.style.setProperty('--mx-raise-fraction', String(fraction));
     this.range.parentElement?.style.setProperty('--mx-raise-progress', `${percent}%`);
-    this.percent.textContent=`${percent}%`;
+    // A rounded 100% is not necessarily the server's ALLIN action.
+    const warning = v.action === 'allin' ? this.sliderAllInLabel : undefined;
+    if (this.editor.hasAttribute('data-all-in') !== !!warning) {
+      this.editor.toggleAttribute('data-all-in', !!warning);
+      i18nLabel.bind(this.confirm, warning ? () => warning : this.confirmLabel);
+    }
+    this.percent.textContent = warning ?? `${percent}%`;
     chipLabel(this.raiseValue,ChipFormatter.format(v.amount, this.state?.smallBlind, this.state?.showBB));
     this.range.setAttribute('aria-valuetext', `${percent}% ${v.action === 'allin' ? i18nMgr.Get('adaptation30074', [], '全下') : i18nMgr.Get('adaptation10045', [], '加注')} ${this.raiseValue.textContent}`);
     this.confirmValue.textContent = this.raiseValue.textContent;
