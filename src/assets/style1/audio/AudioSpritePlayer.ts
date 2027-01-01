@@ -93,7 +93,9 @@ export class AudioSpritePlayer {
     },CLOCK_PROBE_MS);
   }
   private resume(ctx: AudioContext, gesture: boolean): void {
-    if (this.needsReset) return;
+    // During the rebuild cooldown a user gesture may still wake the same
+    // context. Automatic playback must not drive retries on a stalled clock.
+    if (this.needsReset && !gesture) return;
     this.probeClock(ctx);
     const firstGesture = gesture && !this.gestureTried;
     this.gestureTried ||= gesture;
@@ -299,10 +301,10 @@ export class AudioSpritePlayer {
     if (this.context?.state !== 'running') { this.unlock(); return; }
     this.playFile(url, 0);
   }
-  playFile(url: string, priority = 1): void {
-    if (!this.disposed) this.playBuffer(url, 0, undefined, {}, priority);
+  playFile(url: string, priority = 1, gainScale = 1): void {
+    if (!this.disposed) this.playBuffer(url, 0, undefined, {}, priority, gainScale);
   }
-  private playBuffer(url: string, start: number, duration: number | undefined, rule: MediaRule, priority: number): () => void {
+  private playBuffer(url: string, start: number, duration: number | undefined, rule: MediaRule, priority: number, gainScale = 1): () => void {
     const ctx = this.playable();
     if (!ctx) return () => {};
     let source: AudioBufferSourceNode | undefined, gain: GainNode | undefined;
@@ -322,7 +324,7 @@ export class AudioSpritePlayer {
       }
       const segment=mediaRange(duration??buffer.duration,rule.start,rule.duration);
       source=ctx.createBufferSource();source.buffer=buffer;
-      gain=ctx.createGain();gain.gain.value=Math.max(0,Math.min(1,rule.volume??1));source.connect(gain);gain.connect(ctx.destination);
+      gain=ctx.createGain();gain.gain.value=Math.max(0,Math.min(1,rule.volume??1))*gainScale;source.connect(gain);gain.connect(ctx.destination);
       source.onended=task.stop;
       task.arm(segment.duration, rule.loop);
       const offset=start+segment.start;

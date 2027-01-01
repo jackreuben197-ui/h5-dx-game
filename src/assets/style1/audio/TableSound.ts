@@ -49,8 +49,12 @@ export class TableSound {
       void this.music();
     }
   };
-  private retry = () => {
+  private retry = (event: Event) => {
     if (!this.enabled || this.disposed || document.hidden) return;
+    // Touch and pen activate the page on release. An early reset on down can
+    // spend both the gesture retry and the context cooldown before activation.
+    if (event.type === 'pointerdown' && (event as PointerEvent).pointerType !== 'mouse') return;
+    if (event.type === 'pointerup' && (event as PointerEvent).pointerType === 'mouse') return;
     if (this.clips.unlock(true)) {
       this.generation++;
       this.preloadEffects();
@@ -62,6 +66,7 @@ export class TableSound {
     this.root.hidden = true;
     document.addEventListener('visibilitychange', this.visibility);
     document.addEventListener('pointerdown', this.retry, true);
+    document.addEventListener('pointerup', this.retry, true);
     document.addEventListener('touchend', this.retry, true);
     document.addEventListener('keydown', this.retry, true);
     document.addEventListener('click', this.retry, true);
@@ -116,7 +121,11 @@ export class TableSound {
     }
     const sounds: Readonly<Partial<Record<typeof key, string>>> = this.tableSounds ?? {};
     const url = sounds[key];
-    if (url) { this.clips.playFile(url, priority); return; }
+    if (url) {
+      // DX's short fold swish peaks near -20 dBFS. Leave packed clips unchanged.
+      this.clips.playFile(url, priority, key === 'fold' ? 10 ** (10 / 20) : 1);
+      return;
+    }
     switch (key) {
       case 'boardDeal': key = 'deal'; break;
       case 'call': case 'raise': key = 'chips'; break;
@@ -249,6 +258,7 @@ export class TableSound {
     this.bgm?.removeAttribute('src'); this.root.remove(); this.previous = undefined;
     document.removeEventListener('visibilitychange', this.visibility);
     document.removeEventListener('pointerdown', this.retry, true);
+    document.removeEventListener('pointerup', this.retry, true);
     document.removeEventListener('touchend', this.retry, true);
     document.removeEventListener('keydown', this.retry, true);
     document.removeEventListener('click', this.retry, true);

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
-const output=await build({stdin:{contents:"export {AudioSpritePlayer} from './src/assets/style1/audio/AudioSpritePlayer.ts'; export {audioFootprint,resourceFootprint} from './src/logic/ResourceFootprint.ts';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'browser',plugins:[{name:'fixture-media',setup(b){b.onResolve({filter:/^virtual:mx-media$/},()=>({path:'media',namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:'export const media={"audio/a.wav":{type:"audio",url:"/pack.wav",start:1,duration:2},"audio/b.wav":{type:"audio",url:"/pack.wav",start:3.1,duration:1},"audio/long.mp3":{type:"audio",url:"/long.mp3",playback:"stream",start:0}};'}));}}]});
-const {AudioSpritePlayer,audioFootprint,resourceFootprint}=await import('data:text/javascript;base64,'+Buffer.from(output.outputFiles[0].text).toString('base64'));
+const output=await build({stdin:{contents:"export {TableSound} from './src/assets/style1/audio/TableSound.ts'; export {AudioSpritePlayer} from './src/assets/style1/audio/AudioSpritePlayer.ts'; export {audioFootprint,resourceFootprint} from './src/logic/ResourceFootprint.ts';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'browser',plugins:[{name:'fixture-media',setup(b){b.onResolve({filter:/^virtual:mx-media$/},()=>({path:'media',namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:'export const media={"audio/a.wav":{type:"audio",url:"/pack.wav",start:1,duration:2},"audio/b.wav":{type:"audio",url:"/pack.wav",start:3.1,duration:1},"audio/long.mp3":{type:"audio",url:"/long.mp3",playback:"stream",start:0}};'}));}}]});
+const {TableSound,AudioSpritePlayer,audioFootprint,resourceFootprint}=await import('data:text/javascript;base64,'+Buffer.from(output.outputFiles[0].text).toString('base64'));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function environment(t,initialState='running'){
  const oldContext=globalThis.AudioContext,oldFetch=globalThis.fetch;let requests=0,resumes=0;const sources=[];let complete,ctx;
@@ -159,6 +159,79 @@ test('failed automatic resume gets one real gesture retry and reports bounded co
   assert.equal(env.sources[0].onended,null);
   p.sampleDiagnostics();p.sampleDiagnostics();
   assert.deepEqual(rows,[[0,2],[0,10001],[0,30001],[8,2]]);
+});
+
+function tableSound(t, clips = {}) {
+  const previous = globalThis.document;
+  const doc = Object.assign(new EventTarget(), { hidden: false, createElement: () => ({ remove() {} }) });
+  globalThis.document = doc;
+  const sound = new TableSound(clips, true);
+  t.after(() => {
+    sound.destroy();
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  });
+  const fire = (type, pointerType = 'touch') => doc.dispatchEvent(Object.assign(new Event(type), { pointerType }));
+  return { sound, fire };
+}
+
+test('first touch waits for release before spending the reset and does not double-wake on click', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const env = environment(t, 'suspended'), {sound, fire} = tableSound(t);
+  await sound.setEnabled(true);
+  const initial = env.context();
+  t.mock.timers.tick(250);
+  fire('pointerdown');
+  assert.equal(env.context(), initial);
+  assert.equal(env.resumes(), 1);
+  fire('pointerup');
+  const replacement = env.context();
+  assert.notEqual(replacement, initial);
+  fire('touchend');
+  fire('click');
+  assert.equal(env.context(), replacement);
+  assert.equal(env.resumes(), 2);
+});
+
+test('a stalled replacement can resume during the two-second rebuild cooldown without queuing sounds', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  t.mock.method(performance, 'now', () => 100);
+  const env = environment(t,'interrupted'), p = new AudioSpritePlayer();
+  t.after(() => p.destroy());
+  p.unlock();
+  assert.equal(p.unlock(true), true);
+  await tick();
+  const ctx = env.context();
+  ctx.state = 'suspended';
+  t.mock.timers.tick(250);
+  const count = env.resumes();
+  for (let i = 0; i < 200; i++) p.playFile('/silent.wav');
+  assert.equal(env.resumes(), count);
+  assert.equal(p.activeCount, 0);
+  for (let i = 0; i < 60; i++) assert.equal(p.unlock(true), false);
+  assert.equal(env.context(), ctx);
+  assert.equal(env.resumes(), count + 1);
+  ctx.state = 'running';
+  ctx.dispatchEvent(new Event('statechange'));
+  env.finish();
+  p.playFile('/new.wav');
+  await tick();
+  assert.equal(env.sources.length, 1);
+});
+
+test('DX boosts only the short fold clip by 10 dB on the existing gain node', async t => {
+  const env = environment(t), {sound} = tableSound(t, {fold:'/fold', chips:'/chips', allin:'/allin'});
+  await sound.setEnabled(true);
+  const gains = [];
+  env.context().createGain = () => {
+    const gain = {value: 1};
+    gains.push(gain);
+    return {gain, connect(){}, disconnect(){}};
+  };
+  env.finish();
+  for (const cue of ['fold','chips','allin']) sound.cue(cue);
+  await tick();
+  assert.deepEqual(gains.map(g => g.value), [Math.sqrt(10), 1, 1]);
 });
 
 test('a completed wake does not repeat during a touch or outlive mute and teardown', async t => {
