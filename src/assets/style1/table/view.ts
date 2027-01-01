@@ -1,6 +1,7 @@
 import { connectProbe, kb, sendProbe, type CrashProbe } from '../../../core/CrashProbe.js';
 import { TableHealth } from '../../../logic/TableHealth.js';
 import { tableDiagnostic, tableRendered } from '../../../core/TableDiagnostics.js';
+import { inputRendered } from '../../../core/InputDiagnostics.js';
 import { LeavePrompt } from '../../../core/RoomRecords.js';
 import { requestRoomLeave, roomLeavePrompt } from '../../../logic/RoomLeave.js';
 import { atlasCache, spineStats } from '../effects/spine/SpineMetrics.js';
@@ -661,6 +662,7 @@ export class TableView {
       this.presenter.present({ ...state, players: state.players.map(player => player.userRid && this.remarkNames.has(player.userRid) && player.seat !== state.mySeat ? {...player, name: this.remarkNames.get(player.userRid)!} : player), showBB: this.showBB });
       this.roundMotion?.render(old, state, [this.board.root, this.secondBoard.root], this.pot.total);
       tableRendered();
+      inputRendered();
       if (!old) this.sampleTable();
     } finally { diagnostic?.measure('render',performance.now()-started); }
   }

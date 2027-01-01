@@ -1,4 +1,6 @@
 import { chipLabel } from './ChipLabel.js';
+import { duringInput, inputKind, step } from '../../../core/InputDiagnostics.js';
+import { observeInput } from './input-observer.js';
 import { ActionButton } from './components/ActionButton/ActionButton.js';
 import { SeatCountdownView } from './components/SeatCountdownView/SeatCountdownView.js';
 import { SliderBetGesture } from './SliderBetGesture.js';
@@ -44,6 +46,12 @@ export class ActionControls {
   private disposed = false;
   private accountGeneration = 0;
   private opScale = 0.2;
+  private readonly input = observeInput(this.root,this.buttons,()=>this.inputState());
+  private inputState() {
+    const s=this.state;
+    return (this.busy?2:0) | (this.submitted?.key===this.key?4:0) | (this.mode==='raise'?8:0) |
+      (s?.mySeat && s.actingSeat===s.mySeat?16:0) | (s?.actions.length?32:0);
+  }
   constructor(
     private command: (action: Action, amount?: number) => Promise<void>,
     paint: (node: HTMLElement, path: string) => void,
@@ -54,7 +62,7 @@ export class ActionControls {
     private readonly sliderAllInLabel?: string,
   ) {
     this.auto=new AutoOperationView((action,amount)=>this.submit(action,amount));
-    this.offAccount=this.settings.on(TexasGamePersonalSettings.ACCOUNT_CHANGE,()=>{this.accountGeneration++;this.cancelDrag();this.mode='actions';this.state=undefined;this.busy=false;this.submitted=undefined;this.refresh();});
+    this.offAccount=this.settings.on(TexasGamePersonalSettings.ACCOUNT_CHANGE,()=>{this.input.journal.reset();this.accountGeneration++;this.cancelDrag();this.mode='actions';this.state=undefined;this.busy=false;this.submitted=undefined;this.refresh();});
     const refreshSlider = () => {
       this.cancelDrag();
       this.refresh();
@@ -77,12 +85,15 @@ export class ActionControls {
       this.row.append(b);
       b.onclick = () => {
         if (action === 'raise') {
+          const ticket=this.input.journal.handle(inputKind(action),this.inputState());
           this.mode = 'raise';
           this.range.value = '0';
           this.amount.classList.add('mx-raise-initial');
           this.refresh();
           this.range.focus();
+          ticket.finish(this.editor.hidden?25:0);
         } else if (action === 'fold' && this.state?.actions.includes('check')) {
+          const ticket=this.input.journal.handle(inputKind(action),this.inputState());
           this.confirmDialog.open({
             owner: 'fold',
             title: () => i18nMgr.Get('adaptation20037', [], '确定弃牌？'),
@@ -92,6 +103,7 @@ export class ActionControls {
             onCancel: () => { void this.submit('check'); },
             onCommit: () => { void this.submit('fold'); },
           });
+          ticket.finish(this.confirmDialog.root.hidden?25:0);
         } else
           void this.submit(action, action === 'allin' ? this.state?.betting?.allIn : undefined);
       };
@@ -216,8 +228,13 @@ export class ActionControls {
     this.confirmValue.textContent = this.raiseValue.textContent;
   }
   private async submit(action: Action, amount?: number) {
+    const ticket=this.input.journal.handle(inputKind(action),this.inputState());
     const deadline=this.state?.countdowns?.find(c=>c.seat===this.state?.mySeat)?.deadline;
-    if (this.disposed || this.busy || this.submitted?.key===this.key || !this.state?.actions.includes(action) || (deadline && deadline<=Date.now()/1000)) return;
+    if (this.disposed || this.busy || this.submitted?.key===this.key || !this.state?.actions.includes(action) || (deadline && deadline<=Date.now()/1000)) {
+      ticket.finish(this.disposed?6:this.busy?7:this.submitted?.key===this.key?8:!this.state?.actions.includes(action)?9:10);
+      return;
+    }
+    ticket.mark(step.submit);
     this.cancelDrag();
     const generation=this.accountGeneration;
     this.submitted={key:this.key,action};
@@ -225,8 +242,10 @@ export class ActionControls {
     this.mode = 'actions';
     this.refresh();
     try {
-      await this.command(action, amount);
+      await duringInput(ticket,()=>this.command(action, amount));
+      if(!(ticket.flags & step.sent))ticket.finish(26);
     } catch(error) {
+      ticket.finish(22);
       if(generation===this.accountGeneration)this.submitted=undefined;
       throw error;
     } finally {
@@ -369,6 +388,7 @@ export class ActionControls {
     this.root.dataset.pending = String(this.busy);
   }
   destroy() {
+    this.input.destroy();
     this.offSettings();
     this.offSubmit();
     this.offAppearance();

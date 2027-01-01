@@ -4,7 +4,7 @@ const motions = ['dx.cards', 'dx.board', 'dx.bet', 'dx.fold', 'dx.collect', 'dx.
 type Motion = (typeof motions)[number];
 type EventName = 'dx.deal' | 'dx.winner' | 'dx.clear' | Motion | 'dx.sample' | 'dx.release'
   | 'dx.mode' | 'dx.special' | 'dx.panels' | 'dx.entry' | 'dx.leave' | 'dx.leaveStep' | 'dx.link'
-  | 'dx.perf' | 'dx.countdown'
+  | 'dx.perf' | 'dx.countdown' | 'dx.input' | 'dx.inputTrail' | 'dx.recovery'
   | 'dx.resources' | 'dx.scene' | 'dx.load' | 'dx.cancel' | 'dx.asset' | 'dx.sound' | 'dx.build';
 
 // Only the current room can request a render. No packet or room identifiers cross this boundary.

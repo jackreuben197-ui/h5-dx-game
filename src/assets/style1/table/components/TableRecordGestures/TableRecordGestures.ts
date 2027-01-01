@@ -1,5 +1,6 @@
 import { RecordDialogView } from '../RecordDialogView/RecordDialogView.js';
 import config from './config.json';
+import { gestureBlocked } from '../../../../../core/InputDiagnostics.js';
 
 interface Entry { dialog: RecordDialogView; open: () => void }
 interface Drag {
@@ -37,6 +38,7 @@ export class TableRecordGestures {
             getComputedStyle(node).pointerEvents !== 'none' && getComputedStyle(node).visibility !== 'hidden');
     }
     private consume(event: Event): void {
+        if(event.type==='click'||event.type==='touchstart')gestureBlocked();
         if (event.cancelable) event.preventDefault();
         event.stopImmediatePropagation();
     }

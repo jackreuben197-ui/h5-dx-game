@@ -1,4 +1,5 @@
 import { tableDiagnostic, tableUpdateExpected } from '../core/TableDiagnostics.js';
+import { currentInput, duringInput, endBroadcast, recovery } from '../core/InputDiagnostics.js';
 import { actionFinished, applyActionBroadcast } from '../core/NetworkDiagnostics.js';
 import { partnerMode } from './PartnerMode.js';
 import { AntiCheatRoomVideo } from '../net/messages/other/AntiCheatRoomVideo.js';
@@ -483,8 +484,10 @@ export class MxRoomHost implements RoomHost {
       // The router accepted this delta. The subscriber may render synchronously in receive().
       if (phase || packet.code === code.MSG_S_ACTION_ALL) tableUpdateExpected();
       if (packet.code === code.MSG_S_ACTION_ALL)
-        applyActionBroadcast(packet, () => context.receive({ type: 'snapshot', snapshot }));
+        applyActionBroadcast(packet, () => duringInput(message.inputTicket,()=>context.receive({ type: 'snapshot', snapshot })));
+      else if(message.inputTicket) duringInput(message.inputTicket,()=>context.receive({ type: 'snapshot', snapshot }));
       else context.receive({ type: 'snapshot', snapshot });
+      endBroadcast(message.inputTicket);
       if(packet.code===this.pb!.Code.MSG_S_WINNER)
         void this.prepareSettlementWatch(context);
       if(packet.code===this.pb!.Code.MSG_S_BUY_INSURANCE)
@@ -568,6 +571,8 @@ export class MxRoomHost implements RoomHost {
       context.ready = true;
       this.roomData.media?.sync();
       context.receive({ type: 'snapshot', snapshot: mapped });
+      const self=snapshot.playersList?.find(p=>p.seatId===snapshot.myInfo?.seatId);
+      recovery(4,self?(self.isAutoop?2:1):0);
       this.maybeAgreePost(context);
       this.warmRoomPanels(context);
       for (const packet of context.packets.splice(0)) {
@@ -593,17 +598,23 @@ export class MxRoomHost implements RoomHost {
     amount?: number,
     started = performance.now(),
   ): Promise<void> {
+    const ticket=currentInput();
     const context = this.current;
     if (
       !context?.ready ||
       context.signal.aborted ||
       context.target.roomID !== target.roomID ||
       context.target.matchID !== target.matchID
-    )
+    ) {
+      ticket?.finish(17);
       throw new Error('房间正在同步，请稍后操作');
+    }
     const mapper = new BettingMapper(this.pb!);
     const turn = mapper.map(this.roomData).betting?.id;
-    if (!turn || context.pendingTurn || context.resolvingBetWallet) return;
+    if (!turn || context.pendingTurn || context.resolvingBetWallet) {
+      ticket?.finish(!turn?18:context.pendingTurn?30:31);
+      return;
+    }
     const request = mapper.resolve(this.roomData, action, amount);
     // Do not confuse the lobby's selected club with the wallet actually bound to this table.
     if (this.roomData.record?.goldType === 1 && context.walletClubID === undefined) {
@@ -631,12 +642,12 @@ export class MxRoomHost implements RoomHost {
     context.pendingTurn = turn;
     const dispatch = performance.now();
     try {
-      await new ActionRequest(this.client, this.pb!).execute(
+      await duringInput(ticket,()=>new ActionRequest(this.client, this.pb!).execute(
         { ...target, clubID: context.walletClubID ?? 0 },
         request.action,
         request.amount,
         signal,
-      );
+      ));
       actionFinished(action, started, dispatch, 0);
     } catch (error) {
       actionFinished(action, started, dispatch, signal.aborted ? 4 : 1);

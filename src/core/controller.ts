@@ -1,4 +1,5 @@
 import { LoadingDelay } from './LoadingDelay.js';
+import { currentInput } from './InputDiagnostics.js';
 import { Preloader } from './preloader.js';
 import { applyUpdate } from './store.js';
 import type { Action, ClientState, RoomHost, RoomTarget, TableUpdate } from './types.js';
@@ -100,14 +101,17 @@ export class GameController<T> {
   }
   async command(action: Action, amount?: number): Promise<void> {
     const started = performance.now();
+    const ticket=currentInput();
     if (
       this.pending ||
       this.state.phase !== 'table' ||
       !this.state.table?.actions.includes(action) ||
       !this.state.target ||
       !this.session
-    )
+    ) {
+      ticket?.finish(this.pending?11:this.state.phase!=='table'?12:!this.state.table?.actions.includes(action)?9:12);
       return;
+    }
     const betting = this.state.table.betting;
     if (
       action === 'raise' &&
@@ -118,8 +122,10 @@ export class GameController<T> {
         amount < betting.min ||
         amount > betting.max ||
         (amount - betting.min) % betting.step !== 0)
-    )
+    ) {
+      ticket?.finish(13);
       return;
+    }
     if (
       action === 'allin' &&
       (!betting ||
@@ -127,14 +133,17 @@ export class GameController<T> {
         !Number.isSafeInteger(amount) ||
         amount <= 0 ||
         amount !== betting.allIn)
-    )
+    ) {
+      ticket?.finish(13);
       return;
+    }
     const session = this.session;
     this.pending = true;
     this.set({ error: null });
     try {
       await this.host.command(this.state.target, action, session.signal, amount, started);
     } catch (error) {
+      ticket?.finish(22);
       if (!session.signal.aborted)
         this.set({ error: error instanceof Error ? error.message : '操作失败' });
     } finally {

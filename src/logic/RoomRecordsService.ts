@@ -3,6 +3,7 @@ import { partnerMode } from '../host/PartnerMode.js';
 import { RoomPanelCache } from './RoomPanelCache.js';
 import { DiamondPurchaseService } from './DiamondPurchaseService.js';
 import { writeDx } from '../core/CrashProbe.js';
+import { autoOpInput, duringInput } from '../core/InputDiagnostics.js';
 import { TableChatService } from './TableChatService.js';
 import { HostSessionData } from '../data/HostSessionData.js';
 import { JackpotService } from './JackpotService.js';
@@ -127,10 +128,11 @@ export class RoomRecordsService implements RoomRecords {
     }
     async mttAutoOp(enable:boolean):Promise<void>{
         const m=this.data.mtt,s=this.data.snapshot,p=s?.playersList.find(p=>p.seatId===s.myInfo?.seatId);
-        if(!m||!p||(enable&&(!m.gameStarted||p.isAutoop)))return;
+        const ticket=autoOpInput(enable,(p?64:0)|(p?.isAutoop?128:0));
+        if(!m||!p||(enable&&(!m.gameStarted||p.isAutoop))){ticket?.finish(14);return;}
         const room=new this.pb.Room();room.setRoomId(this.target.roomID);room.setMatchId(this.target.matchID);
         const body=new this.pb.ClientMessageAutoOpActive();body.setRoom(room);body.setEnable(enable);
-        await this.client.request(this.pb.Code.MSG_D_AUTO_OP_ACTIVE,this.target.roomID,this.target.matchID,body,this.pb.ServerMessageAutoOpActive,this.signal);
+        await duringInput(ticket,()=>this.client.request(this.pb.Code.MSG_D_AUTO_OP_ACTIVE,this.target.roomID,this.target.matchID,body,this.pb.ServerMessageAutoOpActive,this.signal));
     }
     openJackpot():void {this.jackpotFeature.open();}
     leavePrompt() {

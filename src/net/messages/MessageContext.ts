@@ -1,9 +1,11 @@
 import { HostSessionData } from '../../data/HostSessionData.js';
+import type { Ticket } from '../../core/InputDiagnostics.js';
 import type { Player, Operator, PlayerAllInShowCardWinCardsLength } from '@silenthill/agreement-web';
 import type { TableSnapshot } from '../../core/types.js';
 import type { ProtocolRoomData } from '../../data/ProtocolRoomData.js';
 import type { HoldemRuntime } from '../../net/ProtocolRuntime.js';
 export class MessageContext {
+  inputTicket?: Ticket;
   presentation: TableSnapshot['presentation'] = 'live';
   constructor(
     readonly data: ProtocolRoomData,

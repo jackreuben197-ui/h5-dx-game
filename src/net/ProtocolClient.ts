@@ -1,6 +1,7 @@
 import type { HostTransport } from '../host/HostTransport.js';
 import { PacketCodec, type Packet } from './PacketCodec.js';
 import { receivedPacket } from '../core/NetworkDiagnostics.js';
+import { duringInput, recovery, requestInput, step } from '../core/InputDiagnostics.js';
 interface Decoder<T> {
   deserializeBinary(bytes: Uint8Array): { toObject(): T };
 }
@@ -12,7 +13,7 @@ interface Pending {
   rpcID?: number;
   assignedRoom: boolean;
   accept: (packet: Packet) => boolean;
-  fail: (error: Error) => void;
+  fail: (error: Error, reason?: number) => void;
   retire: () => void;
 }
 /** Requests subscribe before send. Cancelled non-RPC requests remain quarantined until
@@ -38,12 +39,13 @@ export class ProtocolClient {
     this.off = transport.subscribe((message) => {
       if (message.action === 'wsReconnected') {
         ++this.epoch;
+        if(this.retired.size)recovery(3,0);
         this.retired.clear();
         return;
       }
       if (['wsClosed', 'wsReconnecting', 'wsReconnectFailed'].includes(message.action)) {
         ++this.epoch;
-        this.failAll(new Error('连接已中断，等待 H5 恢复后重试'));
+        this.failAll(new Error('连接已中断，等待 H5 恢复后重试'),28);
         return;
       }
       if (message.action !== 'wsMessage') return;
@@ -107,8 +109,11 @@ export class ProtocolClient {
     signal.throwIfAborted();
     if (onAssignedRoom && !(code === 1002 && roomID === 0 && matchID > 0)) throw new Error('无效的赛事分桌请求');
     const key = `${code}:${roomID}:${matchID}:${rpcID ?? ''}`;
-    if (this.pending.has(key) || this.retired.has(key))
+    const ticket=requestInput(code);
+    if (this.pending.has(key) || this.retired.has(key)) {
+      ticket?.finish(this.pending.has(key)?15:16);
       return Promise.reject(new Error('上一条同桌请求尚未结束，请等待回包或网络重连后重试'));
+    }
     return new Promise<T>((resolve, reject) => {
       let sent = false;
       const cleanup = () => {
@@ -116,13 +121,15 @@ export class ProtocolClient {
         signal.removeEventListener('abort', abort);
         this.pending.delete(key);
       };
-      const fail = (error: Error) => {
+      const fail = (error: Error, reason=22) => {
         if (sent && rpcID === undefined) this.retired.add(key);
         cleanup();
+        if(sent && rpcID===undefined)ticket?.mark(step.retired);
+        ticket?.finish(reason);
         reject(error);
       };
-      const abort = () => fail(new DOMException('入桌已取消', 'AbortError'));
-      const timer = setTimeout(() => fail(new Error(`房间请求超时（${code}）`)), this.timeoutMs);
+      const abort = () => fail(new DOMException('入桌已取消', 'AbortError'),27);
+      const timer = setTimeout(() => fail(new Error(`房间请求超时（${code}）`),19), this.timeoutMs);
       const pending: Pending = {
         key,
         code,
@@ -139,6 +146,7 @@ export class ProtocolClient {
           if (rpcID !== undefined && (value as { rpcId?: number }).rpcId !== rpcID) return false;
           onAssignedRoom?.(packet.roomID);
           cleanup();
+          if(ticket)ticket.reply((value as {status?:number} | undefined)?.status===0);
           resolve(value);
           return true;
         },
@@ -154,10 +162,11 @@ export class ProtocolClient {
           body.serializeBinary(),
         );
         sent = true;
-        this.transport.send('wsSend', { dataType: 'binary', data: bytes }, 0);
+        duringInput(ticket,()=>this.transport.send('wsSend', { dataType: 'binary', data: bytes }, 0));
+        ticket?.sent(code);
       } catch (error) {
         sent = false;
-        fail(error instanceof Error ? error : new Error('发送失败'));
+        fail(error instanceof Error ? error : new Error('发送失败'),23);
       }
     });
   }
@@ -172,11 +181,15 @@ export class ProtocolClient {
     if (packet.code === 99) {
       let error = new Error('服务端拒绝房间请求（99）');
       try { error = this.decodeError?.(packet.body) ?? error; } catch { /* Keep the rejection if the error body is malformed. */ }
-      this.failAll(error);
+      this.failAll(error,29);
       return;
     }
     const retiredKey = `${packet.code}:${packet.roomID}:${packet.matchID}:`;
-    if (this.retired.delete(retiredKey)) return;
+    if (this.retired.delete(retiredKey)) {
+      if(packet.code===1006 || packet.code===1007 || packet.code===1025)
+        recovery(2,packet.code===1006?1:packet.code===1007?2:3);
+      return;
+    }
     if (packet.code === 1002 && packet.matchID > 0 && this.retired.delete(`1002:0:${packet.matchID}:`)) return;
     for (const request of [...this.pending.values()]) {
       if (
@@ -193,8 +206,8 @@ export class ProtocolClient {
     }
     for (const listener of [...this.listeners]) listener(packet);
   }
-  private failAll(error: Error): void {
-    for (const pending of [...this.pending.values()]) pending.fail(error);
+  private failAll(error: Error, reason?: number): void {
+    for (const pending of [...this.pending.values()]) pending.fail(error,reason);
   }
   destroy(): void {
     this.disposed = true;
